@@ -161,6 +161,15 @@ const tests:Record<string,()=>Promise<void>>={
   const ratio=rms(quieter,.4,.6)/rms(bright,.4,.6)
   assert(ratio>.48&&ratio<.53,'Expected -6 dB output adjustment')
  },
+ 'Fractional Playlist Snap position is honored in the rendered waveform':async()=>{
+  const e=new AudioEngine(),b=new AudioBuffer({length:rate/2,numberOfChannels:1,sampleRate:rate})
+  b.getChannelData(0).set(Float32Array.from({length:rate/2},(_,i)=>.3*Math.sin(i*2*Math.PI*523.25/rate)))
+  e.setBpm(120)
+  e.setArrangement(true,[],[])
+  e.setAudioClips([{buffer:b,id:'fractional',name:'test',start:5.5,track:2,offset:0,duration:.4,gain:1,region:'playlist'}])
+  const x=(await e.renderWav(rate,0)).getChannelData(0)
+  assert(rms(x,2.52,2.70)<.00001&&rms(x,2.79,2.98)>.035&&Math.abs(frequency(x,2.8,2.96)-523.25)<.2,'Expected real audio at 2.75 seconds (5½ beats at 120 BPM)')
+ },
  'Factory sounds can be materialized as audible PCM':async()=>{
   for(const name of ['Kick','Snare','Clap','Hi-Hat','808']){
    const b=await factorySample(name),x=b.getChannelData(0)

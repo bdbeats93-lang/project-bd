@@ -1,0 +1,14 @@
+.signature-workspace .playlist-recorder{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:29px;padding:4px 7px;border-block:1px solid #454c48;background:linear-gradient(180deg,#263235,#182429);font:10px/1.2 ui-monospace,Menlo,monospace;color:#d9e6dd}
+.playlist-recorder-title{display:inline-flex;align-items:center;gap:4px;color:#edc2b9;font-size:9px;font-weight:700;letter-spacing:.08em}
+.signature-workspace .playlist-recorder label{display:flex;gap:4px;align-items:center;color:#b5c5c6;font-size:9px}
+.signature-workspace .playlist-recorder :is(select,button){border:1px solid #52646a;background:#19262b;color:#ecf0ed;border-radius:3px;padding:3px 4px;min-height:22px;font:10px/1.1 ui-monospace,Menlo,monospace}
+.signature-workspace .playlist-recorder :is(select,button):focus-visible{outline:2px solid #f69a86;outline-offset:2px}
+.signature-workspace .playlist-recorder button{display:inline-flex;align-items:center;gap:4px;padding-inline:7px;cursor:pointer}
+.signature-workspace .playlist-recorder .playlist-rec-start{color:#ffd4d1;border-color:#946263;background:#462f32}
+.playlist-rec-start i{width:7px;height:7px;background:#ff8177;border-radius:50%;box-shadow:0 0 7px #ff817790}
+.signature-workspace .playlist-recorder .playlist-rec-stop{color:#fff3ee;border-color:#fc8378;background:#953d38}
+.signature-workspace .playlist-recorder[data-recording-state=recording]{box-shadow:inset 2px 0 #f47769;background:linear-gradient(#412f32,#30282c)}
+.playlist-rec-phase{color:#b6c4c0;white-space:nowrap;font-size:9px}
+.playlist-recorder[data-recording-state=recording] .playlist-rec-phase{color:#ffb5a7}
+.playlist-rec-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
+.signature-workspace .playlist-rec-shadow{position:absolute;z-index:2;top:var(--record-top,24px);left:var(--record-from);width:var(--record-span);min-width:32px;height:19px;border:1px solid #f78274;background:#6c302e;color:#ffe1db;font:700 8px/18px ui-monospace,monospace;padding-inline:4px;overflow:hidden;white-space:nowrap;pointer-events:none}

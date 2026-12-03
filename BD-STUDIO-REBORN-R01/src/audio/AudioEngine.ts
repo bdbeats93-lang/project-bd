@@ -156,24 +156,33 @@ export class AudioEngine {
     }
     triggerFactoryVoice(ctx,channel,time,this.bus(channel.id))
   }
-  startSequencer() {
+  startSequencer(fromBeat?:number,minimumSongBars=0) {
     if (!this.context || this.enabled) return
     if(this.song)this.prepareSongBuses(this.audioClips,this.lanes,this.channels,this.patterns)
-    this.enabled = true; this.step = 0; this.nextStepAt = this.context.currentTime + 0.04
+    const from=Math.max(0,Math.floor(fromBeat??0))
+    let first=Boolean(this.song&&fromBeat!==undefined)
+    this.enabled=true; this.step=this.song?from*4:0; this.nextStepAt=this.context.currentTime+.04
+    const anchor=this.nextStepAt
     const schedule = () => {
       if (!this.context || !this.enabled) return
       const interval = 60 / this.bpm / 4
       while (this.nextStepAt < this.context.currentTime + 0.12) {
         const loop=this.song?this.playlistLoop:null;
-        const cycle=loop?(loop.endBar-loop.startBar)*16:this.audioLength()*16;
+        const cycle=loop?(loop.endBar-loop.startBar)*16:Math.max(this.audioLength(),minimumSongBars,Math.floor(from/4)+1)*16;
         const relativeStep=this.song?this.step%cycle:this.step;
         const songStep=relativeStep+(loop?loop.startBar*16:0);
         const current=this.song?songStep%16:this.step%this.patternLength({channels:this.channels,notes:this.notes});
         const bar=Math.floor(songStep/16);
         if(this.song)this.automate(songStep,this.nextStepAt)
-        if(this.song&&relativeStep===0){
-          if(loop)this.playLoopAudio(loop.startBar,loop.endBar,this.nextStepAt,interval*4);
+        if(this.song&&(first||relativeStep===0)){
+          if(first&&relativeStep!==0){
+           for(const c of this.audioClips){
+            const segment=loopClipSegment(c,songStep/4,(loop?loop.endBar*16:cycle)/4,interval*4)
+            if(segment)this.playClip({...c,offset:segment.offset,duration:segment.duration},this.nextStepAt+segment.delay)
+           }
+          }else if(loop)this.playLoopAudio(loop.startBar,loop.endBar,this.nextStepAt,interval*4);
           else for(const c of this.audioClips)this.playClip(c,this.nextStepAt+c.start*interval*4);
+          first=false
         }
         const parts=this.song?this.clips.flatMap(c=>{const p=this.patterns.find(p=>p.id===c.pattern);const local=(bar-c.bar)*16+current;return p&&local>=0&&local<this.patternLength(p)?[{...p,local}]:[]}):[{channels:this.channels,notes:this.notes,local:current}]
         for(const part of parts){
@@ -187,6 +196,7 @@ export class AudioEngine {
       this.timer = window.setTimeout(schedule, 20)
     }
     schedule()
+    return anchor
   }
   startMetronome() { this.startSequencer() }
   stop() {
