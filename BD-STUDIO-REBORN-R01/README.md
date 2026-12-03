@@ -44,4 +44,3 @@ File > BD Export Pro: offline stereo PCM WAV 16/24-bit, 44.1/48/96 kHz, adjustab
 
 ## v0.14 — Visual refinement
 Compact workstation chrome, revised clip headers, grouped steps, instrument knob indicators driven by existing sliders, local font fallback. No browser rendering or full build verified.
-R10 Production Update
