@@ -1,0 +1,3 @@
+.signature-workspace .computer-piano {min-height:28px;display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border:1px solid #496069;border-radius:4px;background:linear-gradient(#273740,#0d181e);color:#c4d6db;font:600 9px ui-monospace,monospace;white-space:nowrap;box-shadow:inset 0 1px #e4ffff25}
+.signature-workspace .computer-piano[aria-pressed=true]{color:#a7ffd1;border-color:#629080;background:linear-gradient(#245748,#14342d);text-shadow:0 0 6px #38d68a64}
+@media(max-width:1090px){.signature-workspace .computer-piano span{display:none}}

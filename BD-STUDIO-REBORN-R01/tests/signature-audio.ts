@@ -1,6 +1,7 @@
 // Run with npm run dev, then open /tests/signature-audio.html in a Web Audio browser.
 import {prepareInferno} from '../src/audio/LiveTune'
 import {AudioEngine} from '../src/audio/AudioEngine'
+import {factorySample} from '../src/audio/FactorySamples'
 import {MixerBus, defaultEQ, defaultStrip, type FXSlot} from '../src/audio/Mixer'
 const results=document.querySelector<HTMLPreElement>('#results')!
 const lines:string[]=[]
@@ -129,6 +130,25 @@ const tests:Record<string,()=>Promise<void>>={
   assert(rms(dark,.4,.6)<rms(bright,.4,.6)*.12,'Tone should remove high frequency content')
   const ratio=rms(quieter,.4,.6)/rms(bright,.4,.6)
   assert(ratio>.48&&ratio<.53,'Expected -6 dB output adjustment')
+ },
+ 'Factory sounds can be materialized as audible PCM':async()=>{
+  for(const name of ['Kick','Snare','Clap','Hi-Hat','808']){
+   const b=await factorySample(name),x=b.getChannelData(0)
+   assert(b.sampleRate===rate&&b.duration>.05&&x.every(Number.isFinite)&&rms(x,.005,.05)>.003,name+' was silent or unusable')
+  }
+ },
+ 'Playlist audio is scheduled at its bar and isolated to its own stem':async()=>{
+  const e=new AudioEngine(),b=new AudioBuffer({length:rate/2,numberOfChannels:1,sampleRate:rate})
+  b.getChannelData(0).set(Float32Array.from({length:rate/2},(_,i)=>.3*Math.sin(i*2*Math.PI*440/rate)))
+  e.setBpm(120)
+  e.setArrangement(true,[],[])
+  e.setAudioClips([{buffer:b,id:'playlist-a',name:'test',start:4,track:6,offset:0,duration:.4,gain:1,region:'playlist'}])
+  const [mix,lane,vocal]=await Promise.all([e.renderWav(rate,0),e.renderWav(rate,0,'playlist-6'),e.renderWav(rate,0,'vocals')])
+  for(const result of [mix,lane]){
+   const x=result.getChannelData(0)
+   assert(rms(x,1.3,1.6)<.00001&&rms(x,2.1,2.3)>.02&&Math.abs(frequency(x,2.1,2.3)-440)<.2,'Expected 440 Hz only in the second bar')
+  }
+  assert(rms(vocal.getChannelData(0),2.1,2.3)<.00001,'Vocal stem must not include the Playlist sample')
  },
  'INFERNO is rendered by the actual project WAV export path':async()=>{
   const buffer=new AudioBuffer({length:rate*2,numberOfChannels:1,sampleRate:rate})
