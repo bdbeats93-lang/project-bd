@@ -51,3 +51,9 @@ html .signature-workspace .playlist-audio-clip svg .playlist-wave-baseline{strok
 .signature-workspace .playlist-audio-clip[data-sync-bpm]{border-bottom-color:#b6fcaa}
 .signature-workspace .playlist-audio-clip[data-sync-bpm]:after{content:'BPM';position:absolute;right:2px;bottom:1px;font:700 8px ui-monospace,monospace;color:#e3fff5;text-shadow:0 1px 2px #09110e;pointer-events:none}
 .signature-workspace .playlist-drag-preview[data-free=false]{border-style:solid}
+.signature-workspace .playlist-import{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 6px;color:#b1ccca;background:#13252b;border-bottom:1px solid #2c444d;font-size:10px}
+.signature-workspace .playlist-import label,.signature-workspace .playlist-import button{display:inline-flex;align-items:center;gap:4px}
+.signature-workspace .playlist-import button,.signature-workspace .playlist-import select{min-height:23px;border:1px solid #506e6b;border-radius:4px;padding:2px 6px;background:#1a3033;color:#d9f9e8;font-size:10px}
+.signature-workspace .playlist-import button:not(:disabled):hover{background:#285347}
+.signature-workspace .playlist-import button:disabled,.signature-workspace .playlist-import select:disabled{opacity:.55}
+.signature-workspace .arrangement:has(>.playlist-import)>:is(.panel-title,.arr-tools,.playlist-editing,.playlist-import,.playlist-recorder){position:sticky;left:0}

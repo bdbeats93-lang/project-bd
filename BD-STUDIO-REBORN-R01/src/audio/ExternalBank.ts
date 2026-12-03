@@ -2,7 +2,7 @@ import type {ExternalLibrarySound} from '../BrowserCollection'
 import {curatedSamples,loadCuratedSample} from './CuratedSamples'
 const path='sound-library/'
 const downloaded=new Map<string,Promise<File>>()
-function mp3(file:string,name:string){
+function externalFile(file:string,name:string){
  let pending=downloaded.get(file)
  if(!pending){
   pending=(async()=>{
@@ -10,16 +10,21 @@ function mp3(file:string,name:string){
    if(!response.ok)throw new Error('Sample could not be loaded.')
    const audio=await response.arrayBuffer()
    if(audio.byteLength<2000)throw new Error('Sample download is incomplete.')
-   return new File([audio],name+'.mp3',{type:'audio/mpeg'})
+   const wave=file.endsWith('.wav')
+   return new File([audio],name+(wave?'.wav':'.mp3'),{type:wave?'audio/wav':'audio/mpeg'})
   })().catch(error=>{downloaded.delete(file);throw error})
   downloaded.set(file,pending)
  }
  return pending
 }
-function loop(id:string,name:string,group:string,file:string,bpm:number,key:string,description:string):ExternalLibrarySound{
- return {id,name,group,bpm,key,bars:4,description,loadFile:()=>mp3(file,name)}
+function loop(id:string,name:string,group:string,file:string,bpm:number,key:string,description:string,bars=4):ExternalLibrarySound{
+ return {id,name,group,bpm,key,bars,description,loadFile:()=>externalFile(file,name)}
 }
 export const externalLibrarySounds:readonly ExternalLibrarySound[]=[
+ loop('vault-mercury-rain','Mercury Rain','Studio Vault · Melodies','studio-vault/mercury-rain.mp3',142,'E minor','Recorded grand · dark atmospheric trap · CC BY 3.0',8),
+ loop('vault-copper-hour','Copper Hour','Studio Vault · Melodies','studio-vault/copper-hour.mp3',96,'C♯ minor','Recorded grand · swung neo-soul voicings · CC BY 3.0'),
+ loop('vault-ion-crush','Ion Crush','Studio Vault · Melodies','studio-vault/ion-crush.mp3',158,'F minor','Wide detuned lead and filtered synth layers · original BD Studio synthesis',8),
+ ...[['impact-kick','Impact Kick','Tight attack and tuned low end'],['slate-clap','Slate Clap','Layered clap and snare crack'],['titanium-hat','Titanium Hat','Short bright hat, filtered and reinforced']].map(([id,name,description])=>({id:'vault-'+id,name,group:'Studio Vault · Drums',description:description+' · based on Octal Music CC0',loadFile:()=>externalFile('studio-vault/'+id+'.wav',name)})),
  loop('bd-afterimage-keys','Afterimage Keys','Atmospheric Pianos','grand-piano/afterimage-keys.mp3',132,'D♯ minor','BD Studio original · sampled grand · Alexander Holm CC BY 3.0'),
  loop('bd-rain-on-chrome','Rain on Chrome','Atmospheric Pianos','grand-piano/rain-on-chrome.mp3',146,'E minor','BD Studio original · sampled grand · Alexander Holm CC BY 3.0'),
  loop('at20v-hoover','AT20V Hoover Riff','Found Synth Loops · CC0','audio-tools-at20v/hoover-riff.mp3',140,'D minor','Audio Tools · CC0 1.0'),

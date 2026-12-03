@@ -1,5 +1,6 @@
 import './roll-r13.css'
 import {pointerGesture} from './PointerGesture'
+import {timelineWidth,useTimelinePinch} from './TimelinePinch'
 import {useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
 
 export type Note={pitch:number;step:number;length:number;velocity:number;channelId?:string;muted?:boolean}
@@ -18,6 +19,8 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
  steps:number;notes:Note[];onChange:(n:Note[])=>void;preview:(p:number)=>void;step:number;channelId?:string;channelLabel?:string
 }){
  const [zoom,setZoom]=useState(25),[height,setHeight]=useState(20)
+ const scrollRef=useRef<HTMLDivElement>(null)
+ useTimelinePinch({scroll:scrollRef,zoom,setZoom,min:12,max:90,hit:'.piano-grid',dataGrid:'.piano-grid',keyWidth})
  const [length,setLength]=useState(2),[velocity,setVelocity]=useState(80),[scale,setScale]=useState('Chromatic'),[chord,setChord]=useState('Single')
  const [tool,setTool]=useState<EditTool>('Draw'),[selection,setSelection]=useState<string[]>([]),[cursor,setCursor]=useState({pitch:83,step:0})
  const blockClick=useRef(false),cancelGesture=useRef<(() => void)|null>(null)
@@ -144,7 +147,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   <div className="piano-tools piano-edit-modes" aria-label="Note editing tools">
    {(['Draw','Select','Slice','Mute'] as EditTool[]).map(t=><button type="button" aria-pressed={tool===t} key={t} onClick={()=>setTool(t)}>{t}</button>)}
    <button type="button" disabled={!selectedNotes.length} onClick={muteSelection}>{selectedNotes.length>0&&selectedNotes.every(n=>n.muted)?'Unmute selected':'Mute selected'}</button>
-   <small title="Drag a note to move it. Right-drag or hold Option/Alt while dragging for free timing. Drag either note edge to resize. In Slice mode click within a note to split at that step. Keyboard: Option/Alt + arrows moves a note; Shift + Left/Right changes length.">Drag notes · Right-drag or Alt-drag for free timing</small>
+   <small title="Drag a note to move it. Right-drag or hold Option/Alt while dragging for free timing. Drag either note edge to resize. In Slice mode click within a note to split at that step. Keyboard: Option/Alt + arrows moves a note; Shift + Left/Right changes length.">Drag notes · Alt-drag for free timing · Pinch to zoom</small>
   </div>
   <div className="piano-tools">
    <label>Zoom X <input aria-label="Piano horizontal zoom" type="range" min="12" max="90" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label>
@@ -157,7 +160,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
    <button onClick={selectAll}>Select all</button><button disabled={!selectedNotes.length} onClick={remove}>Delete selected</button>
    <button onClick={()=>{onChange([]);setSelection([])}}>Clear notes</button>
   </div>
-  <div className="piano-scroll"><div className="piano-grid" style={{minWidth:keyWidth+steps*zoom}} onContextMenu={e=>{if((e.target as HTMLElement).closest('.note-on,.piano-note-region'))e.preventDefault()}}>
+  <div className="piano-scroll" ref={scrollRef}><div className="piano-grid" style={{width:timelineWidth(zoom,25,steps*zoom,keyWidth),minWidth:0}} onContextMenu={e=>{if((e.target as HTMLElement).closest('.note-on,.piano-note-region'))e.preventDefault()}}>
    <div className="piano-row piano-ruler" style={{gridTemplateColumns:`${keyWidth}px repeat(${steps},minmax(${zoom}px,1fr))`,height}}><span>KEY</span>{Array.from({length:steps},(_,i)=><span key={i} className={i%4===0?'beat-start':undefined}>{i+1}</span>)}</div>
    {pitches.map(p=><div className="piano-row" style={{gridTemplateColumns:`${keyWidth}px repeat(${steps},minmax(${zoom}px,1fr))`,height}} key={p} data-key-color={noteNames[p%12].includes('#')?'black':'white'}>
     <button className={noteNames[p%12].includes('#')?'black-key':'white-key'} aria-label={`Preview ${noteName(p)}`} onClick={()=>preview(p)}>{noteName(p)}</button>

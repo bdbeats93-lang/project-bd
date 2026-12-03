@@ -11,11 +11,11 @@ const factory:CollectionSound[]=soundBank.map(sound=>{
  return {...sound,group:'lead'in sound?sound.genre:sound.genre+' Melodies'}
 })
 export function BrowserCollection({search,targets,onInsert,onDrag,onDragEnd,notify,externalSounds=[]}:{search:string;targets:{id:string;name:string}[];onInsert:(kind:FXKind,target:string)=>void;onDrag:(event:DragEvent<HTMLElement>,source:{name:string;bankId:string})=>void;onDragEnd:()=>void;notify:(msg:string)=>void;externalSounds?:readonly ExternalLibrarySound[]}){
- const [group,setGroup]=useState(''),[target,setTarget]=useState('master'),[active,setActive]=useState(''),[plugins,setPlugins]=useState(false)
+ const [group,setGroup]=useState('Studio Vault · Melodies'),[target,setTarget]=useState('master'),[active,setActive]=useState(''),[plugins,setPlugins]=useState(false),[archive,setArchive]=useState(false)
  const preview=useRef<HTMLAudioElement|null>(null),previewUrl=useRef(''),sequence=useRef(0)
  const stop=()=>{sequence.current++;preview.current?.pause();preview.current=null;if(previewUrl.current){URL.revokeObjectURL(previewUrl.current);previewUrl.current=''}}
  useEffect(()=>stop,[])
- const query=search.trim().toLowerCase(),sounds=[...factory,...externalSounds],groupList=[...new Set(sounds.map(s=>s.group))]
+ const query=search.trim().toLowerCase(),sounds=[...externalSounds.filter(s=>s.group.startsWith('Studio Vault · ')),...factory,...externalSounds.filter(s=>!s.group.startsWith('Studio Vault · '))],groupList=[...new Set(sounds.map(s=>s.group))]
  const searchMatch=(s:string)=>s.toLowerCase().includes(query)
  const play=async(sound:CollectionSound)=>{
   stop();if(active===sound.id){setActive('');return}
@@ -31,8 +31,7 @@ export function BrowserCollection({search,targets,onInsert,onDrag,onDragEnd,noti
   }catch{if(turn===sequence.current){stop();setActive('');notify('Audio preview unavailable.')}}
  }
  const selected=targets.some(t=>t.id===target)?target:'master'
- return <>
-  {groupList.map(label=>{const bank=sounds.filter(s=>s.group===label).filter(s=>searchMatch(label)||searchMatch(s.name)||!!s.key&&searchMatch(s.key))
+ const groups=(labels:string[])=>labels.map(label=>{const bank=sounds.filter(s=>s.group===label).filter(s=>searchMatch(label)||searchMatch(s.name)||!!s.key&&searchMatch(s.key))
    if(!bank.length)return null
    const expanded=group===label||!!query
    return <div key={label}><button type="button" className="browser-item" aria-expanded={expanded} onClick={()=>setGroup(v=>v===label?'':label)}><Folder size={14}/>{label}</button>
@@ -43,7 +42,12 @@ export function BrowserCollection({search,targets,onInsert,onDrag,onDragEnd,noti
      </button>
     })}</div>}
    </div>
-  })}
+  })
+ const featured=groupList.filter(g=>g.startsWith('Studio Vault · '))
+ const legacy=groupList.filter(g=>!g.startsWith('Studio Vault · '))
+ return <>
+  {groups(featured)}
+  {legacy.length>0&&<div className="library-legacy"><button type="button" className="browser-item" aria-expanded={archive||!!query} onClick={()=>setArchive(v=>!v)}><Folder size={14}/> Previous sounds</button>{(archive||!!query)&&<div className="preset-list">{groups(legacy)}</div>}</div>}
   <div className="library-plugin-bank"><button type="button" className="browser-item" aria-expanded={plugins} onClick={()=>setPlugins(v=>!v)}><Boxes size={14}/> Plugins</button>
    {(plugins||!!query)&&<div className="preset-list">
     <label className="library-plugin-target">Insert into <select aria-label="Plugin destination" value={selected} onChange={e=>setTarget(e.target.value)}>{targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
