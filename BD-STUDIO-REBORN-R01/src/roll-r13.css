@@ -17,8 +17,6 @@
 .r13-piano .piano-row .note-cell.multi-selected{box-shadow:inset 0 2px #e6ffc7,inset 0 -2px #e6ffc7}
 .r13-piano .piano-row .note-cell.note-playhead{box-shadow:inset 2px 0 #c8f299}
 .r13-piano .piano-row .note-cell:hover,.r13-piano .piano-row .note-cell:focus-visible {outline:1px solid #d5f7c7;outline-offset:-2px}
-.r13-piano .piano-velocity{max-height:68px;overflow:auto;align-content:start}
-.r13-piano .piano-velocity>span,.r13-piano .piano-velocity>output{padding:0 4px;color:#a6c4b1;font-size:9px;letter-spacing:.08em}
 .r13-piano .piano-edit-modes{padding-block:3px;gap:4px}
 .r13-piano .piano-edit-modes button[aria-pressed=true]{color:#aef7cb;background:#244737;border-color:#629080}
 .r13-piano .piano-edit-modes small{color:#a6c4b1;font-size:9px}
@@ -42,3 +40,23 @@
 .r13-piano .piano-grid{position:relative;user-select:none;-webkit-user-select:none}
 .r13-piano .piano-drag-preview{position:absolute;inset:0 auto auto 0;z-index:2;pointer-events:none;box-sizing:border-box;border:1px solid #c2ffb5;border-radius:3px;background:#568a60d9;will-change:transform}
 .r13-piano .piano-drag-preview.blocked{border-color:#ff9a87;background:#633f3ad9}
+/* Same layout box and native scroll position as the notes above. */
+.r13-piano .piano-velocity-lane{height:61px;position:sticky;bottom:0;z-index:4;background:#142421;border-top:1px solid #54766a;box-shadow:0 -4px 12px #080f0e70;box-sizing:border-box}
+.r13-piano .piano-velocity-label{position:sticky;left:0;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;background:#1e312b;border-right:1px solid #54766a;box-sizing:border-box;color:#a9dfc5;font:700 10px ui-monospace,Menlo,monospace}
+.r13-piano .piano-velocity-label small{font-size:9px;color:#b4ccc1}
+.r13-piano .piano-velocity-time{position:absolute;inset:0 0 0 58px;isolation:isolate;border-bottom:1px solid #406556;background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),#30473e calc(25% - 1px) 25%)}
+.r13-piano .piano-velocity-rules{position:absolute;inset:0;display:grid;pointer-events:none}
+.r13-piano .piano-velocity-rules i{border-left:1px solid #293d37}
+.r13-piano .piano-velocity-rules i.beat{border-color:#49655a}
+.r13-piano .piano-velocity-rules i.playhead{border-color:#c8f299;box-shadow:inset 1px 0 #c8f299}
+.r13-piano .piano-velocity-onset{position:absolute;inset:1px auto 1px 0;display:flex;box-shadow:-1px 0 #62857955}
+.r13-piano .piano-velocity-note{position:relative;display:block;height:100%;flex:1 1 0;min-width:0;cursor:ns-resize}
+.r13-piano .piano-velocity-bar{position:absolute;left:0;right:min(1px,12%);bottom:0;height:max(2px,var(--note-velocity));pointer-events:none;background:var(--note-color);border-radius:1px 1px 0 0;opacity:.76;box-shadow:inset 0 1px #fff8}
+.r13-piano .piano-velocity-note.selected .piano-velocity-bar{opacity:1;background:#dcf6ad;box-shadow:inset 0 1px #fff}
+.r13-piano .piano-velocity-note.muted .piano-velocity-bar{background:repeating-linear-gradient(140deg,#80918c 0 2px,#465851 2px 4px)}
+.r13-piano .piano-velocity-note.selected.muted .piano-velocity-bar{outline:1px solid #dcf6ad;outline-offset:-1px}
+.r13-piano .piano-velocity-note:hover .piano-velocity-bar{opacity:1}
+.r13-piano .piano-velocity-note:focus-within{outline:1px solid #e6ffc7;outline-offset:0;z-index:1}
+.r13-piano .piano-velocity-note input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;writing-mode:vertical-lr;direction:rtl;appearance:none;touch-action:none;cursor:ns-resize}
+.r13-piano .piano-velocity-note input[type=range]::-webkit-slider-thumb{appearance:none;width:100%;height:4px}
+.r13-piano .piano-velocity-note input[type=range]::-moz-range-thumb{width:100%;height:4px;border:0}

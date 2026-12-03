@@ -1,0 +1,12 @@
+.signature-workspace .channel-row,.signature-workspace .step-ruler{grid-template-columns:155px minmax(0,1fr) 58px}
+.signature-workspace .reborn-grid .rack-panel .channel-row,.signature-workspace .reborn-grid .rack-panel .step-ruler{grid-template-columns:121px minmax(calc(var(--r13-step-count,16)*12px),1fr) 58px}
+.signature-workspace .reborn-grid .rack-panel .channel-list,.signature-workspace .reborn-grid .rack-panel .step-ruler{min-width:max(100%,calc(193px + var(--r13-step-count,16)*12px))}
+.signature-workspace .channel-controls-label{font-size:8px;white-space:nowrap;text-align:center}
+.signature-workspace .bd-rack-level{justify-content:center;gap:7px;min-width:0}
+.bd-rack-knob{position:relative;display:grid;justify-items:center;gap:1px}
+.bd-rack-knob-face{display:block;width:17px;height:17px;box-sizing:border-box;border-radius:100%;border:1px solid #728891;box-shadow:0 1px 3px #000b,inset 0 0 0 2px #1a2c32;background:radial-gradient(circle at 37% 30%,#607883,#25383e 63%,#152025)}
+.bd-rack-knob-face:after{content:'';position:absolute;top:2px;left:calc(50% - 1px);width:2px;height:5px;border-radius:1px;background:#a5ffd1}
+.bd-rack-knob[data-kind="pan"] .bd-rack-knob-face:after{background:#a6d9fc}
+.bd-rack-knob b{font:600 6px/1 ui-monospace,monospace;letter-spacing:.1em;color:#a8c4ce}
+.signature-workspace .bd-rack-level .bd-rack-knob input.bd-rotary-input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
+.bd-rack-knob:focus-within .bd-rack-knob-face{outline:2px solid #a0ffd4;outline-offset:1px}

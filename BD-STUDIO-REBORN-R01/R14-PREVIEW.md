@@ -30,3 +30,8 @@ From a Trap Atlas Piano Roll, **Send to Playlist** copies only that instrument's
 - Routed notes and Rack steps sound in Pattern and Song and are printed to the receiving channel's WAV stem. Pick the source in **Piano Roll** to audition from the editor, QWERTY or a Web MIDI device connected through **MIDI Hardware**. Standard MIDI exported for an external DAW is still based on the active Piano Roll, not on BD's internal routing.
 - **ADD → Instrument picker… → search NIGHTFALL** finds 36 new original synth presets: five pianos, five electric keys, five guitars/plucks, five pads, five bells/mallets, five leads and six 808/sub/bass sounds. Audition one, load it into the Rack, compose with its Piano Roll, or layer it with another channel. Start with **Rain Room Felt → Tunnel Choir** for dark melodic trap, or try **Street Steel** and **Blackout 808**. These belong to BD Studio, not third-party VST binaries.
 - **TOOLS → External instruments…** now filters official developer links by name and sound, with Decent Sampler, Dexed and OB-Xf among the choices. External VSTs do not load in the web preview. Export the Piano Roll as MIDI and import a WAV rendered in a compatible desktop DAW, or print an installed VST3's default patch in the desktop edition.
+
+## 0.27.7 · Rack dials and aligned piano velocity
+
+- The Channel Rack LEVEL column uses individual **VOL** and **PAN** dials for each channel in the Workspace and dedicated editor layouts. The Mixer still has its own controls.
+- The Piano Roll velocity lane shares the note grid's timeline and follows horizontal zoom and scroll. Each group's onset aligns with its note onset, including freely positioned notes. Notes in chords keep individual velocity controls.

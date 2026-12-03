@@ -1,4 +1,5 @@
 import './roll-r13.css'
+import {PianoVelocity} from './PianoVelocity'
 import {pointerGesture} from './PointerGesture'
 import {timelineWidth,useTimelinePinch} from './TimelinePinch'
 import {useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
@@ -51,6 +52,12 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   onChange(current.map(v=>v===n?updated:v))
   setSelection([keyOf(updated)])
   return true
+ }
+ const changeVelocity=(note:Note,value:number)=>{
+  const id=keyOf(note),current=latest.current
+  if(!current.some(n=>keyOf(n)===id&&n.velocity!==value))return
+  const next=current.map(n=>keyOf(n)===id?{...n,velocity:value}:n)
+  latest.current=next;onChange(next)
  }
  const split=(n:Note,i:number)=>{
   if(i<=n.step||i>=n.step+n.length)return
@@ -189,7 +196,8 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
      </span>
     })}
    </div>)}
+   <PianoVelocity notes={notes} selected={selection} steps={steps} playhead={step} keyWidth={keyWidth}
+    noteName={noteName} noteKey={keyOf} onEdit={changeVelocity} onFocus={n=>{if(!selection.includes(keyOf(n)))select(n)}}/>
   </div></div>
-  <div className="piano-tools piano-velocity"><span>VELOCITY</span>{selectedNotes.length>0&&<output>{selectedNotes.length} SELECTED</output>}{notes.map((n,i)=><input key={keyOf(n)} aria-label={`Velocity ${noteName(n.pitch)} step ${n.step+1}`} title={`${n.pitch} velocity`} type="range" min="1" max="100" value={n.velocity} onChange={e=>onChange(notes.map((x,j)=>j===i?{...x,velocity:+e.target.value}:x))}/>)}</div>
  </div>
 }
