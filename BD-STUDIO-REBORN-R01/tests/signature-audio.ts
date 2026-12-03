@@ -35,8 +35,38 @@ const frequency=(x:Float32Array,from:number,to:number)=>{
  for(let i=Math.ceil(from*rate);i<to*rate;i++)if(x[i]>0&&x[i-1]<=0)crossings.push(i-x[i]/(x[i]-x[i-1]))
  return (crossings.length-1)*rate/(crossings.at(-1)!-crossings[0])
 }
+const bin=(wave:Float32Array,hz:number,from:number,to:number)=>{
+ let sin=0,cos=0
+ const start=Math.floor(from*rate),end=Math.floor(to*rate)
+ for(let i=start;i<end;i++){const a=i/rate*2*Math.PI*hz;sin+=wave[i]*Math.sin(a);cos+=wave[i]*Math.cos(a)}
+ return 2*Math.hypot(sin,cos)/(end-start)
+}
+async function renderVocalCleanup(slot:FXSlot|null,signal:(i:number)=>number){
+ const engine=new AudioEngine(),buffer=new AudioBuffer({length:rate*2,numberOfChannels:1,sampleRate:rate})
+ buffer.copyToChannel(Float32Array.from({length:buffer.length},(_,i)=>signal(i/rate)),0)
+ engine.setArrangement(true,[],[])
+ engine.setAudioClips([{buffer,id:'cleanup-fixture',name:'test',start:0,track:0,offset:0,duration:buffer.duration,gain:1}])
+ if(slot)engine.setMix({'vocal-0':{...defaultStrip(),slots:[slot]}})
+ return (await engine.renderWav(rate,0)).getChannelData(0)
+}
 const hard={kind:'tune',enabled:true,amount:100,tune:{retune:0,flex:0,vibrato:0,humanize:0}} as const
 const tests:Record<string,()=>Promise<void>>={
+ 'SILENCE reduces low-level noise between phrases without ducking louder syllables':async()=>{
+  const noise=(t:number)=>.004*Math.sin(t*2*Math.PI*900)+.003*Math.sin(t*2*Math.PI*1771)
+  const signal=(t:number)=>noise(t)+(t>.62&&t<1.15?.27*Math.sin(t*2*Math.PI*350):0)
+  const slot={kind:'noiseGate',enabled:true,amount:50,vocalCleanup:{threshold:-35,range:28,ratio:4,attack:3,release:60}} as const
+  const dry=await renderVocalCleanup({...slot,enabled:false},signal),wet=await renderVocalCleanup(slot,signal)
+  const quiet=rms(wet,.36,.53)/rms(dry,.36,.53),voice=bin(wet,350,.76,.98)/bin(dry,350,.76,.98)
+  assert(quiet<.08&&voice>.96,'Expected >22 dB reduction in gaps and <0.35 dB during voice: '+quiet+' / '+voice)
+ },
+ 'SIBILANCE dynamically attenuates the focused band and preserves body':async()=>{
+  const signal=(t:number)=>.21*Math.sin(t*2*Math.PI*440)+(t>.35&&t<.95?.27:.009)*Math.sin(t*2*Math.PI*6500)
+  const slot={kind:'deesser',enabled:true,amount:50,vocalCleanup:{threshold:-27,range:12,ratio:7,frequency:6500,width:1.9}} as const
+  const dry=await renderVocalCleanup({...slot,enabled:false},signal),wet=await renderVocalCleanup(slot,signal)
+  const hiss=bin(wet,6500,.51,.79)/bin(dry,6500,.51,.79),body=bin(wet,440,.51,.79)/bin(dry,440,.51,.79)
+  const quiet=bin(wet,6500,1.42,1.67)/bin(dry,6500,1.42,1.67)
+  assert(hiss<.4&&body>.96&&quiet>.92,'Expected dynamic sibilance cut, retained body and unchanged quiet band: '+hiss+' / '+body+' / '+quiet)
+ },
  'TITAN makeup gain changes actual rendered signal':async()=>{
   const base={kind:'compressor',enabled:true,amount:50,ratio:1} as const
   const [clean,boost]=await Promise.all([render(base),render({...base,makeup:6})])
@@ -149,6 +179,32 @@ const tests:Record<string,()=>Promise<void>>={
    assert(rms(x,1.3,1.6)<.00001&&rms(x,2.1,2.3)>.02&&Math.abs(frequency(x,2.1,2.3)-440)<.2,'Expected 440 Hz only in the second bar')
   }
   assert(rms(vocal.getChannelData(0),2.1,2.3)<.00001,'Vocal stem must not include the Playlist sample')
+ },
+ 'Playlist master and insert automation change actual WAV amplitude':async()=>{
+  const length=rate*4,b=new AudioBuffer({length,numberOfChannels:1,sampleRate:rate})
+  b.getChannelData(0).set(Float32Array.from({length},(_,i)=>.2*Math.sin(i*2*Math.PI*330/rate)))
+  const e=new AudioEngine()
+  e.setBpm(120);e.setArrangement(true,[],[])
+  e.setAudioClips([{buffer:b,id:'autotest',name:'test',start:0,track:0,offset:0,duration:4,gain:1,region:'playlist'}])
+  e.setMix({'playlist-0':{...defaultStrip(),slots:[{kind:'gain',enabled:true,amount:50}]}})
+  // The master fades up during bar 1, then the insert fades down during bar 2.
+  e.setAutomation([{target:'master',parameter:'output',points:[{step:0,value:15},{step:12,value:100}]},{target:'playlist-0',parameter:'slot:0:gain:amount',points:[{step:16,value:80},{step:30,value:0}]}])
+  const x=(await e.renderWav(rate,0)).getChannelData(0)
+  assert(rms(x,1.45,1.7)>rms(x,.17,.4)*2,'Master automation did not move gain')
+  assert(rms(x,3.55,3.8)<rms(x,2.1,2.3)*.35,'Insert automation did not move gain')
+ },
+ 'Vocal sent to Playlist retains its source vocal insert and does not play twice':async()=>{
+  const b=new AudioBuffer({length:rate,numberOfChannels:1,sampleRate:rate})
+  b.getChannelData(0).set(Float32Array.from({length:rate},(_,i)=>.2*Math.sin(i*2*Math.PI*440/rate)))
+  const e=new AudioEngine(),c={buffer:b,id:'vocal-routed',name:'test',start:0,track:0,offset:0,duration:.85,gain:1}
+  e.setArrangement(true,[],[])
+  e.setMix({'vocal-0':{...defaultStrip(),slots:[{kind:'gain',enabled:true,amount:20}]}})
+  e.setAudioClips([c]);const before=rms((await e.renderWav(rate,0)).getChannelData(0),.35,.65)
+  e.setAudioClips([{...c,track:4,region:'playlist',vocalSource:0}])
+  const after=rms((await e.renderWav(rate,0)).getChannelData(0),.35,.65)
+  const vocalStem=rms((await e.renderWav(rate,0,'vocals')).getChannelData(0),.35,.65)
+  const laneStem=rms((await e.renderWav(rate,0,'playlist-4')).getChannelData(0),.35,.65)
+  assert(before>.015&&Math.abs(before-after)<.00001&&Math.abs(after-vocalStem)<.00001&&laneStem<.00001,'The transferred voice must play on its original route only')
  },
  'INFERNO is rendered by the actual project WAV export path':async()=>{
   const buffer=new AudioBuffer({length:rate*2,numberOfChannels:1,sampleRate:rate})

@@ -1,3 +1,7 @@
+import {RotaryInput} from './RotaryInput'
+import {slotAddress} from './audio/Automation'
+import {VocalCleanupFX} from './VocalCleanupFX'
+import {isVocalCleanup,type VocalCleanupKind} from './audio/VocalCleanup'
 import {InfernoFX,type PluginProps} from './InfernoFX'
 import {BeatFX} from './BeatFX'
 import {useEffect,useState,type CSSProperties,type ReactNode} from 'react'
@@ -5,7 +9,7 @@ import {EQPanel} from './EQPanel'
 import {delaySeconds,slotEQ,type FXSlot,type FXKind} from './audio/Mixer'
 import './signature-r13.css'
 
-const themes:Record<FXKind,[string,string,string]>={
+const themes:Record<Exclude<FXKind,VocalCleanupKind>,[string,string,string]>={
  tune:['INFERNO','#ff894d','PITCH CORRECTION'],compressor:['TITAN','#ff7b77','DYNAMICS COMPRESSOR'],
  limiter:['GUARDIAN','#e9bc62','PEAK LIMITER'],reverb:['ETERNITY','#bd9cff','STEREO REVERB'],
  delay:['CHRONOS','#67e3f7','FEEDBACK DELAY'],eq:['SPECTRUM','#75e6a8','PARAMETRIC EQUALIZER'],
@@ -31,10 +35,11 @@ function Emblem({kind}:{kind:FXKind}){
 export function SignatureFX(props:PluginProps){
  if(props.slot.kind==='tune')return <InfernoFX {...props}/>
  if(props.slot.kind==='drive')return <BeatFX {...props}/>
+ if(isVocalCleanup(props.slot.kind))return <VocalCleanupFX {...props} kind={props.slot.kind}/>
  return <StandardFX {...props}/>
 }
 function StandardFX({slot,onChange,engine,channel,index}:PluginProps){
- const [name,color,description]=themes[slot.kind]
+ const [name,color,description]=themes[slot.kind as keyof typeof themes]
  const dynamics=slot.kind==='compressor'||slot.kind==='limiter'
  const [live,setLive]=useState<Readouts>(()=>({spectrum:[],peak:0,reduction:0,bpm:engine.tempo()}))
  useEffect(()=>{
@@ -46,7 +51,7 @@ function StandardFX({slot,onChange,engine,channel,index}:PluginProps){
   const v=slot[key]??initial
   return <label className="sig13-knob" key={key}><span>{label}</span>
    <span className="sig13-dial" aria-hidden="true" style={{'--turn':`${clamp((v-min)/(max-min),0,1)*270}deg`,'--angle':`${-135+clamp((v-min)/(max-min),0,1)*270}deg`} as CSSProperties}/>
-   <input aria-label={label} type="range" min={min} max={max} step={step} value={v} onChange={e=>patch({[key]:+e.target.value})}/>
+   <RotaryInput aria-label={label} min={min} max={max} step={step} value={v} onValue={next=>patch({[key]:next})} automation={key==='decay'?undefined:slotAddress(channel,index,slot.kind,key,`${name} · ${channel} · ${label}`,min,max,step)}/>
    <output>{v}{unit&&(' '+unit)}</output>
   </label>
  }

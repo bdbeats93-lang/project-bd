@@ -25,7 +25,7 @@ export function createBeatDrive(ctx:BaseAudioContext){
  input.connect(shaped).connect(bright).connect(wet).connect(out)
  shaped.connect(filter).connect(dark).connect(wet)
  let signature=''
- return {input,out,nodes:[input,out,shaped,filter,dry,wet,dark,bright],update:(drive:number,settings=defaultBeatDrive)=>{
+ return {input,out,automation:{wet:wet.gain,dry:dry.gain,output:out.gain,frequency:filter.frequency,filtered:dark.gain,unfiltered:bright.gain},nodes:[input,out,shaped,filter,dry,wet,dark,bright],update:(drive:number,settings=defaultBeatDrive)=>{
   const mode=['classic','punch','grit'].includes(settings.mode)?settings.mode:'classic'
   const next=mode+'/'+drive
   if(signature!==next){shaped.curve=Float32Array.from({length:1024},(_,i)=>beatShape(2*i/1023-1,drive,mode));signature=next}

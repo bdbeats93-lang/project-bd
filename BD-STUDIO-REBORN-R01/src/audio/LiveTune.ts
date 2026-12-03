@@ -14,10 +14,13 @@ export function prepareInferno(ctx:BaseAudioContext){
  const load=ctx.audioWorklet ? ctx.audioWorklet.addModule(workletUrl).then(()=>{ready.add(ctx)}):Promise.reject(new Error('INFERNO requires AudioWorklet.'))
  loads.set(ctx,load);return load
 }
+const numeric=(s:TuneSettings)=>({amount:s.amount,retune:s.retune,humanize:s.humanize,vibrato:s.vibrato,flex:s.flex,reference:s.reference,fine:s.fine})
 export function createLiveTune(ctx:BaseAudioContext,initial:TuneSettings){
  if(!ready.has(ctx))return null
- const node=new AudioWorkletNode(ctx,'bd-inferno-r13',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,processorOptions:initial})
- let last:TuneReadout|null=null,lastTime=-Infinity,previous=JSON.stringify(initial)
+ const node=new AudioWorkletNode(ctx,'bd-inferno-r13',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,processorOptions:initial,parameterData:numeric(initial)})
+ let last:TuneReadout|null=null,lastTime=-Infinity,previous=JSON.stringify(initial),base=numeric(initial)
  node.port.onmessage=e=>{last=e.data;lastTime=ctx.currentTime}
- return {node,update:(s:TuneSettings)=>{const signature=JSON.stringify(s);if(signature!==previous){previous=signature;node.port.postMessage(s)}},readout:()=>ctx.currentTime-lastTime<.25?last:null}
+ return {node,update:(s:TuneSettings)=>{const signature=JSON.stringify(s);if(signature!==previous){previous=signature;const values=numeric(s)
+  for(const key of Object.keys(values) as (keyof typeof values)[]){const p=node.parameters.get(key);if(!p)continue;if(base[key]!==values[key]||p.value!==values[key]){p.cancelScheduledValues(ctx.currentTime);p.setTargetAtTime(values[key],ctx.currentTime,.012)}}
+  base=values;node.port.postMessage(s)}},readout:()=>ctx.currentTime-lastTime<.25?last:null}
 }

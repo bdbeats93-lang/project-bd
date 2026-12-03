@@ -1,14 +1,15 @@
+import {cleanupSettings,createVocalCleanup,isVocalCleanup,type VocalCleanupKind,type VocalCleanupSettings} from './VocalCleanup';
 import {createBeatDrive,type BeatDriveOptions} from './BeatDrive';
 import {createLiveTune, scaleMask, type TuneReadout, type TuneSettings} from './LiveTune';
-export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune';
-export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;tune?:Partial<TuneSettings>;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[];beatDrive?:BeatDriveOptions};
+export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune'|VocalCleanupKind;
+export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;tune?:Partial<TuneSettings>;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[];beatDrive?:BeatDriveOptions;vocalCleanup?:Partial<VocalCleanupSettings>};
 const within=(value:number|undefined,fallback:number,min:number,max:number)=>Number.isFinite(value)?Math.min(max,Math.max(min,value!)):fallback
 export function tuneSettings(slot:FXSlot):TuneSettings{
  const t=slot.tune??{},key=Math.round(within(slot.key,0,0,11))
  const scale=t.scale&&['major','minor','harmonic','dorian','pentMajor','pentMinor','chromatic','custom'].includes(t.scale)?t.scale:slot.minor?'minor':'major'
  return {key,scale,notes:scale==='custom'?Math.round(within(t.notes,0,0,4095)):scaleMask(scale,key),amount:within(slot.amount,50,0,100),retune:within(t.retune,slot.speed==null?40:Math.round(100-slot.speed),0,300),humanize:within(t.humanize,40,0,100),vibrato:within(t.vibrato,65,0,100),flex:within(t.flex,8,0,65),reference:within(t.reference,440,415,466),fine:within(t.fine,0,-50,50),range:t.range==='low'||t.range==='high'?t.range:'wide'}
 }
-export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'VOLCANO · Beat Saturator',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO'};
+export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'VOLCANO · Beat Saturator',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO',noiseGate:'SILENCE · Noise Expander',deesser:'SIBILANCE · De-Esser'};
 export type EQBand={type:BiquadFilterType;frequency:number;gain:number;q:number;enabled:boolean}
 export const defaultEQ=():EQBand[]=>[80,250,1000,4000,12000].map(frequency=>({type:'peaking',frequency,gain:0,q:1,enabled:true}))
 // Keep the high-shelf sound of projects saved before Signature Series R13.
@@ -36,6 +37,11 @@ export class MixerBus {
  private slotNodes:AudioNode[]=[]
  private slotProcessors = new Map<number, {apply:(s:FXSlot,bpm:number)=>void; reduction?:()=>number; pitch?:()=>TuneReadout|null}>()
  private slotSignature=''
+ private slotAutomation=new Map<string,(v:number,t:number)=>void>()
+ private scheduled=new Map<AudioParam,number>()
+ private schedule(p:AudioParam|undefined,v:number,t:number){if(!p||!Number.isFinite(v))return;if(!this.scheduled.has(p))this.scheduled.set(p,p.value);p.setTargetAtTime(Math.max(p.minValue,Math.min(p.maxValue,v)),t,.014)}
+ clearAutomation(){for(const [p,base] of this.scheduled){p.cancelScheduledValues(0);p.value=base;}this.scheduled.clear()}
+
  private slotInput:GainNode
  slotReduction(index:number){return this.slotProcessors.get(index)?.reduction?.()??0}
  slotPitch(index:number){return this.slotProcessors.get(index)?.pitch?.()??null}
@@ -44,18 +50,35 @@ export class MixerBus {
   if(signature!==this.slotSignature){
    this.input.disconnect()
    for(const node of this.slotNodes){node.disconnect();if(typeof AudioWorkletNode!=='undefined'&&node instanceof AudioWorkletNode)node.port.close()}
-   this.slotNodes=[];this.slotProcessors.clear()
+   this.slotNodes=[];this.slotProcessors.clear();this.slotAutomation.clear()
    let tail:AudioNode=this.input
    const ctx=this.ctx
    const add=(node:AudioNode)=>{this.slotNodes.push(node);tail.connect(node);tail=node}
    const register=(index:number,apply:(s:FXSlot,bpm:number)=>void,readouts:{reduction?:()=>number;pitch?:()=>TuneReadout|null}={})=>this.slotProcessors.set(index,{apply,...readouts})
    slots.forEach((s,index)=>{
     if(!s?.enabled)return
+    const parameter=(key:string,p:AudioParam|undefined,map:(v:number)=>number=(v=>v))=>this.slotAutomation.set(`slot:${index}:${s.kind}:${key}`,(v,t)=>this.schedule(p,map(v),t))
+    const blend=(key:string,wet:AudioParam,dry:AudioParam)=>{
+     parameter(key,wet,v=>v/100);const first=this.slotAutomation.get(`slot:${index}:${s.kind}:${key}`)!
+     this.slotAutomation.set(`slot:${index}:${s.kind}:${key}`,(v,t)=>{first(v,t);this.schedule(dry,1-v/100,t)})
+    }
+
     if(s.kind==='tune'){
      const tuner=createLiveTune(ctx,tuneSettings(s));if(!tuner)return;add(tuner.node)
      register(index,p=>tuner.update(tuneSettings(p)),{pitch:tuner.readout})
+     for(const key of ['amount','retune','humanize','vibrato','flex','reference','fine'])parameter(key,tuner.node.parameters.get(key))
+
+    }else if(isVocalCleanup(s.kind)){
+     const kind=s.kind,cleanup=createVocalCleanup(ctx,kind,cleanupSettings(kind,s.vocalCleanup))
+     if(!cleanup)return
+     add(cleanup.node)
+     register(index,p=>cleanup.update(cleanupSettings(kind,p.vocalCleanup)),{reduction:cleanup.reduction})
+     for(const key of ['threshold','range','ratio','attack','release','frequency','width'] as const)parameter(key,cleanup.parameter(key))
+
     }else if(s.kind==='eq'){
      const nodes=defaultEQ().map(()=>ctx.createBiquadFilter());nodes.forEach(add)
+     nodes.forEach((n,i)=>{parameter(`band-${i}-frequency`,n.frequency,v=>Math.min(v,ctx.sampleRate/2-1));parameter(`band-${i}-gain`,n.gain);parameter(`band-${i}-q`,n.Q)})
+
      register(index,p=>slotEQ(p).forEach((band,i)=>{
       const n=nodes[i];if(!n)return
       n.type=band.enabled?band.type:'peaking'
@@ -66,8 +89,12 @@ export class MixerBus {
     }else if(s.kind==='filter'){
      const n=ctx.createBiquadFilter();n.type='lowpass';add(n)
      register(index,p=>{n.frequency.value=Math.min(ctx.sampleRate*.45,80*Math.pow(200,p.amount/100))})
+     parameter('amount',n.frequency,v=>Math.min(ctx.sampleRate*.45,80*Math.pow(200,v/100)))
+
     }else if(s.kind==='compressor'||s.kind==='limiter'){
      const compressor=ctx.createDynamicsCompressor(),makeup=ctx.createGain();add(compressor);add(makeup)
+     parameter('threshold',compressor.threshold);parameter('ratio',compressor.ratio);parameter('attack',compressor.attack,v=>v/1000);parameter('release',compressor.release,v=>v/1000);parameter('knee',compressor.knee);parameter('makeup',makeup.gain,v=>10**(v/20))
+
      register(index,p=>{
       compressor.threshold.value=p.threshold??-p.amount*.6
       compressor.ratio.value=p.ratio??(p.kind==='limiter'?20:4)
@@ -78,10 +105,16 @@ export class MixerBus {
      },{reduction:()=>compressor.reduction})
     }else if(s.kind==='gain'){
      const gain=ctx.createGain();add(gain);register(index,p=>{gain.gain.value=10**((p.amount-50)*.24/20)})
+     parameter('amount',gain.gain,v=>10**((v-50)*.24/20))
     }else if(s.kind==='drive'){
      const drive=createBeatDrive(ctx)
      tail.connect(drive.input);tail=drive.out;this.slotNodes.push(...drive.nodes)
      register(index,p=>drive.update(p.amount,p.beatDrive))
+     blend('mix',drive.automation.wet,drive.automation.dry);parameter('output',drive.automation.output,v=>10**(v/20))
+     const tKey=`slot:${index}:${s.kind}:tone`
+     this.slotAutomation.set(tKey,(v,t)=>{this.schedule(drive.automation.frequency,Math.min(v,ctx.sampleRate*.48),t);this.schedule(drive.automation.filtered,v<20000?1:0,t);this.schedule(drive.automation.unfiltered,v<20000?0:1,t)})
+
+
     }else{
      const dry=ctx.createGain(),wet=ctx.createGain(),sum=ctx.createGain()
      tail.connect(dry).connect(sum);wet.connect(sum)
@@ -90,6 +123,8 @@ export class MixerBus {
       const delay=ctx.createDelay(4),feedback=ctx.createGain(),damping=ctx.createBiquadFilter();damping.type='lowpass'
       tail.connect(delay);delay.connect(damping).connect(wet);damping.connect(feedback).connect(delay)
       this.slotNodes.push(delay,feedback,damping)
+      blend('amount',wet.gain,dry.gain);parameter('time',delay.delayTime,v=>v/1000);parameter('feedback',feedback.gain,v=>v/100);parameter('damping',damping.frequency,v=>Math.min(v,ctx.sampleRate*.49))
+
       register(index,(p,tempo)=>{
        wet.gain.value=p.amount/100;dry.gain.value=1-wet.gain.value
        delay.delayTime.value=Math.min(4,delaySeconds(p,tempo))
@@ -100,6 +135,8 @@ export class MixerBus {
       const predelay=ctx.createDelay(.26),convolver=ctx.createConvolver(),damping=ctx.createBiquadFilter();damping.type='lowpass'
       tail.connect(predelay).connect(convolver).connect(damping).connect(wet)
       this.slotNodes.push(predelay,convolver,damping)
+      blend('amount',wet.gain,dry.gain);parameter('preDelay',predelay.delayTime,v=>v/1000);parameter('damping',damping.frequency,v=>Math.min(v,ctx.sampleRate*.49))
+
       let previous=0
       register(index,p=>{
        wet.gain.value=p.amount/100;dry.gain.value=1-wet.gain.value
@@ -128,7 +165,22 @@ export class MixerBus {
  this.delay=ctx.createDelay(2);this.delay.delayTime.value=.25;this.feedback=ctx.createGain();this.feedback.gain.value=.28;this.echo=ctx.createGain();this.comp.connect(this.delay);this.delay.connect(this.feedback).connect(this.delay);this.delay.connect(this.echo).connect(this.limit);this.apply(defaultStrip(),false,120);
  }
  apply(s:StripSettings, silent:boolean,bpm:number){this.updateSlots(s.slots||[],bpm);const t=this.ctx.currentTime;const set=(p:AudioParam,v:number)=>(p.cancelScheduledValues(t),p.setTargetAtTime(v,t,.015));this.eqNodes.forEach((node,i)=>{const b=(s.eq||defaultEQ())[i]||defaultEQ()[i];node.type=b.enabled?b.type:"peaking";set(node.frequency,Math.min(b.frequency,this.ctx.sampleRate/2-1));set(node.gain,b.enabled?b.gain:0);set(node.Q,b.q)});set(this.low.gain,s.low);set(this.mid.gain,s.mid);set(this.high.gain,s.high);set(this.pan.pan,s.pan/100);set(this.fader.gain,silent||s.mute?0:s.level/100);set(this.wet.gain,s.reverb/100*.65);set(this.echo.gain,s.delay/100*.65);set(this.delay.delayTime,60/bpm/2);set(this.comp.threshold,s.compressor?-20:0);set(this.comp.ratio,s.compressor?4:1);set(this.limit.threshold,s.limiter?-2:0);set(this.limit.ratio,s.limiter?20:1);set(this.limit.attack,.003);set(this.limit.release,.08);}
- automate(parameter:"level"|"pan"|"reverb"|"delay",value:number,time:number){const p=parameter==="level"?this.fader.gain:parameter==="pan"?this.pan.pan:parameter==="reverb"?this.wet.gain:this.echo.gain;p.setTargetAtTime(value/100*(parameter==="reverb"||parameter==="delay"?.65:1),time,.015)}
+ automate(parameter:string,value:number,time:number){
+  const unit=Math.max(-120,Math.min(120,value))/100
+  switch(parameter){
+   case 'level':this.schedule(this.fader.gain,Math.max(0,unit),time);return
+   case 'pan':this.schedule(this.pan.pan,unit,time);return
+   case 'reverb':this.schedule(this.wet.gain,Math.max(0,unit*.65),time);return
+   case 'delay':this.schedule(this.echo.gain,Math.max(0,unit*.65),time);return
+   case 'low':this.schedule(this.low.gain,value,time);return
+   case 'mid':this.schedule(this.mid.gain,value,time);return
+   case 'high':this.schedule(this.high.gain,value,time);return
+  }
+  const eq=/^eq:([0-4]):(gain|frequency|q)$/.exec(parameter)
+  if(eq){const n=this.eqNodes[+eq[1]];this.schedule(eq[2]==='gain'?n.gain:eq[2]==='frequency'?n.frequency:n.Q,value,time);return}
+  this.slotAutomation.get(parameter)?.(value,time)
+ }
+
  spectrum(){const a=new Float32Array(this.meter.frequencyBinCount);this.meter.getFloatFrequencyData(a);return Array.from({length:180},(_,i)=>a[Math.min(a.length-1,Math.round(20*Math.pow(1000,i/179)*this.meter.fftSize/this.ctx.sampleRate))])}
  waveform(){this.meter.getFloatTimeDomainData(this.data);return Array.from({length:160},(_,i)=>this.data[this.data.length-160+i])}
  peak(){this.meter.getFloatTimeDomainData(this.data);let p=0;for(const x of this.data)p=Math.max(p,Math.abs(x));return Math.max(0,Math.min(1,(20*Math.log10(Math.max(p,.001))+60)/60));}

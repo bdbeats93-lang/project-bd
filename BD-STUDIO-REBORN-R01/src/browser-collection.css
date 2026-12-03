@@ -1,0 +1,12 @@
+.library-bank-item,.library-plugin-item{align-items:center;text-align:left;gap:6px;min-width:0}
+.library-bank-item>span,.library-plugin-item>span{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.library-bank-item>small,.library-bank-item span>small,.library-plugin-target{font:9px/1.35 ui-monospace,Menlo,monospace;color:#a6c8ba}
+.library-bank-item span>small{display:block;overflow:hidden;text-overflow:ellipsis}
+.library-bank-item[aria-pressed=true]{color:#a8ffcb;background:#244737}
+.library-plugin-bank{border-block:1px solid #25363a;margin:5px 0}
+.library-plugin-target{display:block;margin:4px 5px}
+.library-plugin-target select{display:block;width:100%;margin-top:3px;box-sizing:border-box}
+.library-folder-path{display:block;min-width:0;font:9px/1.2 ui-monospace,Menlo,monospace;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#a6c8ba}
+.library-folder-file>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.library-folder-tools{display:grid;grid-template-columns:1fr;gap:4px;margin-top:3px}
+.library-folder-tools .import-btn{margin:0}

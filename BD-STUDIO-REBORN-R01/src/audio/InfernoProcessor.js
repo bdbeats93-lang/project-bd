@@ -1,6 +1,9 @@
 // YIN-style difference tracker on a decimated mono guide; stereo, period-synchronous dual-tap resynthesis.
 // A fixed alignment delay lets unvoiced consonants crossfade to unprocessed audio without a timing jump.
 class InfernoProcessor extends AudioWorkletProcessor {
+ static get parameterDescriptors(){
+  return [['amount',50,0,100],['retune',40,0,300],['humanize',40,0,100],['vibrato',65,0,100],['flex',8,0,65],['reference',440,415,466],['fine',0,-50,50]].map(([name,defaultValue,minValue,maxValue])=>({name,defaultValue,minValue,maxValue,automationRate:'k-rate'}))
+ }
  constructor(options){
   super()
   this.factor=sampleRate>92000?8:4
@@ -71,7 +74,9 @@ class InfernoProcessor extends AudioWorkletProcessor {
   }else if(++this.lost>=2){this.goal=0;this.valid=false;this.center=null;this.target=null;this.held=0}
   if(this.frame++%2===0)this.port.postMessage(readout)
  }
- process(inputs,outputs){
+ process(inputs,outputs,parameters){
+  const s=this.settings
+  s.amount=parameters.amount[0];s.retune=parameters.retune[0];s.humanize=parameters.humanize[0];s.vibrato=parameters.vibrato[0];s.flex=parameters.flex[0];s.reference=parameters.reference[0];s.fine=parameters.fine[0]
   const out=outputs[0],source=inputs[0]
   if(!out?.length)return true
   const left=source?.[0],right=source?.[1]??left,mask=this.size-1
