@@ -1,14 +1,115 @@
-import {createLiveTune} from './LiveTune';
+import {createLiveTune, type TuneReadout} from './LiveTune';
 export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune';
-export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number};
-export const fxNames:Record<FXKind,string>={eq:'BD EQ',compressor:'BD Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'BD Drive',gain:'BD Gain',delay:'BD Delay',reverb:'BD Reverb',tune:'BD TUNE PRO — INFERNO'};
+export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[]};
+export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'BD Drive',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO'};
 export type EQBand={type:BiquadFilterType;frequency:number;gain:number;q:number;enabled:boolean}
 export const defaultEQ=():EQBand[]=>[80,250,1000,4000,12000].map(frequency=>({type:'peaking',frequency,gain:0,q:1,enabled:true}))
+// Keep the high-shelf sound of projects saved before Signature Series R13.
+export function slotEQ(slot:FXSlot):EQBand[]{
+ return slot.bands?.length===5?slot.bands:defaultEQ().map((band,i)=>i===4?{...band,type:'highshelf',frequency:4000,gain:(slot.amount-50)*.24}:band)
+}
+export function delaySeconds(slot:FXSlot,bpm:number){
+ return slot.division ? 60/Math.max(1,bpm)*slot.division : (slot.time??(60000/Math.max(1,bpm)/2))/1000
+}
+function reverbImpulse(ctx:BaseAudioContext,decay:number){
+ const length=Math.floor(ctx.sampleRate*Math.max(.1,Math.min(5,decay))),buffer=ctx.createBuffer(2,length,ctx.sampleRate)
+ for(let channel=0;channel<2;channel++){
+  let seed=channel===0?16273:27881
+  const samples=buffer.getChannelData(channel)
+  for(let i=0;i<length;i++){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   samples[i]=(seed/2147483648-1)*(1-i/length)**3
+  }
+ }
+ return buffer
+}
 export type StripSettings = { slots?:(FXSlot|null)[]; eq?:EQBand[]; level:number; pan:number; mute:boolean; solo:boolean; low:number; mid:number; high:number; compressor:boolean; reverb:number; delay:number; limiter:boolean }
 export const defaultStrip = ():StripSettings => ({eq:defaultEQ(),level:100,pan:0,mute:false,solo:false,low:0,mid:0,high:0,compressor:false,reverb:0,delay:0,limiter:false})
 export class MixerBus {
- private slotNodes:AudioNode[]=[];private slotParams:((v:number,s:FXSlot)=>void)[]=[];private slotSignature='';private slotInput:GainNode;
- private updateSlots(slots:(FXSlot|null)[],bpm:number){const signature=JSON.stringify(slots.map(s=>s?.enabled?s.kind:null));if(signature!==this.slotSignature){this.input.disconnect();for(const n of this.slotNodes)n.disconnect();this.slotNodes=[];this.slotParams=[];let tail:AudioNode=this.input;const add=(n:AudioNode)=>{this.slotNodes.push(n);tail.connect(n);tail=n};for(const s of slots){if(!s?.enabled)continue;let apply:(v:number,s:FXSlot)=>void=()=>{};const ctx=this.ctx;if(s.kind==='tune'){if(typeof OfflineAudioContext!=='undefined'&&ctx instanceof OfflineAudioContext){add(ctx.createGain())}else{const t=createLiveTune(ctx);add(t.node);apply=(v,p)=>t.update({amount:v,key:p.key??0,minor:p.minor??false,speed:p.speed??70})}}else if(s.kind==='eq'||s.kind==='filter'){const n=ctx.createBiquadFilter();n.type=s.kind==='eq'?'highshelf':'lowpass';n.frequency.value=4000;add(n);apply=v=>{if(s.kind==='eq')n.gain.value=(v-50)*.24;else n.frequency.value=Math.min(ctx.sampleRate*.45,80*Math.pow(200,v/100))}}else if(s.kind==='compressor'||s.kind==='limiter'){const n=ctx.createDynamicsCompressor();n.ratio.value=s.kind==='limiter'?20:4;n.attack.value=.003;n.release.value=.12;add(n);apply=(v,p)=>{n.threshold.value=p.threshold??-v*.6;n.ratio.value=p.ratio??(s.kind==='limiter'?20:4);n.attack.value=(p.attack??3)/1000;n.release.value=(p.release??120)/1000;n.knee.value=p.knee??(s.kind==='limiter'?0:20)}}else if(s.kind==='gain'){const n=ctx.createGain();add(n);apply=v=>{n.gain.value=Math.pow(10,(v-50)*.24/20)}}else if(s.kind==='drive'){const n=ctx.createWaveShaper();add(n);apply=v=>{const a=new Float32Array(1024),k=1+v*.15;for(let i=0;i<a.length;i++)a[i]=Math.tanh(k*(2*i/(a.length-1)-1))/Math.tanh(k);n.curve=a}}else{const dry=ctx.createGain(),wet=ctx.createGain(),sum=ctx.createGain();let effect:AudioNode;let delayNode:DelayNode|undefined;let feedbackNode:GainNode|undefined;if(s.kind==='delay'){const d=ctx.createDelay(2);d.delayTime.value=60/bpm/2;effect=d;delayNode=d;feedbackNode=ctx.createGain();d.connect(feedbackNode).connect(d);this.slotNodes.push(feedbackNode)}else{const c=ctx.createConvolver(),b=ctx.createBuffer(2,Math.floor(ctx.sampleRate*1.2),ctx.sampleRate);for(let j=0;j<2;j++){const a=b.getChannelData(j);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**3}c.buffer=b;effect=c}tail.connect(dry).connect(sum);tail.connect(effect).connect(wet).connect(sum);this.slotNodes.push(dry,effect,wet,sum);tail=sum;apply=(v,p)=>{wet.gain.value=v/100;dry.gain.value=1-v/100;if(delayNode&&feedbackNode){delayNode.delayTime.value=(p.time??(60000/bpm/2))/1000;feedbackNode.gain.value=(p.feedback??25)/100}}}this.slotParams.push(apply)}tail.connect(this.slotInput);this.slotSignature=signature}let i=0;for(const s of slots)if(s?.enabled)this.slotParams[i++]?.(s.amount,s)}
+ private slotNodes:AudioNode[]=[]
+ private slotProcessors = new Map<number, {apply:(s:FXSlot,bpm:number)=>void; reduction?:()=>number; pitch?:()=>TuneReadout|null}>()
+ private slotSignature=''
+ private slotInput:GainNode
+ slotReduction(index:number){return this.slotProcessors.get(index)?.reduction?.()??0}
+ slotPitch(index:number){return this.slotProcessors.get(index)?.pitch?.()??null}
+ private updateSlots(slots:(FXSlot|null)[],bpm:number){
+  const signature=JSON.stringify(slots.map(s=>s?.enabled?s.kind:null))
+  if(signature!==this.slotSignature){
+   this.input.disconnect()
+   for(const node of this.slotNodes){node.disconnect();if('onaudioprocess' in node)(node as ScriptProcessorNode).onaudioprocess=null}
+   this.slotNodes=[];this.slotProcessors.clear()
+   let tail:AudioNode=this.input
+   const ctx=this.ctx
+   const add=(node:AudioNode)=>{this.slotNodes.push(node);tail.connect(node);tail=node}
+   const register=(index:number,apply:(s:FXSlot,bpm:number)=>void,readouts:{reduction?:()=>number;pitch?:()=>TuneReadout|null}={})=>this.slotProcessors.set(index,{apply,...readouts})
+   slots.forEach((s,index)=>{
+    if(!s?.enabled)return
+    if(s.kind==='tune'){
+     if(typeof OfflineAudioContext!=='undefined'&&ctx instanceof OfflineAudioContext){register(index,()=>{});return}
+     const tuner=createLiveTune(ctx);add(tuner.node)
+     register(index,p=>tuner.update({amount:p.amount,key:p.key??0,minor:p.minor??false,speed:p.speed??70}),{pitch:tuner.readout})
+    }else if(s.kind==='eq'){
+     const nodes=defaultEQ().map(()=>ctx.createBiquadFilter());nodes.forEach(add)
+     register(index,p=>slotEQ(p).forEach((band,i)=>{
+      const n=nodes[i];if(!n)return
+      n.type=band.enabled?band.type:'peaking'
+      n.frequency.value=Math.min(band.frequency,ctx.sampleRate/2-1)
+      n.gain.value=band.enabled?band.gain:0
+      n.Q.value=band.q
+     }))
+    }else if(s.kind==='filter'){
+     const n=ctx.createBiquadFilter();n.type='lowpass';add(n)
+     register(index,p=>{n.frequency.value=Math.min(ctx.sampleRate*.45,80*Math.pow(200,p.amount/100))})
+    }else if(s.kind==='compressor'||s.kind==='limiter'){
+     const compressor=ctx.createDynamicsCompressor(),makeup=ctx.createGain();add(compressor);add(makeup)
+     register(index,p=>{
+      compressor.threshold.value=p.threshold??-p.amount*.6
+      compressor.ratio.value=p.ratio??(p.kind==='limiter'?20:4)
+      compressor.attack.value=(p.attack??3)/1000
+      compressor.release.value=(p.release??120)/1000
+      compressor.knee.value=p.knee??(p.kind==='limiter'?0:20)
+      makeup.gain.value=10**((p.makeup??0)/20)
+     },{reduction:()=>compressor.reduction})
+    }else if(s.kind==='gain'){
+     const gain=ctx.createGain();add(gain);register(index,p=>{gain.gain.value=10**((p.amount-50)*.24/20)})
+    }else if(s.kind==='drive'){
+     const drive=ctx.createWaveShaper();add(drive);let previous=-1
+     register(index,p=>{if(previous===p.amount)return;previous=p.amount;const a=new Float32Array(1024),k=1+p.amount*.15;for(let i=0;i<a.length;i++)a[i]=Math.tanh(k*(2*i/(a.length-1)-1))/Math.tanh(k);drive.curve=a})
+    }else{
+     const dry=ctx.createGain(),wet=ctx.createGain(),sum=ctx.createGain()
+     tail.connect(dry).connect(sum);wet.connect(sum)
+     this.slotNodes.push(dry,wet,sum)
+     if(s.kind==='delay'){
+      const delay=ctx.createDelay(4),feedback=ctx.createGain(),damping=ctx.createBiquadFilter();damping.type='lowpass'
+      tail.connect(delay);delay.connect(damping).connect(wet);damping.connect(feedback).connect(delay)
+      this.slotNodes.push(delay,feedback,damping)
+      register(index,(p,tempo)=>{
+       wet.gain.value=p.amount/100;dry.gain.value=1-wet.gain.value
+       delay.delayTime.value=Math.min(4,delaySeconds(p,tempo))
+       feedback.gain.value=(p.feedback??25)/100
+       damping.frequency.value=Math.min(p.damping??20000,ctx.sampleRate*.49)
+      })
+     }else{
+      const predelay=ctx.createDelay(.26),convolver=ctx.createConvolver(),damping=ctx.createBiquadFilter();damping.type='lowpass'
+      tail.connect(predelay).connect(convolver).connect(damping).connect(wet)
+      this.slotNodes.push(predelay,convolver,damping)
+      let previous=0
+      register(index,p=>{
+       wet.gain.value=p.amount/100;dry.gain.value=1-wet.gain.value
+       predelay.delayTime.value=(p.preDelay??0)/1000
+       damping.frequency.value=Math.min(p.damping??20000,ctx.sampleRate*.49)
+       const decay=p.decay??1.2
+       if(previous!==decay){previous=decay;convolver.buffer=reverbImpulse(ctx,decay)}
+      })
+     }
+     tail=sum
+    }
+   })
+   tail.connect(this.slotInput)
+   this.slotSignature=signature
+  }
+  slots.forEach((s,index)=>{if(s?.enabled)this.slotProcessors.get(index)?.apply(s,bpm)})
+ }
  private eqNodes:BiquadFilterNode[]; input:GainNode; meter:AnalyserNode; private low:BiquadFilterNode; private mid:BiquadFilterNode; private high:BiquadFilterNode; private comp:DynamicsCompressorNode; private limit:DynamicsCompressorNode; private pan:StereoPannerNode; private fader:GainNode; private wet:GainNode; private echo:GainNode; private delay:DelayNode; private feedback:GainNode; private data:Float32Array<ArrayBuffer>;
  constructor(private ctx:BaseAudioContext, output:AudioNode){
  this.input=ctx.createGain(); this.low=ctx.createBiquadFilter();this.low.type='lowshelf';this.low.frequency.value=180;
@@ -22,5 +123,6 @@ export class MixerBus {
  apply(s:StripSettings, silent:boolean,bpm:number){this.updateSlots(s.slots||[],bpm);const t=this.ctx.currentTime;const set=(p:AudioParam,v:number)=>(p.cancelScheduledValues(t),p.setTargetAtTime(v,t,.015));this.eqNodes.forEach((node,i)=>{const b=(s.eq||defaultEQ())[i]||defaultEQ()[i];node.type=b.enabled?b.type:"peaking";set(node.frequency,Math.min(b.frequency,this.ctx.sampleRate/2-1));set(node.gain,b.enabled?b.gain:0);set(node.Q,b.q)});set(this.low.gain,s.low);set(this.mid.gain,s.mid);set(this.high.gain,s.high);set(this.pan.pan,s.pan/100);set(this.fader.gain,silent||s.mute?0:s.level/100);set(this.wet.gain,s.reverb/100*.65);set(this.echo.gain,s.delay/100*.65);set(this.delay.delayTime,60/bpm/2);set(this.comp.threshold,s.compressor?-20:0);set(this.comp.ratio,s.compressor?4:1);set(this.limit.threshold,s.limiter?-2:0);set(this.limit.ratio,s.limiter?20:1);set(this.limit.attack,.003);set(this.limit.release,.08);}
  automate(parameter:"level"|"pan"|"reverb"|"delay",value:number,time:number){const p=parameter==="level"?this.fader.gain:parameter==="pan"?this.pan.pan:parameter==="reverb"?this.wet.gain:this.echo.gain;p.setTargetAtTime(value/100*(parameter==="reverb"||parameter==="delay"?.65:1),time,.015)}
  spectrum(){const a=new Float32Array(this.meter.frequencyBinCount);this.meter.getFloatFrequencyData(a);return Array.from({length:180},(_,i)=>a[Math.min(a.length-1,Math.round(20*Math.pow(1000,i/179)*this.meter.fftSize/this.ctx.sampleRate))])}
+ waveform(){this.meter.getFloatTimeDomainData(this.data);return Array.from({length:160},(_,i)=>this.data[this.data.length-160+i])}
  peak(){this.meter.getFloatTimeDomainData(this.data);let p=0;for(const x of this.data)p=Math.max(p,Math.abs(x));return Math.max(0,Math.min(1,(20*Math.log10(Math.max(p,.001))+60)/60));}
 }

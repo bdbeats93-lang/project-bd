@@ -1,0 +1,52 @@
+.signature-r13{--sig13:#7ad5aa;min-height:100%;padding:16px;background:radial-gradient(ellipse at 12% -25%,color-mix(in srgb,var(--sig13) 20%,#202426),transparent 54%),linear-gradient(145deg,#22262a,#111315 62%,#24272a);border:1px solid #474d51;color:#f1f3f5;font:12px system-ui,sans-serif;box-shadow:inset 0 1px #ffffff18}
+.signature-r13 *{box-sizing:border-box}
+.signature-r13 button:focus-visible,.signature-r13 select:focus-visible,.signature-r13 input:focus-visible{outline:2px solid var(--sig13);outline-offset:3px}
+.sig13-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 2px 12px;border-bottom:1px solid #43474b}
+.sig13-brand small,.sig13-display header,.sig13-state span,.sig13-art small,.signature-r13 footer,.sig13-meter-label,.sig13-controls label>span:first-child,.sig13-select{color:#b4bdc4;font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.13em}
+.sig13-brand small span{color:var(--sig13)}
+.sig13-brand h2{color:#f3f4f4;font-size:clamp(25px,4vw,36px);line-height:1.04;letter-spacing:.14em;margin:4px 0 2px;font-style:italic;font-weight:840}
+.sig13-brand p{color:var(--sig13);letter-spacing:.15em;font-size:10px;font-weight:700;margin:4px 0 0}
+.sig13-state{display:flex;flex-direction:column;align-items:flex-end;gap:8px;white-space:nowrap}
+.sig13-state button{display:flex;align-items:center;gap:7px;min-height:30px;padding:5px 10px;border:1px solid #485156;border-radius:4px;background:#1a1e21;color:#b4bdc4;cursor:pointer;font:700 10px ui-monospace,monospace;letter-spacing:.09em}
+.sig13-state button i{border-radius:50%;width:7px;height:7px;background:#707980}
+.sig13-state button[aria-pressed=true]{color:var(--sig13);border-color:color-mix(in srgb,var(--sig13) 46%,#2b363c)}
+.sig13-state button[aria-pressed=true] i{background:var(--sig13);box-shadow:0 0 12px var(--sig13)}
+.sig13-main{display:grid;grid-template-columns:minmax(124px,.73fr) minmax(0,1.27fr);gap:10px;margin:10px 0}
+.sig13-art,.sig13-display{min-width:0;background:#111417;border:1px solid #42494f;border-radius:5px;box-shadow:inset 0 2px 9px #000b}
+.sig13-art{min-height:152px;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--sig13) 24%,#111519),transparent 57%),repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 5px),#121518}
+.sig13-art small{position:absolute;bottom:7px;color:var(--sig13)}
+.sig13-emblem-svg{width:min(170px,100%);height:140px;fill:none;stroke:var(--sig13);stroke-width:1.5;color:var(--sig13)}
+.sig13-energy{filter:drop-shadow(0 0 5px var(--sig13));stroke-width:2}
+.sig13-metal{fill:color-mix(in srgb,var(--sig13) 17%,#606165);stroke-width:2}
+.sig13-tune .sig13-energy{fill:color-mix(in srgb,var(--sig13) 26%,#6b1b04)}
+.sig13-reverb .sig13-art{background:radial-gradient(ellipse,#4c2873 0%,#241832 48%,#15131a 73%)}
+.sig13-compressor .sig13-art{background:radial-gradient(ellipse,#503050,transparent 70%),repeating-linear-gradient(130deg,#17191c 0 12px,#242326 12px 19px)}
+.sig13-delay .sig13-art{background:repeating-radial-gradient(circle,#4de3f706 0 2px,transparent 2px 15px),radial-gradient(circle,#17394a,#12181e 65%)}
+.sig13-display{display:flex;flex-direction:column;padding:10px;justify-content:space-between;gap:5px}
+.sig13-display header,.sig13-meter-label{display:flex;justify-content:space-between;align-items:center;gap:7px}
+.sig13-display header small,.sig13-meter-label output{color:var(--sig13)}
+.sig13-plot{width:100%;height:100px;display:block;background:linear-gradient(180deg,#13191d,#101316)}
+.sig13-grid{stroke:#3a4249;stroke-width:.7;opacity:.68}
+.sig13-guide,.sig13-line{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
+.sig13-guide{stroke:#65717a;stroke-width:1;stroke-dasharray:4 4}
+.sig13-line{stroke:var(--sig13);filter:drop-shadow(0 0 3px color-mix(in srgb,var(--sig13) 60%,transparent))}
+.sig13-meter{height:5px;border-radius:3px;overflow:hidden;background:#32393e}
+.sig13-meter i{display:block;height:100%;background:var(--sig13);box-shadow:0 0 10px var(--sig13);transition:width 80ms linear}
+.sig13-pitch{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:8px;color:var(--sig13);font-family:ui-monospace,monospace}
+.sig13-pitch small,.sig13-pitch strong{display:block}
+.sig13-pitch strong{font-size:25px;padding:5px}
+.sig13-pitch output{grid-column:1/-1;color:#c0c6cb}
+.sig13-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;background:linear-gradient(#2c3135,#212529);border:1px solid #495056;border-radius:5px;padding:10px 6px}
+.sig13-controls label{width:88px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;justify-content:space-between}
+.sig13-controls input{width:68px;height:13px;margin:1px 0;accent-color:var(--sig13)}
+.sig13-controls output{color:var(--sig13);font:600 10px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.sig13-select select{background:#151a20;color:#e5edf1;border:1px solid #687077;border-radius:3px;padding:6px 3px;font-size:11px;width:78px;text-transform:none;letter-spacing:normal}
+.sig13-dial{position:relative;width:39px;height:39px;border-radius:100%;border:1px solid #080a0c;background:conic-gradient(from 225deg,var(--sig13) var(--turn),#13171a 0);box-shadow:0 3px 4px #0009}
+.sig13-dial::before,.sig13-dial::after{content:'';position:absolute;display:block}
+.sig13-dial::before{inset:4px;border-radius:50%;border:1px solid #5b6267;background:radial-gradient(circle at 35% 20%,#535b62,#282e34 58%,#171c20)}
+.sig13-dial::after{left:calc(50% - 1px);width:2px;height:8px;top:7px;transform:rotate(var(--angle));transform-origin:50% 12px;background:#eef3f6}
+.sig13-eq{margin:10px 0}
+.sig13-eq .eq-pro{padding:10px;background:#171c1b;border:1px solid #4b5a54;border-radius:5px}
+.sig13-eq .eq-pro svg{max-height:166px;display:block;margin:auto;touch-action:none}
+.signature-r13 footer{display:flex;justify-content:space-between;gap:8px;margin-top:9px;font-size:9px}
+@media (max-width:500px){.signature-r13{padding:12px}.sig13-state span{display:none}.sig13-main{grid-template-columns:minmax(75px,.55fr) minmax(0,1.45fr)}.sig13-art{min-height:125px}.sig13-emblem-svg{height:105px}.sig13-controls label{width:74px}.sig13-controls input{width:60px}}

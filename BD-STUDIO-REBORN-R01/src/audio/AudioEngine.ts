@@ -36,7 +36,13 @@ export class AudioEngine {
   private refreshMix(){const solo=Object.entries(this.mix).some(([id,s])=>id!=='master'&&s.solo);for(const [id,b] of this.buses){const s=this.mix[id]||defaultStrip();b.apply(s,solo&&!s.solo&&!(id==="vocals"&&Object.entries(this.mix).some(([k,v])=>k.startsWith("vocal-")&&v.solo))&&!(id.startsWith("vocal-")&&this.mix.vocals?.solo),this.bpm)}this.masterBus?.apply(this.mix.master||defaultStrip(),false,this.bpm)}
   private bus(id:string):GainNode{let b=this.buses.get(id);if(!b){b=new MixerBus(this.context!,id.startsWith("vocal-")?this.bus("vocals"):this.master!);this.buses.set(id,b);this.refreshMix()}return b.input}
   spectrum(id:string){return (id==='master'?this.masterBus:this.buses.get(id))?.spectrum()||[]}
-  eqResponse(id:string,bands:import('./Mixer').EQBand[]){void id;const ctx=this.context;if(!ctx)return Array(180).fill(0) as number[];const f=Float32Array.from({length:180},(_,i)=>20*Math.pow(1000,i/179));const out=Array(180).fill(0) as number[];for(const b of bands){if(!b.enabled)continue;const n=ctx.createBiquadFilter();n.type=b.type;n.frequency.value=Math.min(b.frequency,ctx.sampleRate/2-1);n.gain.value=b.gain;n.Q.value=b.q;const m=new Float32Array(180),p=new Float32Array(180);n.getFrequencyResponse(f,m,p);m.forEach((v,i)=>{if(Number.isFinite(v))out[i]+=20*Math.log10(Math.max(v,1e-8))})}return out}
+  slotReduction(id:string,index:number){return (id==='master'?this.masterBus:this.buses.get(id))?.slotReduction(index)??0}
+  slotPitch(id:string,index:number){return (id==='master'?this.masterBus:this.buses.get(id))?.slotPitch(index)??null}
+  tempo(){return this.bpm}
+  masterWaveform(){return this.masterBus?.waveform()??[]}
+  channelPeak(id:string){return (id==='master'?this.masterBus:this.buses.get(id))?.peak()??0}
+  private responseContext:OfflineAudioContext|null=null
+  eqResponse(id:string,bands:import('./Mixer').EQBand[]){void id;const ctx=this.context??(typeof OfflineAudioContext!=='undefined'?(this.responseContext??=new OfflineAudioContext(1,1,48000)):null);if(!ctx)return Array(180).fill(0) as number[];const f=Float32Array.from({length:180},(_,i)=>20*Math.pow(1000,i/179));const out=Array(180).fill(0) as number[];for(const b of bands){if(!b.enabled)continue;const n=ctx.createBiquadFilter();n.type=b.type;n.frequency.value=Math.min(b.frequency,ctx.sampleRate/2-1);n.gain.value=b.gain;n.Q.value=b.q;const m=new Float32Array(180),p=new Float32Array(180);n.getFrequencyResponse(f,m,p);m.forEach((v,i)=>{if(Number.isFinite(v))out[i]+=20*Math.log10(Math.max(v,1e-8))})}return out}
   meters(){return Object.fromEntries([...Array.from(this.buses,([id,b])=>[id,b.peak()]),['master',this.masterBus?.peak()||0]]) as Record<string,number>}
   private context: BaseAudioContext | null = null
   private master: GainNode | null = null

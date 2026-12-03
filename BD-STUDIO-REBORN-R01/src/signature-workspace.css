@@ -36,7 +36,7 @@
   text-transform: uppercase; font-weight:650; letter-spacing:.075em; min-height:26px; }
 .signature-workspace .panel-title span { color:var(--studio-dim); white-space:nowrap; margin-left:6px; }
 .signature-workspace .reborn-grid { grid-template-columns:minmax(365px,1.15fr) minmax(205px,.9fr) minmax(255px,.86fr);
-  grid-template-rows:minmax(236px,.83fr) minmax(330px,1.2fr) minmax(295px,1fr);
+  grid-template-rows:minmax(282px,.83fr) minmax(330px,1.2fr) minmax(295px,1fr);
   gap:5px; padding:5px; background:#111318; overflow:auto; align-content:start; }
 .signature-workspace .reborn-grid>div { border:1px solid var(--studio-edge); border-radius:4px; background:var(--studio-panel); box-shadow:0 2px 5px #0007; }
 .signature-workspace .reborn-rack { grid-column:1; grid-row:1; }
@@ -53,9 +53,9 @@
 .signature-workspace .reborn-grid .rack-actions { gap:3px; }
 .signature-workspace .rack-actions button.primary-btn { background:#a1e5a1; border-color:#9bdca1; color:#18261c; }
 .signature-workspace .reborn-grid .channel-row,.signature-workspace .reborn-grid .step-ruler {
-  grid-template-columns:104px minmax(calc(var(--r13-step-count,16) * 13px),1fr) 42px; gap:4px;
+  grid-template-columns:119px minmax(calc(var(--r13-step-count,16) * 13px),1fr) 42px; gap:4px;
   padding-inline:4px!important; }
-.signature-workspace .reborn-grid .channel-list,.signature-workspace .reborn-grid .step-ruler { overflow:visible; min-width:max(100%,calc(160px + var(--r13-step-count,16)*13px)); }
+.signature-workspace .reborn-grid .channel-list,.signature-workspace .reborn-grid .step-ruler { overflow:visible; min-width:max(100%,calc(175px + var(--r13-step-count,16)*13px)); }
 .signature-workspace .reborn-grid .channel-row { min-height:27px!important; }
 .signature-workspace .reborn-grid .channel-row:nth-child(even) { background:#282c32!important; }
 .signature-workspace .reborn-grid .channel-row.chosen { background:#303d34!important; box-shadow:inset 2px 0 #83e391; }
@@ -64,7 +64,7 @@
 .signature-workspace .reborn-grid .step-grid button { height:16px; border-radius:2px; background:#4d535c; box-shadow:none; }
 .signature-workspace .reborn-grid .step-grid button:nth-child(8n+5),.signature-workspace .reborn-grid .step-grid button:nth-child(8n+6),.signature-workspace .reborn-grid .step-grid button:nth-child(8n+7),.signature-workspace .reborn-grid .step-grid button:nth-child(8n+8) { background:#383e48; }
 .signature-workspace .reborn-grid .step-grid button.on { background:linear-gradient(#b3ef9c,#69b672); box-shadow:inset 0 1px #daffc0; }
-.signature-workspace .reborn-grid .step-grid button.current { outline:1px solid #fff4b1; outline-offset:-1px; }
+.signature-workspace .reborn-grid .step-grid button.playhead { outline:1px solid #fff4b1; outline-offset:-1px; }
 .signature-workspace .reborn-grid .arr-tools { background:#252930; border-color:#363d48; }
 .signature-workspace .reborn-grid .timeline-ruler span { background:#343944; color:#d0d7df; }
 .signature-workspace .reborn-grid .track { height:25px; min-height:25px; }
@@ -83,10 +83,10 @@
 .signature-workspace .reborn-grid .eq-pro svg { grid-row:auto; max-height:155px; }
 .signature-workspace .statusbar { letter-spacing:.075em; }
 @media (min-width:1450px) {
-  .signature-workspace .reborn-grid { grid-template-rows:minmax(260px,.85fr) minmax(350px,1.15fr) minmax(300px,1fr); }
+  .signature-workspace .reborn-grid { grid-template-rows:minmax(282px,.85fr) minmax(350px,1.15fr) minmax(300px,1fr); }
 }
 @media (max-width:1070px) {
-  .signature-workspace .reborn-grid { grid-template-columns:minmax(360px,1fr) minmax(260px,1fr); grid-template-rows:250px 335px 340px 310px; }
+  .signature-workspace .reborn-grid { grid-template-columns:minmax(360px,1fr) minmax(260px,1fr); grid-template-rows:282px 335px 340px 310px; }
   .signature-workspace .reborn-playlist { grid-column:2; }
   .signature-workspace .reborn-piano { grid-column:1/3; }
   .signature-workspace .reborn-mixer { grid-column:2; grid-row:3; }
@@ -94,7 +94,7 @@
   .signature-workspace .reborn-master { grid-column:2; grid-row:4; }
 }
 @media (max-width:750px) {
-  .signature-workspace .reborn-grid { grid-template-columns:minmax(0,1fr); grid-template-rows:252px 250px 330px 335px 350px 255px 170px; }
+  .signature-workspace .reborn-grid { grid-template-columns:minmax(0,1fr); grid-template-rows:282px 250px 330px 335px 350px 255px 170px; }
   .signature-workspace .reborn-grid>div { grid-column:1; }
   .signature-workspace .reborn-playlist { grid-row:2; }
   .signature-workspace .reborn-piano { grid-row:3; }
@@ -105,3 +105,83 @@
   .signature-workspace .browser { max-width:32vw; }
   .signature-workspace .statusbar>div { gap:6px; }
 }
+
+.signature-workspace .rack-closed .reborn-playlist,.signature-workspace .mixer-closed .reborn-piano { grid-column:1/-1; }
+@media (max-width:750px) {
+  .signature-workspace .reborn-grid.rack-closed { grid-template-rows:0 250px 330px 335px 350px 255px 170px; }
+  .signature-workspace .reborn-grid.mixer-closed { grid-template-rows:282px 250px 330px 0 350px 255px 170px; }
+  .signature-workspace .reborn-grid.rack-closed.mixer-closed { grid-template-rows:0 250px 330px 0 350px 255px 170px; }
+}
+
+.signature-workspace .reborn-grid .rack-toolbar { min-height:0!important; }
+.signature-workspace .reborn-grid .channel-name b { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.signature-workspace .reborn-grid .channel-info button { flex-shrink:0; }
+.signature-workspace .reborn-grid .strip { gap:5px; }
+.signature-workspace .reborn-grid .fader-area,.signature-workspace .reborn-grid .fader-area input { height:134px; }
+.signature-workspace .reborn-grid .strips { min-height:210px; }
+.floating-window > header button:focus-visible { outline:2px solid #adf9af; outline-offset:-2px; }
+
+.pro-mixer .meter-scale{position:relative;width:14px;min-width:14px;line-height:1;height:100%;text-align:right;color:#aab5bc}
+.pro-mixer .meter-scale span{position:absolute;right:0;transform:translateY(-25%);white-space:nowrap}
+.signature-workspace .reborn-grid .live-meter{height:100%}
+@media (max-width:640px){.floating-window:not(.floating-max){left:8px!important;width:calc(100vw - 16px);min-width:0}}
+
+/* Match the approved workspace: synth centered, piano to its left, console to its right. */
+.signature-workspace .topbar{background:linear-gradient(180deg,#26343c,#121b21)!important}
+.signature-workspace .transport{background:linear-gradient(180deg,#2c3a42,#121d25)!important}
+.signature-workspace .brand{gap:9px;min-width:176px}
+.signature-workspace .brand-mark{background:linear-gradient(#c4fbe0 0%,#3fd498 40%,#087651 72%,#60e7b5 95%);color:transparent!important;background-clip:text;clip-path:none;letter-spacing:-.08em;display:block;width:auto!important;font-size:30px!important;line-height:24px;padding-right:3px;text-shadow:none}
+.signature-workspace .brand b{font-style:italic;letter-spacing:.025em}
+.signature-workspace .brand small{display:block;color:#a8b7b9;font-size:6px;letter-spacing:.15em;margin-top:0}
+.signature-workspace .menu button[aria-expanded="true"]{color:#c1ffdf;background:#254437;border-color:#629080}
+.signature-workspace .transport-scope{width:clamp(120px,24vw,310px);height:34px;border:1px solid #3b665f;border-radius:4px;background:repeating-linear-gradient(90deg,transparent 0 7px,#24725843 7px 8px),repeating-linear-gradient(0deg,#071819 0 7px,#143133 7px 8px);box-shadow:inset 0 0 10px #000b;padding:2px 6px}
+.signature-workspace .transport-scope svg{width:100%;height:100%;display:block}
+.signature-workspace .transport-scope polyline{fill:none;stroke:#51f3b2;stroke-width:1.55;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 4px #46ff9f)}
+.signature-workspace .reborn-grid .panel-title,.signature-workspace .panel-title{background:linear-gradient(180deg,#35434b 0%,#243038 45%,#202c32 46%,#141e25 100%);box-shadow:inset 0 1px #bde8e724;border-color:#485b62;}
+.signature-workspace .reborn-grid>div{background:linear-gradient(145deg,#29353b,#171e24 58%);border-color:#54626a;box-shadow:inset 0 0 0 1px #0e1418,0 2px 5px #0008}
+.signature-workspace .step-grid button:not(.on){box-shadow:inset 0 1px #9caeb247,inset 0 -2px #0d171bcc}
+.signature-workspace .reborn-grid .step-grid button.on{background:linear-gradient(#b2ffb6 0%,#60e590 31%,#239e59 86%,#1d7e4c 100%);box-shadow:0 0 5px #43ff7444,inset 0 1px #c9ffbf}
+.signature-workspace .reborn-grid .track:nth-of-type(4n+2) .track-grid .arr-clip {background:linear-gradient(#7979ba 0 13px,#3c416c 13px)!important;border-color:#8b8dc2!important}
+.signature-workspace .reborn-grid .track:nth-of-type(4n+3) .track-grid .arr-clip {background:linear-gradient(#408a94 0 13px,#28545f 13px)!important;border-color:#60aab2!important}
+.signature-workspace .reborn-grid .track:nth-of-type(4n) .track-grid .arr-clip {background:linear-gradient(#517e69 0 13px,#294e44 13px)!important;border-color:#75a989!important}
+.signature-workspace .reborn-grid .strip{background:linear-gradient(100deg,#10171d,#2e3b43 15%,#1e2b33 72%,#0e171c);box-shadow:inset 0 1px #bbcbd329}
+.signature-workspace .reborn-grid .strip.mix-selected{border-color:#8adead;box-shadow:inset 0 0 0 1px #60d4a044,0 0 5px #57df992c}
+.signature-workspace .reborn-grid .step-ruler{background:#242d2d}
+.signature-workspace .reborn-grid .master-dial{background:radial-gradient(circle at 37% 23%,#49565d,#26343c 44%,#10171d 82%);box-shadow:0 0 14px #51f8a52a,inset 0 0 0 4px #19242b,inset 0 0 0 5px #4c646a}
+@media (min-width:1071px){
+ .signature-workspace .reborn-grid{grid-template-columns:minmax(370px,1.08fr) minmax(290px,1.2fr) minmax(230px,.86fr);grid-template-rows:minmax(282px,1.05fr) minmax(252px,1.03fr) minmax(150px,.69fr);}
+ .signature-workspace .reborn-piano{grid-column:1;grid-row:2}
+ .signature-workspace .reborn-synth{grid-column:2;grid-row:2}
+ .signature-workspace .reborn-eq{grid-column:1/3;grid-row:3}
+ .signature-workspace .reborn-master{grid-column:3;grid-row:3}
+ .signature-workspace .mixer-closed .reborn-piano{grid-column:1}
+ .signature-workspace .mixer-closed .reborn-synth{grid-column:2/-1}
+ .signature-workspace .reborn-grid .eq-pro{grid-template-columns:minmax(220px,1fr) minmax(160px,.65fr)}
+ .signature-workspace .reborn-grid .eq-pro header{grid-column:1/-1}
+ .signature-workspace .reborn-grid .eq-pro svg{grid-row:2/4}
+}
+@media (max-width:750px){.signature-workspace .transport-scope{display:none}.signature-workspace .topbar{overflow:visible}.signature-workspace .brand{min-width:auto}.signature-workspace .brand small{display:none}.signature-workspace .menu{overflow:auto}}
+.signature-workspace .preset-list{padding-left:12px;border-left:1px solid #3c544d;margin:0 6px 3px 9px}
+.signature-workspace .preset-list button{font-size:10px;color:#c0dace;white-space:nowrap}
+.signature-workspace .preset-list svg{color:#7ee6ad}
+.signature-workspace .pattern-thumb{display:grid;grid-template-rows:auto minmax(3px,1fr);height:100%;text-align:left;overflow:hidden}
+.signature-workspace .pattern-thumb>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:10px}
+.signature-workspace .pattern-thumb svg{width:100%;height:100%;fill:#acfbce;opacity:.85}
+.signature-workspace .reborn-grid .reborn-piano .r13-piano,.signature-workspace .reborn-grid .reborn-synth .instrument-rack{height:100%;min-height:0}
+.signature-workspace .reborn-grid .rack-toolbar{display:grid;grid-template-columns:1fr;padding:2px!important;gap:3px}
+.signature-workspace .reborn-grid .rack-actions{flex-wrap:nowrap;overflow-x:auto;align-items:center;padding:1px 0}
+.signature-workspace .reborn-grid .rack-actions button{white-space:nowrap;flex-shrink:0;font-size:9px!important;padding:3px!important}
+.signature-workspace .reborn-grid .rack-actions label{white-space:nowrap;flex-shrink:0}
+.signature-workspace .reborn-grid .channel-row,.signature-workspace .reborn-grid .step-ruler{grid-template-columns:105px minmax(calc(var(--r13-step-count,16) * 13px),1fr) 40px;}
+.signature-workspace .reborn-grid .channel-level input{width:37px;max-width:100%;margin:0}
+.signature-workspace .reborn-grid .piano-tools input[type=range]{width:45px}
+.signature-workspace .reborn-grid .piano-tools{padding:3px;column-gap:4px}
+.signature-workspace .reborn-grid .reborn-synth .osc-display{padding:5px 8px}
+.signature-workspace .reborn-grid .reborn-synth .osc-display>svg{height:27px}
+.signature-workspace .reborn-grid .reborn-synth .voice-envelope>svg{height:20px}
+.signature-workspace .reborn-grid .reborn-synth .instrument-knob{width:28px;height:28px}
+.signature-workspace .reborn-grid .reborn-synth .instrument-modes{padding-block:3px}
+.signature-workspace .reborn-grid .eq-pro{align-content:start}
+.signature-workspace .reborn-grid .eq-pro svg{max-height:111px}
+.signature-workspace .reborn-grid .channel-row,.signature-workspace .reborn-grid .step-ruler{grid-template-columns:121px minmax(calc(var(--r13-step-count,16) * 12px),1fr) 40px}
+.signature-workspace .reborn-grid .channel-list,.signature-workspace .reborn-grid .step-ruler{min-width:max(100%,calc(175px + var(--r13-step-count,16)*12px))}
