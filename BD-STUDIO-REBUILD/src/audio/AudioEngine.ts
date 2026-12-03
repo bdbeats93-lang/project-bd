@@ -1,3 +1,7 @@
+import type {SinkContext} from './Devices'
+import {voice,defaultVoice,type VoiceSettings} from './Instruments'
+import { MixerBus, defaultStrip, type StripSettings } from './Mixer'
+import type { Note } from '../PianoRoll'
 export type DrumChannel = {
   id: string
   name: string
@@ -7,30 +11,59 @@ export type DrumChannel = {
   sample?: AudioBuffer
 }
 
+export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number}
 export class AudioEngine {
-  private context: AudioContext | null = null
+ private audioClips:AudioClip[]=[]
+ private audioSources=new Set<AudioBufferSourceNode>()
+ setAudioClips(c:AudioClip[]){this.audioClips=c}
+ private audioLength(){return Math.max(1,...this.clips.map(c=>c.bar+1),...this.audioClips.map(c=>Math.ceil((c.start+c.duration*this.bpm/60)/4)))}
+ private playClip(c:AudioClip,time:number){const ctx=this.context!;const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=c.buffer;g.gain.value=c.gain;src.connect(g);g.connect(this.bus("vocals"));this.audioSources.add(src);src.onended=()=>{this.audioSources.delete(src);src.disconnect();g.disconnect()};src.start(time,c.offset,c.duration)}
+  private instrument=defaultVoice
+  private instrumentSample?:AudioBuffer
+  setInstrument(s:VoiceSettings){this.instrument=s}
+  setInstrumentSample(s?:AudioBuffer){this.instrumentSample=s}
+  getInstrumentSample(){return this.instrumentSample}
+  private buses=new Map<string,MixerBus>()
+  private mix:Record<string,StripSettings>={}
+  private masterBus:MixerBus|null=null
+  private masterLevel=.78
+  setMix(mix:Record<string,StripSettings>){this.mix=mix;this.refreshMix()}
+  private refreshMix(){const solo=Object.entries(this.mix).some(([id,s])=>id!=='master'&&s.solo);for(const [id,b] of this.buses){const s=this.mix[id]||defaultStrip();b.apply(s,solo&&!s.solo,this.bpm)}this.masterBus?.apply(this.mix.master||defaultStrip(),false,this.bpm)}
+  private bus(id:string){let b=this.buses.get(id);if(!b){b=new MixerBus(this.context!,this.master!);this.buses.set(id,b);this.refreshMix()}return b.input}
+  meters(){return Object.fromEntries([...Array.from(this.buses,([id,b])=>[id,b.peak()]),['master',this.masterBus?.peak()||0]]) as Record<string,number>}
+  private context: BaseAudioContext | null = null
   private master: GainNode | null = null
   private timer: number | null = null
   private nextStepAt = 0
   private step = 0
   private bpm = 130
   private enabled = false
+  private notes: Note[] = []
+  setNotes(notes: Note[]) { this.notes = notes }
+  private song=false
+  private patterns: {id:string;channels:DrumChannel[];notes:Note[]}[]=[]
+  private clips:{bar:number;pattern:string}[]=[]
+  private onBar?:(bar:number)=>void
+  setBarListener(fn:(bar:number)=>void){this.onBar=fn}
+  setArrangement(song:boolean,patterns:{id:string;channels:DrumChannel[];notes:Note[]}[],clips:{bar:number;pattern:string}[]){this.song=song;this.patterns=patterns;this.clips=clips}
   private channels: DrumChannel[] = []
   private onBeat?: (beat: number) => void
   private onStep?: (step: number) => void
 
+  async selectOutput(id:string){const c=await this.initialize() as SinkContext;if(c.setSinkId)await c.setSinkId(id);else if(id)throw Error("Output selection unsupported; use macOS Sound settings.")}
+  deviceInfo(){const c=this.context;return c?`${c.sampleRate} Hz · base latency ${Math.round((c as AudioContext).baseLatency*1000)} ms (not round-trip)` : "Audio inactive"}
   async initialize() {
     if (!this.context) {
       this.context = new AudioContext()
       this.master = this.context.createGain()
-      this.master.gain.value = 0.78
-      this.master.connect(this.context.destination)
+      this.master.gain.value = this.masterLevel
+      this.masterBus=new MixerBus(this.context,this.context.destination);this.master.connect(this.masterBus.input);this.refreshMix()
     }
-    if (this.context.state === 'suspended') await this.context.resume()
-    return this.context
+    if (this.context instanceof AudioContext && this.context.state === 'suspended') await this.context.resume()
+    return this.context as AudioContext
   }
-  setBpm(value: number) { this.bpm = Math.max(40, Math.min(300, value)) }
-  setMasterVolume(value: number) { if (this.master) this.master.gain.value = value }
+  setBpm(value: number) { this.bpm = Math.max(40, Math.min(300, value)); this.refreshMix() }
+  setMasterVolume(value: number) { this.masterLevel=value; if (this.master) this.master.gain.value = value }
   setBeatListener(callback: (beat: number) => void) { this.onBeat = callback }
   setStepListener(callback: (step: number) => void) { this.onStep = callback }
   setChannels(channels: DrumChannel[]) { this.channels = channels }
@@ -53,10 +86,10 @@ export class AudioEngine {
     if (channel.sample) {
       const src = ctx.createBufferSource(); const gain = ctx.createGain()
       src.buffer = channel.sample; gain.gain.value = channel.volume / 100
-      src.connect(gain); gain.connect(this.master); src.start(time); return
+      src.connect(gain); gain.connect(this.bus(channel.id)); src.start(time); return
     }
     const gain = ctx.createGain(); gain.gain.value = 1
-    gain.connect(this.master)
+    gain.connect(this.bus(channel.id))
     const name = channel.name.toLowerCase()
     if (name.includes('kick') || name.includes('808')) {
       const osc = ctx.createOscillator(); osc.type = 'sine'
@@ -82,7 +115,14 @@ export class AudioEngine {
       const interval = 60 / this.bpm / 4
       while (this.nextStepAt < this.context.currentTime + 0.12) {
         const current = this.step % 16
-        this.channels.forEach(channel => { if (channel.steps[current]) this.trigger(channel, this.nextStepAt) })
+        const bar=Math.floor(this.step/16)%this.audioLength()
+        if(this.song&&this.step%(this.audioLength()*16)===0)for(const c of this.audioClips)this.playClip(c,this.nextStepAt+c.start*interval*4);
+        const parts=this.song?this.clips.filter(c=>c.bar===bar).map(c=>this.patterns.find(p=>p.id===c.pattern)).filter(p=>p!==undefined):[{channels:this.channels,notes:this.notes}]
+        for(const part of parts){
+          part.channels.forEach(channel=>{if(channel.steps[current])this.trigger(channel,this.nextStepAt)})
+          part.notes.filter(n=>n.step===current).forEach(n=>this.playNote(n.pitch,n.length*interval,n.velocity,this.nextStepAt))
+        }
+        this.onBar?.(this.song?bar:-1)
         this.onStep?.(current); if (current % 4 === 0) this.onBeat?.(current / 4)
         this.step++; this.nextStepAt += interval
       }
@@ -93,8 +133,9 @@ export class AudioEngine {
   startMetronome() { this.startSequencer() }
   stop() {
     this.enabled = false
+    for(const s of this.audioSources){try{s.stop()}catch{}}this.audioSources.clear()
     if (this.timer !== null) window.clearTimeout(this.timer)
-    this.timer = null; this.step = 0; this.onStep?.(-1)
+    this.timer = null; this.step = 0; this.onStep?.(-1); this.onBar?.(-1)
   }
   async loadSample(file: File) {
     const ctx = await this.initialize()
@@ -105,6 +146,11 @@ export class AudioEngine {
     const source = ctx.createBufferSource(); source.buffer = buffer; source.connect(this.master!); source.start()
   }
   async previewChannel(channel: DrumChannel) { await this.initialize(); this.trigger(channel, this.context!.currentTime + 0.01) }
+  private playNote(pitch: number, duration: number, velocity: number, time: number) {
+    if (!this.context || !this.master) return
+    voice(this.context,this.bus("keys"),this.instrument,pitch,duration,velocity,time,this.instrumentSample)
+  }
+  async previewNote(pitch: number) { const ctx = await this.initialize(); this.playNote(pitch,.3,80,ctx.currentTime+.01) }
   async previewTone(frequency = 440, duration = 0.45) {
     const context = await this.initialize(); const osc = context.createOscillator(); const gain = context.createGain()
     osc.type = 'triangle'; osc.frequency.value = frequency
@@ -112,5 +158,13 @@ export class AudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + duration)
     osc.connect(gain); gain.connect(this.master!); osc.start(); osc.stop(context.currentTime + duration + 0.02)
   }
-  dispose() { this.stop(); void this.context?.close(); this.context = null; this.master = null }
+  async renderWav(){
+    const interval=60/this.bpm/4,bars=this.song?this.audioLength():1;
+    const ctx=new OfflineAudioContext(2,Math.ceil((bars*16*interval+3)*44100),44100),e=new AudioEngine();
+    e.context=ctx;e.master=ctx.createGain();e.master.gain.value=this.masterLevel;e.masterBus=new MixerBus(ctx,ctx.destination);e.master.connect(e.masterBus.input);e.bpm=this.bpm;e.mix=this.mix;e.instrument=this.instrument;e.instrumentSample=this.instrumentSample;e.refreshMix();
+    for(let i=0;i<bars*16;i++){const step=i%16,bar=Math.floor(i/16),t=i*interval;const parts=this.song?this.clips.filter(c=>c.bar===bar).map(c=>this.patterns.find(p=>p.id===c.pattern)).filter(p=>p!==undefined):[{channels:this.channels,notes:this.notes}];for(const p of parts){p.channels.forEach(c=>{if(c.steps[step])e.trigger(c,t)});p.notes.filter(n=>n.step===step).forEach(n=>e.playNote(n.pitch,n.length*interval,n.velocity,t))}}
+    if(this.song)for(const c of this.audioClips)e.playClip(c,c.start*interval*4);
+    return ctx.startRendering();
+  }
+  dispose() { this.stop(); if(this.context instanceof AudioContext) void this.context.close(); this.context = null; this.master = null; this.buses.clear();this.masterBus=null }
 }
