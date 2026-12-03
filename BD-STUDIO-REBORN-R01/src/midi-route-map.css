@@ -1,0 +1,27 @@
+.project-vault-dialog.midi-route-map{width:min(820px,calc(100vw - 24px))}
+.midi-route-body{display:grid;gap:10px}
+.midi-route-summary{display:flex;gap:10px;justify-content:space-between;align-items:center;color:#e5f4ed}
+.midi-route-summary strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.midi-route-summary span{font:700 10px ui-monospace,Menlo,monospace;color:#a6eac9;white-space:nowrap}
+.midi-route-body p{margin:0}
+.midi-route-scroll{max-height:min(52dvh,520px);overflow:auto;border:1px solid #3b5853;border-radius:6px;background:#112020}
+.midi-route-grid{min-width:485px;padding:0 10px 6px}
+.midi-route-columns,.midi-route-matrix{display:grid;grid-template-columns:minmax(0,1fr) clamp(38px,12vw,135px) minmax(0,1.4fr)}
+.midi-route-columns{position:sticky;top:0;z-index:2;padding:8px 0 7px;background:#112020;color:#91b5aa;font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.09em;border-bottom:1px solid #304743}
+.midi-route-columns span:nth-child(2){text-align:center}
+.midi-route-row{height:var(--route-row);display:flex;align-items:center}
+.midi-route-row button,.midi-route-row label{box-sizing:border-box;min-width:0;width:100%;height:34px;display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:5px;align-items:center;text-align:left;background:#1b2b2c;color:#e3f1e9;border:1px solid #3a544f;border-radius:4px;padding:4px 7px}
+.midi-route-row button{cursor:pointer}
+.midi-route-row button[aria-pressed=true],.midi-route-row label[data-linked=true]{border-color:#5e9f87;background:#1f3630}
+.midi-route-row button:focus-visible,.midi-route-row select:focus-visible{outline:2px solid #a1ffc2;outline-offset:1px}
+.midi-route-index,.midi-route-row small{color:#a2bdba;font:700 9px ui-monospace,Menlo,monospace;white-space:nowrap}
+.midi-route-row strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.midi-route-row select{min-width:0;width:clamp(100px,18vw,180px);color:#e4f9ef;background:#101d20;border:1px solid #4d6c65;border-radius:3px;padding:3px}
+.midi-route-wire{pointer-events:none;width:100%;height:100%;min-height:0;display:block}
+.midi-route-wire g{color:#64d5a5}
+.midi-route-wire g.is-dim{opacity:.23}
+.midi-route-wire g.is-muted{color:#8eaaaa}
+.midi-route-wire path{fill:none;stroke:currentColor;stroke-width:1.75;vector-effect:non-scaling-stroke}
+.midi-route-wire circle{fill:currentColor}
+.midi-route-wire .is-muted .midi-route-cable{stroke-dasharray:3 3}
+.midi-route-hint{font-size:11px;color:#a9c5be}

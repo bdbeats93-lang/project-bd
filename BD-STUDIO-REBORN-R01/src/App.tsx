@@ -53,7 +53,7 @@ import {defaultVoice,type VoiceSettings} from './audio/Instruments'
 import {MixerPanel} from './MixerPanel'
 import {type StripSettings} from './audio/Mixer'
 import { PianoRoll, type Note } from './PianoRoll'
-import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type CSSProperties } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type DragEvent, type CSSProperties } from 'react'
 import { Activity, AudioWaveform, Disc3, Folder, Keyboard, LayoutGrid, ListMusic, Pause, Play, Plus, Save, Search, SlidersHorizontal, Square, Upload, Volume2, Waves, X, Copy, Trash2 } from 'lucide-react'
 import { AudioEngine, type DrumChannel } from './audio/AudioEngine'
 
@@ -94,6 +94,8 @@ function ClipPreview({pattern,clip,length}:{pattern:Pattern;clip:Clip;length:num
  const x=(step:number)=>(step-start)/window*128;
  return <span className="pattern-thumb"><span>{clip.muted?'MUTE · ':''}{pattern.name}</span><svg viewBox="0 0 128 12" preserveAspectRatio="none" aria-hidden="true">{pattern.notes.some(n=>!n.muted)?pattern.notes.filter(n=>!n.muted&&n.step<end&&n.step+n.length>start).map((note,i)=><rect key={i} x={x(Math.max(start,note.step))} y={11-(note.pitch-48)/36*10} width={Math.max(1,x(Math.min(end,note.step+note.length))-x(Math.max(start,note.step))-1)} height="1"/>):pattern.channels.filter(c=>!c.muted).flatMap((channel,k)=>channel.steps.flatMap((on,j)=>on&&j>=start&&j<end?[<rect key={`${k}:${j}`} x={x(j)} y={2+k%4*2} width="2" height="2"/>]:[]))}</svg></span>
 }
+
+const MidiRouteMap=lazy(()=>import('./MidiRouteMap'))
 
 function App() {
  const [arrZoom,setArrZoom]=useState(40);
@@ -170,6 +172,7 @@ function App() {
   const [toast, setToast] = useState('')
   const [selectedChannel, setSelectedChannel] = useState('kick')
   const [rackPopup,setRackPopup]=useState<RackPopup|null>(null)
+  const [routeMapOpen,setRouteMapOpen]=useState(false)
   const [rackCopy,setRackCopy]=useState<{steps:boolean[];velocity?:number[];notes:Note[]}|null>(null)
   const [patternName, setPatternName] = useState('Pattern 1')
   const [patternId,setPatternId]=useState('p1')
@@ -887,7 +890,7 @@ function App() {
    PATTERNS:[['New pattern',()=>createPattern(false)],['Duplicate pattern',duplicatePattern],['Save project with patterns',()=>void saveProject()]],
    VIEW:[['Workspace',()=>setActivePanel('Workspace')],['Piano Roll',()=>setActivePanel('Piano Roll')],['Playlist',()=>setActivePanel('Playlist')],['Vocal Studio',()=>setActivePanel('Vocal Studio')],['Toggle sample browser',()=>setBrowserOpen(v=>!v)],['Toggle floating mixer',()=>{setMixerOpen(true);setFloating(v=>!v)}]],
    OPTIONS:[['Audio settings',()=>setAudioOpen(true)],['MIDI hardware',()=>setMidiOpen(true)]],
-   TOOLS:[['Automation',()=>setAutomationOpen(true)],['External instruments…',()=>{externalInstrumentGeneration.current=projectGeneration.current;setExternalInstrumentsOpen(true)}],['Export MIDI',exportMidi],['Render WAV / stems',()=>setExportOpen(true)]],
+   TOOLS:[['Automation',()=>setAutomationOpen(true)],['MIDI Routing…',()=>setRouteMapOpen(true)],['External instruments…',()=>{externalInstrumentGeneration.current=projectGeneration.current;setExternalInstrumentsOpen(true)}],['Export MIDI',exportMidi],['Render WAV / stems',()=>setExportOpen(true)]],
    HELP:[['Replay intro with sound',()=>{if(playing||audioPreparing||recordingPhase.current!=='idle')showToast('Stop playback or recording before replaying the intro.');else replayStartupIntro()}],['Keyboard shortcuts',()=>showToast('Space: Play / Stop · Cmd/Ctrl + Z: Undo · Shift + Cmd/Ctrl + Z: Redo')],['About BD STUDIO',()=>showToast('BD STUDIO R14 · Signature Series · Web Audio')]],
   }
   const elapsedSteps=currentStep<0?0:(song?bar*16:0)+currentStep;
@@ -910,6 +913,10 @@ function App() {
  onCancel={()=>setRackPluginPicker(null)} onChoose={useRackPlugin} onPreview={auditionRackPlugin}
  onExternal={()=>{setRackPluginPicker(null);externalInstrumentGeneration.current=projectGeneration.current;setExternalInstrumentsOpen(true)}}
  onMidi={()=>{setRackPluginPicker(null);setMidiOpen(true)}}/>}
+ {routeMapOpen&&<Suspense fallback={null}><MidiRouteMap channels={channels} patternName={patternName} onClose={()=>setRouteMapOpen(false)} onRoute={(destination,source)=>{
+  if(source&&!canRouteMidi(channels,source,destination)){showToast('MIDI routing would create a feedback loop.');return}
+  setChannels(old=>old.some(c=>c.id===destination&&c.midiReceiveFrom!==source)?old.map(c=>c.id===destination?{...c,midiReceiveFrom:source}:c):old)
+ }}/></Suspense>}
  {rackPopup&&rackChannel&&<RackChannelPopup key={`${rackPopup.id}:${rackPopup.mode}`} popup={rackPopup} channel={rackChannel}
     disabled={[...(rackCopy?[]:['paste'] as const),...(channels.length>=32?['clone','insert'] as const:[]),...(channels.length<=2?['delete'] as const:[]),
       ...(!notes.some(n=>n.channelId===rackChannel.id&&!n.muted&&n.velocity>0)||recordingPhase.current!=='idle'?['send'] as const:[])]}

@@ -35,3 +35,7 @@ From a Trap Atlas Piano Roll, **Send to Playlist** copies only that instrument's
 
 - The Channel Rack LEVEL column uses individual **VOL** and **PAN** dials for each channel in the Workspace and dedicated editor layouts. The Mixer still has its own controls.
 - The Piano Roll velocity lane shares the note grid's timeline and follows horizontal zoom and scroll. Each group's onset aligns with its note onset, including freely positioned notes. Notes in chords keep individual velocity controls.
+
+## 0.27.8 · MIDI Routing map
+
+**TOOLS → MIDI Routing…** shows all connections in the current pattern. Select any transmitter to highlight its outgoing cables. On the right, choose a source for each receiver, or select **None** to remove a connection. Connections use the same project data as the Channel Rack context menus, so playback, undo/redo and saved projects behave the same. The graph shows internal MIDI note and step routing, not audio effects or external hardware.
