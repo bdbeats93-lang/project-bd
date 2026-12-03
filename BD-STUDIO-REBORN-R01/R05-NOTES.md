@@ -1,0 +1,1 @@
+R05 / 0.18.0: adjustable 2–32, 48, 64 steps, playback and offline render extended; pointer-based pattern moves; browser selection suppression; console CSS. Shrinking steps truncates data. Playlist still displays start cells only. Full build blocked by missing npm dependencies; browser tests pending. Fairlight reference URL inaccessible. No new pitch correction in this revision.

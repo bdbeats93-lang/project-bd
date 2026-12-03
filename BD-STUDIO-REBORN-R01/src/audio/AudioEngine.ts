@@ -17,7 +17,8 @@ export class AudioEngine {
  private audioClips:AudioClip[]=[]
  private audioSources=new Set<AudioBufferSourceNode>()
  setAudioClips(c:AudioClip[]){this.audioClips=c}
- private audioLength(){return Math.max(1,...this.clips.map(c=>c.bar+1),...this.audioClips.map(c=>Math.ceil((c.start+c.duration*this.bpm/60)/4)))}
+ private patternLength(p:{channels:DrumChannel[];notes:Note[]}){return Math.max(2,p.channels[0]?.steps.length||16,...p.notes.map(n=>n.step+n.length))}
+ private audioLength(){return Math.max(1,...this.clips.map(c=>c.bar+Math.ceil(this.patternLength(this.patterns.find(p=>p.id===c.pattern)||{channels:[],notes:[]})/16)),...this.audioClips.map(c=>Math.ceil((c.start+c.duration*this.bpm/60)/4)))}
  private playClip(c:AudioClip,time:number){const ctx=this.context!;const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=c.buffer;g.gain.value=c.gain;src.connect(g);g.connect(this.bus("vocals"));this.audioSources.add(src);src.onended=()=>{this.audioSources.delete(src);src.disconnect();g.disconnect()};src.start(time,c.offset,c.duration)}
   private instrument=defaultVoice
   private instrumentSample?:AudioBuffer
@@ -120,14 +121,14 @@ export class AudioEngine {
       if (!this.context || !this.enabled) return
       const interval = 60 / this.bpm / 4
       while (this.nextStepAt < this.context.currentTime + 0.12) {
-        const current = this.step % 16
+        const current = this.step % (this.song?16:this.patternLength({channels:this.channels,notes:this.notes}))
         const bar=Math.floor(this.step/16)%this.audioLength()
         if(this.song)this.automate(bar*16+current,this.nextStepAt)
         if(this.song&&this.step%(this.audioLength()*16)===0)for(const c of this.audioClips)this.playClip(c,this.nextStepAt+c.start*interval*4);
-        const parts=this.song?this.clips.filter(c=>c.bar===bar).map(c=>this.patterns.find(p=>p.id===c.pattern)).filter(p=>p!==undefined):[{channels:this.channels,notes:this.notes}]
+        const parts=this.song?this.clips.flatMap(c=>{const p=this.patterns.find(p=>p.id===c.pattern);const local=(bar-c.bar)*16+current;return p&&local>=0&&local<this.patternLength(p)?[{...p,local}]:[]}):[{channels:this.channels,notes:this.notes,local:current}]
         for(const part of parts){
-          part.channels.forEach(channel=>{if(channel.steps[current])this.trigger(channel,this.nextStepAt)})
-          part.notes.filter(n=>n.step===current).forEach(n=>this.playNote(n.pitch,n.length*interval,n.velocity,this.nextStepAt))
+          part.channels.forEach(channel=>{if(channel.steps[part.local])this.trigger(channel,this.nextStepAt)})
+          part.notes.filter(n=>n.step===part.local).forEach(n=>this.playNote(n.pitch,n.length*interval,n.velocity,this.nextStepAt))
         }
         this.onBar?.(this.song?bar:-1)
         this.onStep?.(current); if (current % 4 === 0) this.onBeat?.(current / 4)
@@ -167,10 +168,10 @@ export class AudioEngine {
     osc.connect(gain); gain.connect(this.master!); osc.start(); osc.stop(context.currentTime + duration + 0.02)
   }
   async renderWav(rate=44100,tail=3,stem?:string){
-    const interval=60/this.bpm/4,bars=this.song?this.audioLength():1;
-    const ctx=new OfflineAudioContext(2,Math.ceil((bars*16*interval+tail)*rate),rate),e=new AudioEngine();
+    const interval=60/this.bpm/4,total=this.song?this.audioLength()*16:this.patternLength({channels:this.channels,notes:this.notes});
+    const ctx=new OfflineAudioContext(2,Math.ceil((total*interval+tail)*rate),rate),e=new AudioEngine();
     e.context=ctx;e.master=ctx.createGain();e.master.gain.value=this.masterLevel;e.masterBus=new MixerBus(ctx,ctx.destination);e.master.connect(e.masterBus.input);e.bpm=this.bpm;e.mix=stem?Object.fromEntries([...new Set([...Object.keys(this.mix),...this.channels.map(c=>c.id),...this.patterns.flatMap(p=>p.channels.map(c=>c.id)),"keys","vocals","master"])].map(id=>[id,{...defaultStrip(),...this.mix[id],solo:false,mute:id!=="master"&&(id!==stem||!!this.mix[id]?.mute)}])):this.mix;e.lanes=this.lanes;e.instrument=this.instrument;e.instrumentSample=this.instrumentSample;e.refreshMix();
-    for(let i=0;i<bars*16;i++){const step=i%16,bar=Math.floor(i/16),t=i*interval;if(this.song)e.automate(i,t);const parts=this.song?this.clips.filter(c=>c.bar===bar).map(c=>this.patterns.find(p=>p.id===c.pattern)).filter(p=>p!==undefined):[{channels:this.channels,notes:this.notes}];for(const p of parts){p.channels.forEach(c=>{if((!stem||stem===c.id)&&c.steps[step])e.trigger(c,t)});if(!stem||stem==="keys")p.notes.filter(n=>n.step===step).forEach(n=>e.playNote(n.pitch,n.length*interval,n.velocity,t))}}
+    for(let i=0;i<total;i++){const step=this.song?i%16:i,bar=Math.floor(i/16),t=i*interval;if(this.song)e.automate(i,t);const parts=this.song?this.clips.flatMap(c=>{const p=this.patterns.find(p=>p.id===c.pattern);const local=(bar-c.bar)*16+step;return p&&local>=0&&local<this.patternLength(p)?[{...p,local}]:[]}):[{channels:this.channels,notes:this.notes,local:step}];for(const p of parts){p.channels.forEach(c=>{if((!stem||stem===c.id)&&c.steps[p.local])e.trigger(c,t)});if(!stem||stem==="keys")p.notes.filter(n=>n.step===p.local).forEach(n=>e.playNote(n.pitch,n.length*interval,n.velocity,t))}}
     if(this.song&&(!stem||stem==="vocals"))for(const c of this.audioClips)e.playClip(c,c.start*interval*4);
     return ctx.startRendering();
   }
