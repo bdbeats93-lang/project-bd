@@ -175,6 +175,35 @@ const tests:Record<string,()=>Promise<void>>={
   e.setArrangement(true,[p],[{id:'muted',bar:0,track:0,pattern:p.id,startBeat:.3,muted:true}])
   assert(rms((await e.renderWav(rate,0)).getChannelData(0),.19,.28)<.00001,'The muted pattern must be silent')
  },
+ 'Keep Pitch preserves actual pitch while stretching and shortening a Playlist clip':async()=>{
+  const e=new AudioEngine(),buffer=new AudioBuffer({length:rate*2,numberOfChannels:1,sampleRate:rate})
+  buffer.getChannelData(0).set(Float32Array.from({length:rate*2},(_,i)=>.3*Math.sin(i*2*Math.PI*440/rate)))
+  const c={id:'pitch-test',name:'reference sine',buffer,start:1,track:1,offset:.12,duration:1.55,playbackRate:.5,gain:1,region:'playlist',preservePitch:true} as const
+  e.setBpm(120)
+  e.setArrangement(true,[],[])
+  e.setAudioClips([c])
+  const keep=(await e.renderWav(rate,0)).getChannelData(0)
+  assert(Math.abs(frequency(keep,.9,1.8)-440)<2&&rms(keep,.38,.45)<.00001&&rms(keep,1.5,1.85)>.04,'Expected audible 440 Hz in the lengthened clip only')
+  e.setAudioClips([{...c,duration:.64,playbackRate:1.8}])
+  const fast=(await e.renderWav(rate,.3)).getChannelData(0)
+  assert(Math.abs(frequency(fast,.75,1.02)-440)<2&&rms(fast,1.3,1.4)<.00001,'Expected 440 Hz then silence after the shortened clip')
+  e.setAudioClips([{...c,preservePitch:false}])
+  const rateLinked=(await e.renderWav(rate,0)).getChannelData(0)
+  assert(Math.abs(frequency(rateLinked,.9,1.8)-220)<1,'Speed + Pitch must still reproduce 220 Hz')
+ },
+ 'Keep Pitch retains multiple tones and stereo phase in stretched audio':async()=>{
+  const e=new AudioEngine(),buffer=new AudioBuffer({length:rate,numberOfChannels:2,sampleRate:rate})
+  const left=buffer.getChannelData(0),right=buffer.getChannelData(1)
+  for(let i=0;i<rate;i++){left[i]=.21*Math.sin(i*2*Math.PI*330/rate)+.16*Math.sin(i*2*Math.PI*660/rate);right[i]=-left[i]}
+  e.setBpm(120);e.setArrangement(true,[],[])
+  e.setAudioClips([{id:'stereo',name:'test',buffer,start:0,track:0,offset:0,duration:1.6,playbackRate:.625,gain:1,region:'playlist',preservePitch:true}])
+  const b=await e.renderWav(rate,0),x=b.getChannelData(0),y=b.getChannelData(1)
+  const power=(hz:number)=>{let ix=0,iy=0;for(let i=22050;i<44100;i++){ix+=x[i]*Math.cos(i*2*Math.PI*hz/rate);iy+=x[i]*Math.sin(i*2*Math.PI*hz/rate)}return Math.hypot(ix,iy)}
+  const one=power(330),two=power(660)
+  assert(one>200&&two>120&&power(206)<one*.25,'Expected both original spectral peaks, not the resampled fundamental')
+  let residual=0;for(let i=22050;i<44100;i++)residual+=(x[i]+y[i])**2
+  assert(residual/22050<.0000001,'L/R should retain precise phase opposition')
+ },
  'Stretched Playlist audio keeps timeline placement, uses the selected rate and can be muted':async()=>{
   const e=new AudioEngine(),b=new AudioBuffer({length:rate,numberOfChannels:1,sampleRate:rate})
   b.getChannelData(0).set(Float32Array.from({length:rate},(_,i)=>.25*Math.sin(i*2*Math.PI*440/rate)))

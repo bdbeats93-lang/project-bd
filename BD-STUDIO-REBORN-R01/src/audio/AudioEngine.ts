@@ -1,3 +1,4 @@
+import {hasPitchStretch,prepareStretch,readyStretch} from './PitchStretch'
 import {createPatternTimeline,patternSteps,type PatternClip,type TimelinePattern} from './PatternTimeline'
 import {pitchedSampleBuffer,playPitchedSample,preparePitchedSample,type PitchedSampleSettings} from './PitchedSample'
 import {loopClipSegment} from './LoopClip'
@@ -19,19 +20,38 @@ export type DrumChannel = PitchedSampleSettings & {
   sampleName?: string
 }
 
-export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;playbackRate?:number;muted?:boolean}
+export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;playbackRate?:number;muted?:boolean;preservePitch?:boolean}
 const usesVocalBus=(clip:AudioClip)=>clip.region!=='playlist'||(Number.isInteger(clip.vocalSource)&&clip.vocalSource!>=0&&clip.vocalSource!<4)
 const clipBus=(clip:AudioClip)=>usesVocalBus(clip)?'vocal-'+(clip.region==='playlist'?clip.vocalSource:clip.track):'playlist-'+clip.track
 const clipInStem=(clip:AudioClip,stem?:string)=>!stem||clipBus(clip)===stem||(stem==='vocals'&&usesVocalBus(clip))
 export class AudioEngine {
  private audioClips:AudioClip[]=[]
  private audioSources=new Set<AudioBufferSourceNode>()
- setAudioClips(c:AudioClip[]){this.audioClips=c}
+ private preparedAudio=new Map<AudioClip,AudioBuffer>()
+ setAudioClips(c:AudioClip[]){
+  if(c===this.audioClips)return
+  this.audioClips=c;for(const old of this.preparedAudio.keys())if(!c.includes(old))this.preparedAudio.delete(old)
+ }
+ async preparePlaylistAudio(force=false){
+  if(!this.song&&!force)return
+  for(const clip of this.audioClips)if(!clip.muted&&hasPitchStretch(clip)){
+   if(this.preparedAudio.has(clip))continue
+   const result=await prepareStretch(clip)
+   if(result&&this.audioClips.includes(clip))this.preparedAudio.set(clip,result)
+  }
+ }
+ private playbackClip(clip:AudioClip,rendered?:AudioBuffer){
+  if(clip.muted)return null
+  if(!hasPitchStretch(clip))return clip
+  const buffer=rendered??this.preparedAudio.get(clip)??readyStretch(clip)
+  return buffer?{...clip,buffer,offset:0,duration:buffer.duration,playbackRate:1,preservePitch:false}:null
+ }
  private playlistLoop:{startBar:number;endBar:number}|null=null
  setPlaylistLoop(range:{startBar:number;endBar:number}|null){this.playlistLoop=range}
  private playLoopAudio(startBar:number,endBar:number,time:number,secondsPerBeat:number){
   const windowStart=startBar*4,windowEnd=endBar*4;
-  for(const clip of this.audioClips){
+  for(const original of this.audioClips){
+   const clip=this.playbackClip(original);if(!clip)continue
    const segment=loopClipSegment(clip,windowStart,windowEnd,secondsPerBeat);
    if(segment)this.playClip({...clip,offset:segment.offset,duration:segment.duration},time+segment.delay)
   }
@@ -195,12 +215,13 @@ export class AudioEngine {
         if(this.song)this.automate(songStep,this.nextStepAt)
         if(this.song&&(first||relativeStep===0)){
           if(first&&relativeStep!==0){
-           for(const c of this.audioClips){
+           for(const original of this.audioClips){
+            const c=this.playbackClip(original);if(!c)continue
             const segment=loopClipSegment(c,songStep/4,(loop?loop.endBar*16:cycle)/4,interval*4)
             if(segment)this.playClip({...c,offset:segment.offset,duration:segment.duration},this.nextStepAt+segment.delay)
            }
           }else if(loop)this.playLoopAudio(loop.startBar,loop.endBar,this.nextStepAt,interval*4);
-          else for(const c of this.audioClips)this.playClip(c,this.nextStepAt+c.start*interval*4);
+          else for(const c of this.audioClips){const ready=this.playbackClip(c);if(ready)this.playClip(ready,this.nextStepAt+c.start*interval*4)}
           first=false
         }
         if(this.song)this.playSongStep(this.timeline,songStep,this.nextStepAt,interval,loop?.endBar)
@@ -317,8 +338,10 @@ export class AudioEngine {
     await this.preparePitchedSamples(this.pitchedChannels())
     if(this.song)e.prepareSongBuses(this.audioClips,e.lanes,this.channels,this.patterns)
     for(let i=0;i<total;i++){const t=i*interval;if(this.song){e.automate(i,t);e.playSongStep(this.timeline,i,t,interval,undefined,stem)}else e.playPatternStep(i,t,interval,stem)}
-    if(this.song)for(const c of this.audioClips)if(clipInStem(c,stem))e.playClip(c,c.start*interval*4);
+    if(this.song){
+     for(const c of this.audioClips){if(c.muted||!clipInStem(c,stem))continue;const rendered=await prepareStretch(c);const ready=this.playbackClip(c,rendered);if(ready)e.playClip(ready,c.start*interval*4)}
+    }
     return ctx.startRendering();
   }
-  dispose() { this.releaseComputerNotes(); this.stop(); if(this.context instanceof AudioContext) void this.context.close(); this.context = null; this.master = null; this.buses.clear();this.masterBus=null }
+  dispose() { this.releaseComputerNotes(); this.stop(); if(this.context instanceof AudioContext) void this.context.close(); this.context = null; this.master = null; this.buses.clear();this.masterBus=null;this.preparedAudio.clear() }
 }
