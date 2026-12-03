@@ -1,15 +1,16 @@
+import {createVocalDouble,type VocalDoubleSettings} from './VocalDouble';
 import {cleanupSettings,createVocalCleanup,isVocalCleanup,type VocalCleanupKind,type VocalCleanupSettings} from './VocalCleanup';
 import {createBeatDrive,type BeatDriveOptions} from './BeatDrive';
 import {createLiveTune, scaleMask, type TuneReadout, type TuneSettings} from './LiveTune';
-export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune'|VocalCleanupKind;
-export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;tune?:Partial<TuneSettings>;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[];beatDrive?:BeatDriveOptions;vocalCleanup?:Partial<VocalCleanupSettings>};
+export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune'|'vocalDouble'|VocalCleanupKind;
+export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;tune?:Partial<TuneSettings>;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[];beatDrive?:BeatDriveOptions;vocalCleanup?:Partial<VocalCleanupSettings>;vocalDouble?:Partial<VocalDoubleSettings>};
 const within=(value:number|undefined,fallback:number,min:number,max:number)=>Number.isFinite(value)?Math.min(max,Math.max(min,value!)):fallback
 export function tuneSettings(slot:FXSlot):TuneSettings{
  const t=slot.tune??{},key=Math.round(within(slot.key,0,0,11))
  const scale=t.scale&&['major','minor','harmonic','dorian','pentMajor','pentMinor','chromatic','custom'].includes(t.scale)?t.scale:slot.minor?'minor':'major'
  return {key,scale,notes:scale==='custom'?Math.round(within(t.notes,0,0,4095)):scaleMask(scale,key),amount:within(slot.amount,50,0,100),retune:within(t.retune,slot.speed==null?40:Math.round(100-slot.speed),0,300),humanize:within(t.humanize,40,0,100),vibrato:within(t.vibrato,65,0,100),flex:within(t.flex,8,0,65),reference:within(t.reference,440,415,466),fine:within(t.fine,0,-50,50),range:t.range==='low'||t.range==='high'?t.range:'wide'}
 }
-export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'VOLCANO · Beat Saturator',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO',noiseGate:'SILENCE · Noise Expander',deesser:'SIBILANCE · De-Esser'};
+export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'VOLCANO · Beat Saturator',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO',noiseGate:'SILENCE · Noise Expander',deesser:'SIBILANCE · De-Esser',vocalDouble:'HALO · Stereo Doubler'};
 export type EQBand={type:BiquadFilterType;frequency:number;gain:number;q:number;enabled:boolean}
 export const defaultEQ=():EQBand[]=>[80,250,1000,4000,12000].map(frequency=>({type:'peaking',frequency,gain:0,q:1,enabled:true}))
 // Keep the high-shelf sound of projects saved before Signature Series R13.
@@ -106,6 +107,10 @@ export class MixerBus {
     }else if(s.kind==='gain'){
      const gain=ctx.createGain();add(gain);register(index,p=>{gain.gain.value=10**((p.amount-50)*.24/20)})
      parameter('amount',gain.gain,v=>10**((v-50)*.24/20))
+    }else if(s.kind==='vocalDouble'){
+     const doubler=createVocalDouble(ctx)
+     tail.connect(doubler.input);tail=doubler.out;this.slotNodes.push(...doubler.nodes)
+     register(index,p=>doubler.update(p.amount,p.vocalDouble))
     }else if(s.kind==='drive'){
      const drive=createBeatDrive(ctx)
      tail.connect(drive.input);tail=drive.out;this.slotNodes.push(...drive.nodes)

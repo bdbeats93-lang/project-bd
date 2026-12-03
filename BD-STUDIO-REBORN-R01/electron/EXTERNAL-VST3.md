@@ -1,0 +1,34 @@
+# BD STUDIO · efeitos VST3 externos (prévia desktop)
+
+O site no Vercel roda no navegador e não carrega binários VST3. A edição desktop roda localmente e pode **renderizar um efeito VST3 externo num único clipe de áudio selecionado na Playlist**.
+
+## macOS (a partir do projeto)
+
+Com Node/npm e Python 3.12 instalados, abre o Terminal na pasta do projeto:
+
+```sh
+npm ci
+python3.12 -m venv .venv-vst
+.venv-vst/bin/python -m pip install 'pedalboard==0.9.26'
+BD_STUDIO_PYTHON="$PWD/.venv-vst/bin/python" npm run desktop
+```
+
+É preciso um efeito VST3 instalado da mesma plataforma/arquitetura do Python (Apple Silicon ou Intel). O aplicativo não instala plug-ins ou licenças de terceiros. O caminho padrão no macOS é `/Library/Audio/Plug-Ins/VST3`; também podes navegar para `~/Library/Audio/Plug-Ins/VST3`.
+
+1. Na Playlist, seleciona um clipe de áudio.
+2. Clica **Choose VST3 effect**, escolhe o pacote **.vst3** e aprova a execução apenas se confiares no fornecedor.
+3. Clica **Render as new take**. A nova tomada aparece na mesma posição e passa pelo mesmo canal do Mixer; a original fica guardada e silenciada. **Undo** restaura o estado anterior. O processamento lê apenas a região selecionada do ficheiro, antes dos ajustes de ganho, modo de esticamento e efeitos do Mixer.
+
+O suporte desta prévia é para efeitos com parâmetros padrão, mono/estéreo, até 180 segundos e 64 MiB. Não abre a interface do plug-in, não hospeda instrumentos MIDI, não processa inserts ao vivo, e não carrega VST2, AU ou CLAP. Caudas de reverb/delay fora do fim do clipe não aumentam o seu comprimento. Um plug-in pode ser incompatível ou precisar de ativação no seu próprio aplicativo/DAW. O processamento BD STUDIO não faz uploads nem downloads; o binário de terceiros roda com os privilégios do teu utilizador e **não** está isolado a nível de segurança, pelo que o fornecedor do efeito tem de ser confiável.
+
+Se faltar o Pedalboard, confirma que instalaste no mesmo Python definido em `BD_STUDIO_PYTHON`. O [Pedalboard](https://spotify.github.io/pedalboard/reference/pedalboard.html#pedalboard.VST3Plugin) é instalado separadamente. Biblioteca web, navegador e desktop têm armazenamento local separado; exporta e abre o ficheiro de projeto para mover trabalho entre instalações.
+
+## Teste do host
+
+```sh
+node --test tests/external-vst.cjs
+# Com um efeito de teste VST3 conhecido que altera o sinal nos valores padrão:
+BD_STUDIO_PYTHON=/caminho/python BD_TEST_VST3=/caminho/Efeito.vst3 node --test tests/external-vst.cjs
+```
+
+Verificado no Linux x86_64 com Pedalboard 0.9.26 e o [CHOW Tape Model VST3 usado no teste do Pedalboard](https://github.com/spotify/pedalboard/tree/master/tests/plugins/effect/Linux/CHOWTapeModel.vst3), [GPLv3](https://github.com/jatinchowdhury18/AnalogTapeModel). O plug-in de teste não faz parte deste repositório, e o teste não substitui a validação do seletor nativo e reprodução na edição macOS.

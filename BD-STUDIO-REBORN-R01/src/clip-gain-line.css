@@ -1,0 +1,27 @@
+/* Sibling of the draggable clip, so the change handle is not an interactive child of its button. */
+.signature-workspace .playlist-gain-layer{
+ position:absolute;left:var(--audio-left);top:var(--audio-top);width:var(--audio-width);min-width:3px;height:21px;
+ pointer-events:none;z-index:4;
+}
+.signature-workspace .playlist-gain-layer .playlist-gain-line{
+ position:absolute;top:var(--gain-line-y);left:0;width:100%;height:5px;min-width:3px;padding:0;
+ transform:translateY(-50%);border:0;border-radius:0;background:transparent;box-shadow:none;
+ color:#faffbd;cursor:ns-resize;touch-action:none;pointer-events:auto;
+}
+.signature-workspace .playlist-gain-line::before{
+ content:'';position:absolute;left:1px;right:1px;top:50%;height:1px;
+ background:#fff3a9;opacity:.82;box-shadow:0 1px 2px #170e00,0 0 2px #262400;
+}
+.signature-workspace .playlist-gain-line::after{
+ content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);
+ border-radius:1px;background:#fcffc7;box-shadow:0 0 2px #000;
+}
+.signature-workspace .playlist-gain-line:focus-visible::before,.signature-workspace .playlist-gain-line:hover::before,.signature-workspace .playlist-gain-line[data-dragging=true]::before{
+ opacity:1;height:2px;background:#fffcc8
+}
+.signature-workspace .playlist-gain-readout{
+ position:absolute;bottom:calc(100% + 1px);left:50%;transform:translateX(-50%);z-index:1;pointer-events:none;
+ padding:2px 3px;border:1px solid #c7b963;border-radius:3px;background:#20251b;color:#fbffc9;
+ font:700 8px/1 ui-monospace,Menlo,monospace;white-space:nowrap;display:none;
+}
+.signature-workspace .playlist-gain-line:hover .playlist-gain-readout,.signature-workspace .playlist-gain-line:focus-visible .playlist-gain-readout,.signature-workspace .playlist-gain-line[data-dragging=true] .playlist-gain-readout{display:block}

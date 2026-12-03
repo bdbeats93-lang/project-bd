@@ -1,17 +1,40 @@
-const { app, BrowserWindow } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, protocol, net } = require('electron')
 const path = require('node:path')
+const { attachVstHost } = require('./vst-render.cjs')
+
+const {SCHEME, APP_URL, registerLocalApp} = require('./app-protocol.cjs')
+const dev = process.argv.includes('--dev')
+protocol.registerSchemesAsPrivileged([{scheme: SCHEME, privileges: {
+  standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true
+}}])
+
 const createWindow = () => {
   const win = new BrowserWindow({
     width: 1500, height: 940, minWidth: 1050, minHeight: 680,
     backgroundColor: '#101412',
     title: 'BD STUDIO',
-    webPreferences: { contextIsolation: true, nodeIntegration: false }
+    webPreferences: {
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs')
+    }
   })
-  if (!app.isPackaged) win.loadURL('http://127.0.0.1:5173')
-  else win.loadFile(path.join(__dirname, '../dist/index.html'))
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', event => event.preventDefault())
+  attachVstHost({ win, ipcMain, dialog, dev })
+  if (dev) win.loadURL('http://127.0.0.1:5173')
+  else win.loadURL(APP_URL)
 }
-app.whenReady().then(() => {
-  createWindow()
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
-})
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+const lock = app.requestSingleInstanceLock()
+if (!lock) app.quit()
+else {
+  app.on('second-instance', () => {
+    const win = BrowserWindow.getAllWindows()[0]
+    if (win) { if (win.isMinimized()) win.restore(); win.focus() }
+  })
+  app.whenReady().then(() => {
+    if (!dev) registerLocalApp(protocol, net, path.resolve(__dirname, '../dist'))
+    createWindow()
+    app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
+  })
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+}

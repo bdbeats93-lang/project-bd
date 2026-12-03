@@ -1,3 +1,5 @@
+import {decodeExternalSound,externalLibrarySounds} from '../src/audio/ExternalBank'
+import {appendVocalChain,vocalChains} from '../src/VocalChainPresets'
 import {followProjectTempo,restoreLibraryLoopTempo,syncLibraryLoop} from '../src/audio/LoopTempo'
 import {pitchedSampleBuffer,playPitchedSample,preparePitchedSample} from '../src/audio/PitchedSample'
 // Run with npm run dev, then open /tests/signature-audio.html in a Web Audio browser.
@@ -68,6 +70,29 @@ const tests:Record<string,()=>Promise<void>>={
   const hiss=bin(wet,6500,.51,.79)/bin(dry,6500,.51,.79),body=bin(wet,440,.51,.79)/bin(dry,440,.51,.79)
   const quiet=bin(wet,6500,1.42,1.67)/bin(dry,6500,1.42,1.67)
   assert(hiss<.4&&body>.96&&quiet>.92,'Expected dynamic sibilance cut, retained body and unchanged quiet band: '+hiss+' / '+body+' / '+quiet)
+ },
+ 'HALO stereo doubler renders its left and right taps with actual independent delays':async()=>{
+  const renderImpulse=async(width:number,enabled=true,amount=100)=>{
+   const engine=new AudioEngine(),b=new AudioBuffer({length:rate/4,numberOfChannels:1,sampleRate:rate})
+   b.getChannelData(0)[2205]=.5
+   engine.setArrangement(true,[],[])
+   engine.setAudioClips([{buffer:b,id:'double',name:'test',start:0,track:0,offset:0,duration:b.duration,gain:1}])
+   engine.setMix({'vocal-0':{...defaultStrip(),slots:[{kind:'vocalDouble',enabled,amount,vocalDouble:{first:14,second:31,width,tone:7000}}]}})
+   return engine.renderWav(rate,0,'vocal-0')
+  }
+  const peakFrame=(w:Float32Array)=>w.reduce((best,n,i)=>Math.abs(n)>Math.abs(w[best])?i:best,0)
+  const dry=await renderImpulse(100,false),wide=await renderImpulse(100),center=await renderImpulse(0)
+  const d=peakFrame(dry.getChannelData(0)),l=peakFrame(wide.getChannelData(0)),r=peakFrame(wide.getChannelData(1))
+  assert(Math.abs((l-d)/rate-.014)<.0015&&Math.abs((r-d)/rate-.031)<.0015,'Expected left/right peaks 14/31 ms after bypass')
+  assert(rms(wide.getChannelData(0),l/rate-.001,l/rate+.005)>.0005&&rms(wide.getChannelData(1),l/rate-.001,l/rate+.005)<.00001,'The early left tap should not be present on the hard-panned right')
+  const x=center.getChannelData(0),y=center.getChannelData(1)
+  assert(x.every((n,i)=>Math.abs(n-y[i])<.00001),'Zero stereo width should give matched left/right waveforms')
+ },
+ 'Vocal preset chains retain manually set slots and will not partially overwrite a full mixer':async()=>{
+  const first:FXSlot={kind:'filter',enabled:false,amount:38}
+  const chain=vocalChains[2],slots=appendVocalChain([first,null],chain)
+  assert(slots?.[0]===first&&slots?.[3]?.kind==='vocalDouble'&&slots?.[5]?.kind==='reverb','Existing filter must be unchanged and preset order kept')
+  assert(appendVocalChain(Array.from({length:8},()=>first),chain)===null,'Must not write a partial chain')
  },
  'TITAN makeup gain changes actual rendered signal':async()=>{
   const base={kind:'compressor',enabled:true,amount:50,ratio:1} as const
@@ -273,6 +298,16 @@ const tests:Record<string,()=>Promise<void>>={
   playPitchedSample(ctx,ctx.destination,b!,ch,67,.2,80,.15)
   const d=(await ctx.startRendering()).getChannelData(0)
   assert(rms(d,.165,.22)>.03&&rms(d,.42,.55)<.00001,'Pitched factory hit should sound, then stop')
+ },
+ 'Curated downloads decode with correct loop lengths and usable headroom':async()=>{
+  const ctx=new OfflineAudioContext(2,1,44100)
+  assert(externalLibrarySounds.length===14,'Expected five recorded/curated loops and nine one-shots')
+  for(const entry of externalLibrarySounds){
+   const b=await decodeExternalSound(entry,async file=>ctx.decodeAudioData(await file.arrayBuffer()))
+   if(entry.bpm&&entry.bars)assert(Math.abs(b.duration-entry.bars*4*60/entry.bpm)<=1/b.sampleRate,entry.name+' beats do not match')
+   const x=b.getChannelData(0);let peak=0;for(let i=0;i<x.length;i++){assert(Number.isFinite(x[i]),entry.name+' invalid PCM');peak=Math.max(peak,Math.abs(x[i]))}
+   assert(peak>.02&&peak<1.005,entry.name+' silence or clipped')
+  }
  },
  'Factory sounds can be materialized as audible PCM':async()=>{
   for(const name of ['Kick','Snare','Clap','Hi-Hat','808']){

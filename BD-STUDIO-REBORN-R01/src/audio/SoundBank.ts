@@ -1,10 +1,11 @@
+import {advancedMelodies,renderAdvancedMelody,type AdvancedMelody} from './AdvancedMelodies'
 import {wav} from './ProjectIO'
 
 type Hit='kick'|'rim'|'clap'|'hat'|'sub'|'perc'
 type Voice='vinyl'|'bell'|'electric'
 type Shot={id:string;name:string;hit:Hit}
 type Melody={id:string;name:string;genre:'Rap'|'Trap'|'R&B';bpm:number;key:string;bars:number;root:number;voice:Voice;chords:readonly (readonly number[])[];motif:readonly (readonly [number,number,number])[]}
-export type BankSound=Shot|Melody
+export type BankSound=Shot|Melody|AdvancedMelody
 export const soundBank:readonly BankSound[]=[
  {id:'tape-kick',name:'Tape Kick',hit:'kick'},
  {id:'glass-rim',name:'Glass Rim',hit:'rim'},
@@ -17,7 +18,8 @@ export const soundBank:readonly BankSound[]=[
  {id:'neon-pressure',name:'Neon Pressure',genre:'Trap',bpm:144,key:'F♯ minor',bars:4,root:54,voice:'bell',chords:[[0,3,7,10],[-2,2,5,8],[-4,0,3,7],[-2,2,5,8]],motif:[[0,0,.7],[.75,2,.45],[1.5,3,.5],[2.5,1,.45],[3.25,2,.38]]},
  {id:'eclipse-bells',name:'Eclipse Bells',genre:'Trap',bpm:152,key:'C♯ minor',bars:4,root:49,voice:'bell',chords:[[0,3,7,10],[3,7,10,14],[-4,0,3,7],[-5,-1,2,5]],motif:[[0,3,.55],[.5,2,.3],[1.25,0,.65],[2.25,1,.32],[2.75,2,.3],[3.5,3,.32]]},
  {id:'velvet-hour',name:'Velvet Hour',genre:'R&B',bpm:78,key:'A minor',bars:4,root:57,voice:'electric',chords:[[-12,-5,-2,0,3],[-8,-5,-1,2,4],[-7,-4,0,3,5],[-5,-1,2,5,7]],motif:[[1,3,.72],[2,4,.65],[3.1,2,.55]]},
- {id:'slow-waves',name:'Slow Waves',genre:'R&B',bpm:72,key:'G♯ minor',bars:4,root:56,voice:'electric',chords:[[-12,-5,-2,3,7],[-4,0,3,7,10],[-2,2,5,7,10],[-5,-1,2,5,7]],motif:[[.4,4,.65],[1.35,3,.45],[2.15,2,.7],[3.2,3,.55]]}
+ {id:'slow-waves',name:'Slow Waves',genre:'R&B',bpm:72,key:'G♯ minor',bars:4,root:56,voice:'electric',chords:[[-12,-5,-2,3,7],[-4,0,3,7,10],[-2,2,5,7,10],[-5,-1,2,5,7]],motif:[[.4,4,.65],[1.35,3,.45],[2.15,2,.7],[3.2,3,.55]]},
+ ...advancedMelodies
 ]
 
 const rate=44100
@@ -95,7 +97,7 @@ export function soundBankBuffer(id:string){
  if(cached)return cached
  const sound=byId.get(id)
  if(!sound)throw Error('Unknown library sound')
- const buffer='hit'in sound?hitPcm(sound.hit):melodyPcm(sound)
+ const buffer='hit'in sound?hitPcm(sound.hit):'lead'in sound?renderAdvancedMelody(sound):melodyPcm(sound)
  buffers.set(id,buffer)
  return buffer
 }

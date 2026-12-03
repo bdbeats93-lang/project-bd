@@ -27,10 +27,25 @@ const clipInStem=(clip:AudioClip,stem?:string)=>!stem||clipBus(clip)===stem||(st
 export class AudioEngine {
  private audioClips:AudioClip[]=[]
  private audioSources=new Set<AudioBufferSourceNode>()
+ private activeClipGains=new Map<string,Set<GainNode>>()
+ private clipGainPreview=new Map<string,number>()
  private preparedAudio=new Map<AudioClip,AudioBuffer>()
+ private applyClipGain(id:string,gain:number){
+  const at=this.context?.currentTime??0;
+  for(const node of this.activeClipGains.get(id)??[])node.gain.setTargetAtTime(gain,at,.008);
+ }
+ previewClipGain(id:string,gain?:number){
+  if(gain!==undefined){this.clipGainPreview.set(id,gain);this.applyClipGain(id,gain);return}
+  this.clipGainPreview.delete(id);
+  const clip=this.audioClips.find(c=>c.id===id);
+  if(clip)this.applyClipGain(id,clip.gain);
+ }
  setAudioClips(c:AudioClip[]){
   if(c===this.audioClips)return
-  this.audioClips=c;for(const old of this.preparedAudio.keys())if(!c.includes(old))this.preparedAudio.delete(old)
+  const previous=new Map(this.audioClips.map(item=>[item.id,item.gain]));
+  this.audioClips=c;for(const old of this.preparedAudio.keys())if(!c.includes(old))this.preparedAudio.delete(old);
+  for(const clip of c)if(clip.gain!==previous.get(clip.id)){this.clipGainPreview.delete(clip.id);this.applyClipGain(clip.id,clip.gain)}
+  for(const id of this.clipGainPreview.keys())if(!c.some(clip=>clip.id===id))this.clipGainPreview.delete(id);
  }
  async preparePlaylistAudio(force=false){
   if(!this.song&&!force)return
@@ -63,7 +78,10 @@ export class AudioEngine {
   if(c.muted)return
   const ctx=this.context!,src=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.max(.125,Math.min(8,c.playbackRate??1)),sourceLength=Math.min(c.buffer.duration-c.offset,c.duration*rate)
   if(sourceLength<=0)return
-  src.buffer=c.buffer;src.playbackRate.value=rate;g.gain.value=c.gain;src.connect(g);g.connect(this.bus(clipBus(c)));this.audioSources.add(src);src.onended=()=>{this.audioSources.delete(src);src.disconnect();g.disconnect()}
+  src.buffer=c.buffer;src.playbackRate.value=rate;g.gain.value=this.clipGainPreview.get(c.id)??c.gain;src.connect(g);g.connect(this.bus(clipBus(c)));this.audioSources.add(src);
+  const gains=this.activeClipGains.get(c.id)??new Set<GainNode>();
+  gains.add(g);this.activeClipGains.set(c.id,gains);
+  src.onended=()=>{this.audioSources.delete(src);gains.delete(g);if(!gains.size&&this.activeClipGains.get(c.id)===gains)this.activeClipGains.delete(c.id);src.disconnect();g.disconnect()}
   src.start(time,c.offset,sourceLength)
  }
 
@@ -259,7 +277,7 @@ export class AudioEngine {
     this.enabled = false
     this.master?.gain.cancelScheduledValues(0);if(this.master)this.master.gain.value=this.masterLevel
     this.masterBus?.clearAutomation();for(const b of this.buses.values())b.clearAutomation()
-    for(const s of this.audioSources){try{s.stop()}catch{}}this.audioSources.clear()
+    for(const s of this.audioSources){try{s.stop()}catch{}}this.audioSources.clear();this.activeClipGains.clear();this.clipGainPreview.clear()
     if (this.timer !== null) window.clearTimeout(this.timer)
     this.refreshMix(); this.timer = null; this.step = 0; this.onStep?.(-1); this.onBar?.(-1)
   }

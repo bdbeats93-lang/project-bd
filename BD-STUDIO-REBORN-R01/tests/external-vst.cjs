@@ -1,0 +1,72 @@
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const os = require('node:os')
+const path = require('node:path')
+const { APP_URL, resolveAsset } = require('../electron/app-protocol.cjs')
+const fs = require('node:fs/promises')
+const { validateRenderInput, trustedFrame, renderAudio } = require('../electron/vst-render.cjs')
+
+test('bounds and validates untrusted renderer payloads', () => {
+  const valid = { audio: new Uint8Array(8), channels: 2, sampleRate: 44100 }
+  assert.equal(validateRenderInput(valid).audio, valid.audio)
+  for (const bad of [null, { channels: 3 }, { sampleRate: Infinity }, { sampleRate: 44099.1 },
+      { audio: new Uint8Array(0) }, { audio: new Uint8Array(7) }, { audio: [0, 0] },
+      { audio: new Uint8Array(8000 * 8 * 181), sampleRate: 8000 }]) {
+    assert.throws(() => validateRenderInput(bad === null ? bad : {...valid, ...bad}))
+  }
+})
+
+test('permits only the local top-level app document', () => {
+  const mainFrame = { url: APP_URL }
+  const wc = { mainFrame }
+  assert.equal(trustedFrame(mainFrame, wc, false), true)
+  assert.equal(trustedFrame({ ...mainFrame }, wc, false), false)
+  mainFrame.url = 'https://project-bd-6nxc-beta.vercel.app'
+  assert.equal(trustedFrame(mainFrame, wc, false), false)
+  mainFrame.url = 'http://127.0.0.1:5173'
+  assert.equal(trustedFrame(mainFrame, wc, true), true)
+  assert.equal(trustedFrame(mainFrame, wc, false), false)
+})
+
+test('local app protocol serves only files inside dist', async () => {
+  const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'bd-protocol-'))
+  try {
+    const dist = await fs.realpath(await fs.mkdir(path.join(workspace, 'dist'), {recursive:true}))
+    const index = path.join(dist, 'index.html')
+    const privateFile = path.join(workspace, 'private.txt')
+    await fs.writeFile(index, 'studio')
+    await fs.writeFile(privateFile, 'private')
+    await fs.symlink(privateFile, path.join(dist, 'symlink.txt'))
+    assert.equal(await resolveAsset(dist, APP_URL), index)
+    assert.equal(await resolveAsset(dist, 'bd-studio://external/index.html'), null)
+    assert.equal(await resolveAsset(dist, 'bd-studio://app/symlink.txt'), null)
+    assert.equal(await resolveAsset(dist, 'bd-studio://app/..%2fprivate.txt'), null)
+  } finally { await fs.rm(workspace, {recursive:true,force:true}) }
+})
+
+test('verifies output byte count and removes temporary audio on failure', async () => {
+  let inputPath
+  await assert.rejects(renderAudio('/fixture.vst3', { audio: new Uint8Array(8), channels: 2, sampleRate: 44100 }, async (args) => {
+    [, inputPath] = args
+    await fs.writeFile(args[2], new Uint8Array(4))
+  }), /invalid audio/)
+  await assert.rejects(fs.access(inputPath), { code: 'ENOENT' })
+})
+
+test('real VST3 effects alter the signal and return the input length', { skip: !process.env.BD_TEST_VST3 }, async () => {
+  const RATE = 44100
+  const frames = RATE * 2
+  const samples = new Float32Array(frames * 2)
+  for (let i = 0; i < frames; i++) {
+    samples[i] = Math.sin(i * 2 * Math.PI * 220 / RATE) * 0.7
+    samples[frames + i] = Math.sin(i * 2 * Math.PI * 330 / RATE) * 0.4
+  }
+  const got = await renderAudio(process.env.BD_TEST_VST3, { audio: new Uint8Array(samples.buffer), channels: 2, sampleRate: RATE })
+  const rendered = new Float32Array(got.buffer, got.byteOffset, got.byteLength / 4)
+  assert.equal(rendered.length, samples.length)
+  assert.ok(rendered.every(Number.isFinite))
+  const rms = Math.sqrt(rendered.reduce((sum, v) => sum + v * v, 0) / rendered.length)
+  const diff = Math.sqrt(rendered.reduce((sum, v, i) => sum + (v - samples[i]) ** 2, 0) / rendered.length)
+  assert.ok(rms > 0.001 && diff > 0.001, `rms=${rms}; difference=${diff}`)
+  console.log(`VST3 measured RMS=${rms.toFixed(5)}, RMS difference=${diff.toFixed(5)}, ${frames} stereo frames`)
+})
