@@ -40,7 +40,7 @@ import {defaultVoice,type VoiceSettings} from './audio/Instruments'
 import {MixerPanel} from './MixerPanel'
 import {type StripSettings} from './audio/Mixer'
 import { PianoRoll, type Note } from './PianoRoll'
-import { Fragment, useEffect, useRef, useState, type DragEvent, type CSSProperties } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type CSSProperties } from 'react'
 import { Activity, AudioWaveform, Disc3, Folder, Keyboard, LayoutGrid, ListMusic, Pause, Play, Plus, Save, Search, SlidersHorizontal, Square, Upload, Volume2, Waves, X, Copy, Trash2 } from 'lucide-react'
 import { AudioEngine, type DrumChannel } from './audio/AudioEngine'
 
@@ -122,7 +122,7 @@ function App() {
   const [pianoTarget,setPianoTarget]=useState('keys')
   const pianoChannel=channels.find(c=>c.id===pianoTarget)
   const pianoId=pianoChannel?.id
-  const pianoNotes=notes.filter(n=>n.channelId===pianoId)
+  const pianoNotes=useMemo(()=>notes.filter(n=>n.channelId===pianoId),[notes,pianoId])
   const updatePianoNotes=(next:Note[])=>setNotes(old=>[...old.filter(n=>n.channelId!==pianoId),...next.map(n=>({...n,channelId:pianoId}))])
   const previewPiano=(pitch:number)=>{void (pianoChannel?engine.previewChannelNote(pianoChannel,pitch):engine.previewNote(pitch))}
 
@@ -137,7 +137,7 @@ function App() {
   const [bank,setBank]=useState<Pattern[]>([])
   const [clips,setClips]=useState<Clip[]>([])
   const cancelGesture=useRef<()=>void>(()=>{})
-  useEffect(()=>()=>cancelGesture.current(),[])
+  useEffect(()=>()=>cancelGesture.current(),[activePanel])
   const [playlistTool,setPlaylistTool]=useState<PlaylistTool>('move')
   const [stretchMode,setStretchMode]=useState<StretchMode>('pitch')
   const [playlistSnap,setPlaylistSnap]=useState<PlaylistSnap>('bar')
@@ -145,7 +145,6 @@ function App() {
   const [loopEnabled,setLoopEnabled]=useState(false)
   const [rangeMarked,markRange]=useState(false)
   const [clipSelection,setClipSelection]=useState<string[]>([])
-  const [freeClipGhost,setFreeClipGhost]=useState<{track:number;start:number;length:number}|null>(null)
   const [audioSelection,setAudioSelection]=useState<string[]>([])
   const sampleDrag=useRef<SampleSource|null>(null)
   const [dropTarget,setDropTarget]=useState('')
@@ -171,7 +170,7 @@ function App() {
   }
   const toggleLoop=()=>{stop();setLoopEnabled(!loopEnabled);markRange(true);if(!loopEnabled)setSong(true)}
   const selectRulerBar=(e:React.PointerEvent<HTMLButtonElement>,i:number)=>{
-    if(e.button!==0)return;e.preventDefault();e.currentTarget.focus();cancelGesture.current();const rect=e.currentTarget.closest('.timeline-ruler')!.getBoundingClientRect(),width=(rect.width-125)/16;
+    if(e.button!==0)return;e.preventDefault();e.currentTarget.focus({preventScroll:true});cancelGesture.current();const rect=e.currentTarget.closest('.timeline-ruler')!.getBoundingClientRect(),width=(rect.width-125)/16;
     cancelGesture.current=pointerGesture(e.nativeEvent,(end,moved)=>{
       const last=moved?Math.max(0,Math.min(15,Math.floor((end.clientX-rect.left-125)/width))):i;
       chooseLoopRange(toRange(e.shiftKey?loopRange.startBar:i,last));
@@ -362,21 +361,40 @@ function App() {
   const playheadPosition=song&&bar>=0&&bar<16&&currentStep>=0?((bar*16+currentStep)/256*100):null;
   const leavePlaylistDrop=(e:DragEvent<HTMLElement>,track:number)=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))setDropTarget(old=>old.startsWith(`playlist-${track}-`)?'':old)}
 
-  const getClipMove=(ev:PointerEvent,grab:number,min:number,max:number,exclude:string[],free:boolean)=>{
-    const dest=document.elementFromPoint(ev.clientX,ev.clientY)?.closest<HTMLElement>('.track-grid[data-playlist-track]');if(!dest)return null;
-    const track=Number(dest.dataset.playlistTrack),raw=beatAt(dest,ev.clientX)-grab;
-    return {track,start:free?Math.max(min,Math.min(max,raw)):snapAt(raw,{exclude,min,max})}
+  const getClipMove=(panel:HTMLElement,ev:PointerEvent,grab:number,min:number,max:number,exclude:string[],free:boolean)=>{
+    const dest=document.elementFromPoint(ev.clientX,ev.clientY)?.closest<HTMLElement>('.track-grid[data-playlist-track]');if(!dest||!panel.contains(dest))return null;
+    const rect=dest.getBoundingClientRect();if(!rect.width)return null;
+    const track=Number(dest.dataset.playlistTrack),raw=(ev.clientX-rect.left)/rect.width*PLAYLIST_LENGTH-grab;
+    return {dest,track,width:rect.width,start:free?Math.max(min,Math.min(max,raw)):snapAt(raw,{exclude,min,max})}
+  }
+  const clipDragFeedback=(e:React.PointerEvent<HTMLButtonElement>,moving:boolean,free:boolean,length:number,label:string,targetOf:(ev:PointerEvent)=>ReturnType<typeof getClipMove>)=>{
+    const capture=e.currentTarget,buttonMask=e.button===2?2:1,threshold=3;
+    if(!moving)return {capture,buttonMask,threshold};
+    const origin=capture.closest<HTMLElement>('.track-grid')!;
+    const clip=capture.closest<HTMLElement>('.playlist-audio-clip,.playlist-pattern-clip')??capture;
+    const top=clip.getBoundingClientRect().top-origin.getBoundingClientRect().top;
+    const ghost=document.createElement('span');
+    ghost.className='playlist-drag-preview';ghost.setAttribute('aria-hidden','true');ghost.textContent=label;
+    return {capture,buttonMask,threshold,onMove:(ev:PointerEvent)=>{
+      const target=targetOf(ev);
+      if(!target){ghost.remove();return}
+      if(ghost.parentNode!==target.dest)target.dest.append(ghost);
+      ghost.style.transform=`translate3d(${target.start/PLAYLIST_LENGTH*target.width}px,${target.dest===origin?top:1}px,0)`;
+      ghost.style.width=`${Math.min(length,PLAYLIST_LENGTH-target.start)/PLAYLIST_LENGTH*target.width}px`;
+      ghost.dataset.free=String(free);
+    },onEnd:()=>ghost.remove()};
   }
   const editAudioClip=(clip:AudioClip,e:React.PointerEvent<HTMLButtonElement>)=>{
-    if(e.button!==0&&e.button!==2)return;const free=e.button===2;
-    e.preventDefault();e.stopPropagation();e.currentTarget.focus();cancelGesture.current();
+    if(e.button!==0&&e.button!==2)return;const free=e.button===2||(e.button===0&&e.altKey);
+    e.preventDefault();e.stopPropagation();e.currentTarget.focus({preventScroll:true});cancelGesture.current();
     const grid=e.currentTarget.closest<HTMLElement>('.track-grid')!;
     const barRect=grid.getBoundingClientRect(),clipRect=e.currentTarget.getBoundingClientRect(),secondsPerBeat=60/bpm;
     const pos=beatAt(grid,e.clientX),grab=Math.max(0,pos-clip.start),len=clip.duration/secondsPerBeat,rate=clip.playbackRate??1;
     const fromX=e.clientX,trimIn=fromX<clipRect.left+clipRect.width/2,multi=e.shiftKey||e.ctrlKey||e.metaKey;
     const ids=audioSelection.includes(clip.id)?audioSelection:[clip.id],moving=playlistAudio.filter(c=>ids.includes(c.id));
     const min=clip.start-Math.min(...moving.map(c=>c.start)),max=clip.start+PLAYLIST_LENGTH-.001-Math.max(...moving.map(c=>c.start));
-    const targetOf=(ev:PointerEvent)=>getClipMove(ev,grab,min,max,ids,free);
+    const panel=grid.closest<HTMLElement>('.arrangement')!;
+    const targetOf=(ev:PointerEvent)=>getClipMove(panel,ev,grab,min,max,ids,free);
     const select=()=>{setClipSelection([]);setAudioSelection(old=>multi?(old.includes(clip.id)?old.filter(id=>id!==clip.id):[...old,clip.id]):[clip.id])};
     cancelGesture.current=pointerGesture(e.nativeEvent,(end,moved)=>{
      if(!free&&playlistTool==='slice'&&!moved){
@@ -417,17 +435,18 @@ function App() {
       stop();setAudioClips(old=>old.map(c=>ids.includes(c.id)?{...c,start:c.start+deltaStart,track:c.track+deltaTrack}:c));setClipSelection([]);setAudioSelection(ids);return
      }
      if(!moved)select()
-    },free?{buttonMask:2,onMove:ev=>{const target=targetOf(ev);setFreeClipGhost(target?{...target,length:len}:null)},onEnd:()=>setFreeClipGhost(null)}:{})
+    },clipDragFeedback(e,free||playlistTool==='move',free,len,clip.name,targetOf))
   }
   const editPatternClip=(clip:Clip,e:React.PointerEvent<HTMLButtonElement>)=>{
-    if(e.button!==0&&e.button!==2)return;const free=e.button===2;
-    e.preventDefault();e.stopPropagation();e.currentTarget.focus();cancelGesture.current();
+    if(e.button!==0&&e.button!==2)return;const free=e.button===2||(e.button===0&&e.altKey);
+    e.preventDefault();e.stopPropagation();e.currentTarget.focus({preventScroll:true});cancelGesture.current();
     const grid=e.currentTarget.closest<HTMLElement>('.track-grid')!,r=grid.getBoundingClientRect(),clipRect=e.currentTarget.getBoundingClientRect();
     const key=clipKey(clip),source=sourceBeats(clip),start=patternStart(clip),len=patternLength(clip,source),rate=patternRate(clip),trim=clip.trimBeats??0,endBeat=start+len;
     const fromX=e.clientX,pos=beatAt(grid,fromX),grab=Math.max(0,pos-start),trimIn=fromX<clipRect.left+clipRect.width/2,multi=e.shiftKey||e.ctrlKey||e.metaKey;
     const keys=clipSelection.includes(key)?clipSelection:[key],moving=clips.filter(c=>keys.includes(clipKey(c)));
     const min=start-Math.min(...moving.map(patternStart)),max=start+PLAYLIST_LENGTH-.001-Math.max(...moving.map(patternStart));
-    const targetOf=(ev:PointerEvent)=>getClipMove(ev,grab,min,max,keys,free);
+    const panel=grid.closest<HTMLElement>('.arrangement')!;
+    const targetOf=(ev:PointerEvent)=>getClipMove(panel,ev,grab,min,max,keys,free);
     const select=()=>{setAudioSelection([]);setClipSelection(old=>multi?(old.includes(key)?old.filter(k=>k!==key):[...old,key]):[key])};
     cancelGesture.current=pointerGesture(e.nativeEvent,(end,moved)=>{
      if(!free&&playlistTool==='slice'&&!moved){
@@ -462,7 +481,7 @@ function App() {
       stop();setClips(old=>[...old.filter(c=>!keys.includes(clipKey(c))),...moved]);setAudioSelection([]);setClipSelection(moved.map(clipKey));return
      }
      if(!moved){select();if(free)switchPattern(clip.pattern)}
-    },free?{buttonMask:2,onMove:ev=>{const target=targetOf(ev);setFreeClipGhost(target?{...target,length:len}:null)},onEnd:()=>setFreeClipGhost(null)}:{})
+    },clipDragFeedback(e,free||playlistTool==='move',free,len,patterns.find(p=>p.id===clip.pattern)?.name??'Pattern',targetOf))
   }
   const resizeChannels = (count:number) => {
     if(count<2||count>32)return
@@ -545,7 +564,6 @@ function App() {
           <span>{clip.muted?'MUTE · ':''}{clip.name}</span><PlaylistWave clip={clip}/>
         </button><ClipGainLine name={clip.name} gain={clip.gain} style={clipStyle} onSecondaryPointerDown={e=>editAudioClip(clip,e)} onPreview={gain=>engine.previewClipGain(clip.id,gain)} onChange={gain=>setAudioClips(previous=>previous.map(c=>c.id===clip.id&&c.gain!==gain?{...c,gain}:c))}/></Fragment>})}
         {visibleRecording&&<span className="playlist-rec-shadow" style={{'--record-from':left(recording.takeStart!),'--record-span':left(Math.min(PLAYLIST_LENGTH-recording.takeStart!,recording.pulse*bpm/60)),'--record-top':`${1+(patternRows+audioLayers)*23}px`} as CSSProperties}>● REC</span>}
-        {freeClipGhost?.track===i&&<i aria-hidden="true" className="playlist-free-move" style={{left:left(freeClipGhost.start),width:width(freeClipGhost.start,freeClipGhost.start+freeClipGhost.length)}}>FREE MOVE</i>}
         {playheadPosition!==null&&<i aria-hidden="true" className="playlist-playhead" style={{left:`${playheadPosition}%`}}/>}
         {dropPosition!==null&&<i aria-hidden="true" className="playlist-drop-guide" style={{left:left(dropPosition)}}/>}
       </div>

@@ -41,7 +41,7 @@ html .signature-workspace .playlist-audio-clip svg .playlist-wave-baseline{strok
 .signature-workspace .track-grid button.clip-muted{filter:saturate(.23);opacity:.65;border-style:dashed}
 .signature-workspace .track-grid.playlist-slice button.playlist-pattern-clip,.signature-workspace .track-grid.playlist-slice button.playlist-audio-clip{cursor:crosshair}
 .signature-workspace .track-grid.playlist-trim button.playlist-pattern-clip,.signature-workspace .track-grid.playlist-trim button.playlist-audio-clip,.signature-workspace .track-grid.playlist-stretch button.playlist-pattern-clip,.signature-workspace .track-grid.playlist-stretch button.playlist-audio-clip{cursor:ew-resize}
-.signature-workspace .playlist-free-move{pointer-events:none;position:absolute;z-index:6;top:1px;height:22px;min-width:3px;padding:3px 4px;box-sizing:border-box;overflow:hidden;border:1px dashed #c3f6f7;background:#53d8ed28;color:#cdf7f6;font:700 8px ui-monospace,monospace;text-shadow:0 1px #000;white-space:nowrap}
+.signature-workspace .playlist-drag-preview{left:0;will-change:transform;pointer-events:none;position:absolute;z-index:6;top:0;height:22px;min-width:3px;padding:3px 4px;box-sizing:border-box;overflow:hidden;border:1px dashed #c3f6f7;background:#53d8ed28;color:#cdf7f6;font:700 8px ui-monospace,monospace;text-shadow:0 1px #000;white-space:nowrap}
 .signature-workspace .stretch-mode-picker{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .signature-workspace .stretch-mode-picker select{border:1px solid #536e6c;border-radius:4px;padding:1px 5px;color:#dcfae9;background:#15282d;font-size:10px;height:23px}
 .signature-workspace .playlist-audio-clip[data-stretch-mode=pitch]:after{content:'P';position:absolute;right:2px;bottom:1px;font:700 8px ui-monospace,monospace;color:#e3fff5;text-shadow:0 1px 2px #09110e;pointer-events:none}
@@ -50,3 +50,4 @@ html .signature-workspace .playlist-audio-clip svg .playlist-wave-baseline{strok
 .signature-workspace .loop-tempo-tools input[type=checkbox]{width:auto;margin:0;accent-color:#64e5a5}
 .signature-workspace .playlist-audio-clip[data-sync-bpm]{border-bottom-color:#b6fcaa}
 .signature-workspace .playlist-audio-clip[data-sync-bpm]:after{content:'BPM';position:absolute;right:2px;bottom:1px;font:700 8px ui-monospace,monospace;color:#e3fff5;text-shadow:0 1px 2px #09110e;pointer-events:none}
+.signature-workspace .playlist-drag-preview[data-free=false]{border-style:solid}

@@ -39,3 +39,6 @@
 .r13-piano .piano-note-region.selected{outline:2px solid #e6ffc7;outline-offset:-2px}
 .r13-piano .piano-note-region.drag-origin{opacity:.55}
 .r13-piano .piano-row .note-cell.multi-selected:not(:focus-visible){outline:none}
+.r13-piano .piano-grid{position:relative;user-select:none;-webkit-user-select:none}
+.r13-piano .piano-drag-preview{position:absolute;inset:0 auto auto 0;z-index:2;pointer-events:none;box-sizing:border-box;border:1px solid #c2ffb5;border-radius:3px;background:#568a60d9;will-change:transform}
+.r13-piano .piano-drag-preview.blocked{border-color:#ff9a87;background:#633f3ad9}

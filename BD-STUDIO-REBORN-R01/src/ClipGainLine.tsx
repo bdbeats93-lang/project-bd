@@ -29,7 +29,7 @@ export function ClipGainLine({name,gain,style,onChange,onSecondaryPointerDown,on
       data-dragging={pending!==null} title={`Gain ${gainLabel(db)} · Drag vertically · Double-click to reset`}
       onContextMenu={e=>e.preventDefault()}
       onPointerDown={e=>{
-        if(e.button===2){onSecondaryPointerDown(e);return}if(e.button!==0)return;
+        if(e.button===2||(e.button===0&&e.altKey)){onSecondaryPointerDown(e);return}if(e.button!==0)return;
         e.preventDefault();e.stopPropagation();e.currentTarget.focus();
         dragging.current={id:e.pointerId,y:e.clientY,db,current:db};e.currentTarget.setPointerCapture(e.pointerId);
       }}
