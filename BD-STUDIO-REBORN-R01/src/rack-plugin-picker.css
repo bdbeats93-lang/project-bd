@@ -1,0 +1,20 @@
+.rack-picker.project-vault-dialog{width:min(820px,calc(100vw - 28px));padding:0}
+.rack-picker-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid #3b534d}
+.rack-picker-toolbar label{display:flex;align-items:center;gap:6px;min-width:min(100%,290px);flex:1;background:#0d191b;color:#9ce3c2;border:1px solid #36564f;border-radius:4px;padding:4px 8px}
+.rack-picker-toolbar input{min-width:0;width:100%;border:0;background:transparent;color:#edfff6;padding:4px;outline:none}
+.rack-picker-toolbar label:focus-within{border-color:#86deb0}
+.rack-picker-toolbar small,.rack-picker-footer{color:#9fc6b7;font:650 10px ui-monospace,Menlo,monospace}
+.rack-picker-body{display:grid;grid-template-columns:145px minmax(0,1fr);height:min(495px,55vh);min-height:180px}
+.rack-picker-body nav{background:#121f22;border-right:1px solid #3b534d;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:8px;overflow:auto}
+.rack-picker-body nav button{display:flex;align-items:center;gap:6px;text-align:left;font-size:11px}
+.rack-picker-body nav button[aria-pressed=true]{background:linear-gradient(#2f6550,#214238);border-color:#53856e;color:#b9ffda}
+.rack-picker-results{overflow:auto;display:flex;flex-direction:column;gap:5px;padding:8px}
+.rack-picker-results article{display:flex;align-items:center;gap:7px;min-height:54px;padding:6px;border:1px solid #3b534d;border-radius:4px;background:#1a2928}
+.rack-picker-icon{flex:0 0 34px;height:34px;background:#101b1d;border:1px solid #466a5d;border-radius:4px;color:#90dcb9;display:grid;place-items:center}
+.rack-picker-copy{min-width:0;flex:1;display:grid;grid-template-columns:max-content auto;gap:2px 6px;align-items:center}
+.rack-picker-copy small{color:#9fcdba;font:650 9px ui-monospace,Menlo,monospace}
+.rack-picker-copy span{grid-column:1/-1;color:#c1d5cd;font-size:11px;overflow-wrap:anywhere}
+.rack-picker-results button{flex-shrink:0}
+.rack-picker-footer{padding:9px 12px;background:#121f22;border-top:1px solid #3b534d}
+@media(max-width:620px){.rack-picker-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.rack-picker-body nav{flex-direction:row;border-right:0;border-bottom:1px solid #3b534d}.rack-picker-body nav button{flex:none}.rack-picker-copy{grid-template-columns:1fr}.rack-picker-results article{flex-wrap:wrap}}
+.rack-picker-results select{background:#102028;color:#e3f7ed;border:1px solid #487360;border-radius:4px;padding:4px;max-width:110px}

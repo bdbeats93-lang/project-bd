@@ -25,7 +25,7 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='Playlist',exact=True).click()
 
  section=page.get_by_role('region',name='Playlist audio import')
- section.get_by_role('combobox',name='Audio import track').select_option(label='Vocals')
+ section.get_by_role('combobox',name='Audio import track').select_option(label='Track 5')
  section.get_by_role('combobox',name='Audio import start bar').select_option(label='3')
  section.get_by_role('combobox',name='Audio import start beat').select_option(label='2')
  with page.expect_file_chooser() as picker:

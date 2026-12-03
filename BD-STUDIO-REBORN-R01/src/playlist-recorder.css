@@ -11,4 +11,4 @@
 .playlist-rec-phase{color:#b6c4c0;white-space:nowrap;font-size:9px}
 .playlist-recorder[data-recording-state=recording] .playlist-rec-phase{color:#ffb5a7}
 .playlist-rec-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
-.signature-workspace .playlist-rec-shadow{position:absolute;z-index:2;top:var(--record-top,24px);left:var(--record-from);width:var(--record-span);min-width:32px;height:19px;border:1px solid #f78274;background:#6c302e;color:#ffe1db;font:700 8px/18px ui-monospace,monospace;padding-inline:4px;overflow:hidden;white-space:nowrap;pointer-events:none}
+.signature-workspace .playlist-rec-shadow{position:absolute;z-index:2;top:var(--record-top,24px);left:var(--record-from);width:var(--record-span);min-width:32px;height:calc(var(--playlist-row-size,23px) - 4px);border:1px solid #f78274;background:#6c302e;color:#ffe1db;font:700 8px/calc(var(--playlist-row-size,23px) - 5px) ui-monospace,monospace;padding-inline:4px;overflow:hidden;white-space:nowrap;pointer-events:none}

@@ -1,6 +1,6 @@
 /* Sibling of the draggable clip, so the change handle is not an interactive child of its button. */
 .signature-workspace .playlist-gain-layer{
- position:absolute;left:var(--audio-left);top:var(--audio-top);width:var(--audio-width);min-width:3px;height:21px;
+ position:absolute;left:var(--audio-left);top:var(--audio-top);width:var(--audio-width);min-width:3px;height:calc(var(--playlist-row-size,23px) - 2px);
  pointer-events:none;z-index:4;
 }
 .signature-workspace .playlist-gain-layer .playlist-gain-line{

@@ -1,11 +1,12 @@
+import {attachBassFX,bassValue} from './Subforge'
 import {findTrapPatch,trapSources} from './TrapBank'
 export type Instrument = 'BD SYNTH'|'BD KEYS'|'BD 808 LAB'|'BD SAMPLER'
-export type VoiceSettings={instrument:Instrument;wave:OscillatorType;attack:number;decay:number;sustain:number;release:number;cutoff:number;drive:number;presetId?:string}
+export type VoiceSettings={instrument:Instrument;wave:OscillatorType;attack:number;decay:number;sustain:number;release:number;cutoff:number;drive:number;presetId?:string;bassVibrato?:number;bassGate?:number;bassRoom?:number;bassEcho?:number;bassTune?:number;bassResonance?:number}
 export const defaultVoice:VoiceSettings={instrument:'BD KEYS',wave:'triangle',attack:.008,decay:.25,sustain:.45,release:.18,cutoff:6500,drive:0}
 /** A fixed duration is used by sequencer/MIDI preview; null sustains until release. */
 export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:number,duration:number|null,velocity:number,time:number,sample?:AudioBuffer):(() => void)|undefined {
  if(s.instrument==='BD SAMPLER'&&!sample)return;
- const amp=ctx.createGain(),filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=s.cutoff;filter.connect(amp);amp.connect(out);
+ const amp=ctx.createGain(),filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=s.cutoff;filter.connect(amp);
  const peak=Math.max(.0001,velocity/100*.24),a=duration===null?s.attack:Math.min(duration*.5,s.attack),d=duration===null?s.decay:Math.min(s.decay,Math.max(0,duration-a)),sustain=peak*s.sustain;
  amp.gain.setValueAtTime(.0001,time);amp.gain.linearRampToValueAtTime(peak,time+a);amp.gain.linearRampToValueAtTime(sustain,time+a+d);
  if(duration!==null){amp.gain.setValueAtTime(sustain,time+duration);amp.gain.linearRampToValueAtTime(0,time+duration+s.release)}
@@ -27,6 +28,9 @@ export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:n
    }
  }
  if(!sources.length){cleanup();return}
+ if(patch?.group==='808 & Sub'&&patch.settings.instrument===s.instrument){
+   if(s.bassResonance!==undefined)filter.Q.value=bassValue(s,'bassResonance');attachBassFX(ctx,out,amp,s,sources,auxiliary,time)
+ }else amp.connect(out)
  sources[0].onended=cleanup;
  for(const src of sources){src.start(time);if(duration!==null)src.stop(time+duration+s.release+.01)}
  if(duration!==null)return;

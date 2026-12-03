@@ -3,7 +3,7 @@ import type {DrumChannel} from './AudioEngine'
 
 export type PatternClip={track:number;bar:number;pattern:string;id?:string;startBeat?:number;lengthBeats?:number;trimBeats?:number;stretchRate?:number;muted?:boolean}
 export type TimelinePattern={id:string;channels:DrumChannel[];notes:Note[]}
-export type PatternEvent={beat:number;sourceChannel?:DrumChannel;note?:Note;durationBeats?:number}
+export type PatternEvent={beat:number;sourceChannel?:DrumChannel;sourceStep?:number;note?:Note;durationBeats?:number}
 const epsilon=1e-8
 const finite=(v:number|undefined,fallback:number)=>typeof v==='number'&&Number.isFinite(v)?v:fallback
 
@@ -39,7 +39,7 @@ export function createPatternTimeline(patterns:TimelinePattern[],clips:PatternCl
    if(channel.muted)continue
    channel.steps.forEach((on,step)=>{
     const source=step/4
-    if(on&&source>=trim-epsilon&&source<sourceEnd-epsilon)append({beat:Math.max(start,start+(source-trim)/rate),sourceChannel:channel})
+    if(on&&source>=trim-epsilon&&source<sourceEnd-epsilon)append({beat:Math.max(start,start+(source-trim)/rate),sourceChannel:channel,sourceStep:step})
    })
   }
   for(const n of p.notes){

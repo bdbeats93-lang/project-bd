@@ -1,8 +1,9 @@
+import {bassKnobs,bassValue,type BassKnob} from './Subforge'
 import type {VoiceSettings} from './Instruments'
 
 type Layer={wave:OscillatorType|'main';ratio:number;level:number;detune?:number;pan?:number;decay?:number;drop?:number}
 type PatchSettings=Omit<VoiceSettings,'presetId'>
-export type TrapPatch={id:string;name:string;group:'Pianos & Keys'|'Pads'|'Melodic Synths'|'808 & Sub';description:string;settings:PatchSettings;transpose?:number;layers:Layer[]}
+export type TrapPatch={id:string;name:string;group:'Pianos & Keys'|'Pads'|'Melodic Synths'|'808 & Sub';description:string;settings:PatchSettings;transpose?:number;subforge?:'Clean subs'|'Impact 808s'|'Textured bass';layers:Layer[]}
 
 export const trapBank:TrapPatch[]=[
  {id:'ember-felt',name:'Ember Felt',group:'Pianos & Keys',description:'Soft felt-style attack with warm, falling overtones.',settings:{instrument:'BD KEYS',wave:'triangle',attack:.006,decay:.48,sustain:.16,release:.32,cutoff:4900,drive:.025},layers:[{wave:'main',ratio:1,level:.72},{wave:'sine',ratio:2,level:.23,decay:.37},{wave:'sine',ratio:3.006,level:.13,decay:.19},{wave:'sine',ratio:5.041,level:.08,decay:.09}]},
@@ -13,6 +14,11 @@ export const trapBank:TrapPatch[]=[
  {id:'smoke-pluck',name:'Smoke Pluck',group:'Melodic Synths',description:'Short, dark keys with a bell-like leading edge.',settings:{instrument:'BD SYNTH',wave:'square',attack:.003,decay:.35,sustain:.105,release:.19,cutoff:2750,drive:.022},layers:[{wave:'main',ratio:1,level:.30},{wave:'sine',ratio:1,level:.57},{wave:'sine',ratio:2.007,level:.20,decay:.15},{wave:'triangle',ratio:3.03,level:.095,decay:.08}]},
  {id:'pressure-808',name:'Pressure 808',group:'808 & Sub',description:'Punchy pitch drop, with harmonics that translate on small speakers.',settings:{instrument:'BD 808 LAB',wave:'sine',attack:.004,decay:.73,sustain:.44,release:.23,cutoff:1850,drive:.19},transpose:-12,layers:[{wave:'sine',ratio:1,level:.71,drop:.059},{wave:'sine',ratio:2,level:.16,drop:.043},{wave:'sine',ratio:3,level:.084,drop:.033,decay:.33}]},
  {id:'glass-sub',name:'Glass Sub',group:'808 & Sub',description:'Clean, sustained low end with a subtle audible octave.',settings:{instrument:'BD 808 LAB',wave:'sine',attack:.017,decay:.55,sustain:.72,release:.28,cutoff:950,drive:.032},transpose:-12,layers:[{wave:'sine',ratio:1,level:.79},{wave:'sine',ratio:2,level:.12}]},
+ {id:'copper-punch',name:'Copper Punch',group:'808 & Sub',subforge:'Impact 808s',description:'Short pitch dive and a copper-colored harmonic edge.',settings:{instrument:'BD 808 LAB',wave:'sine',attack:.004,decay:.64,sustain:.41,release:.22,cutoff:2300,drive:.23,bassResonance:1.6},transpose:-12,layers:[{wave:'sine',ratio:1,level:.72,drop:.048},{wave:'triangle',ratio:2,level:.17,drop:.04},{wave:'sine',ratio:3,level:.1,decay:.27}]},
+ {id:'midnight-floor',name:'Midnight Floor',group:'808 & Sub',subforge:'Clean subs',description:'Pure, sustained sub with a tight dry tail.',settings:{instrument:'BD 808 LAB',wave:'sine',attack:.012,decay:.58,sustain:.68,release:.16,cutoff:840,drive:.03},transpose:-12,layers:[{wave:'sine',ratio:1,level:.84},{wave:'sine',ratio:2,level:.12,decay:.21}]},
+ {id:'tape-rubble',name:'Tape Rubble',group:'808 & Sub',subforge:'Textured bass',description:'Rough upper octave with a short filtered room tail.',settings:{instrument:'BD 808 LAB',wave:'sine',attack:.007,decay:.37,sustain:.54,release:.29,cutoff:3010,drive:.27,bassVibrato:9,bassRoom:.12},transpose:-12,layers:[{wave:'sine',ratio:1,level:.58},{wave:'triangle',ratio:2,level:.27,detune:-5,pan:-.22},{wave:'sawtooth',ratio:3,level:.11,detune:7,pan:.22,decay:.48}]},
+ {id:'pulse-runner',name:'Pulse Runner',group:'808 & Sub',subforge:'Textured bass',description:'Pulsing upper harmonics and a dark slap echo.',settings:{instrument:'BD 808 LAB',wave:'sine',attack:.015,decay:.7,sustain:.53,release:.16,cutoff:2550,drive:.17,bassGate:.22,bassEcho:.13},transpose:-12,layers:[{wave:'sine',ratio:1,level:.63},{wave:'square',ratio:2,level:.2,pan:-.18},{wave:'sine',ratio:3,level:.135,pan:.19}]},
+
 ]
 export const findTrapPatch=(id:unknown)=>typeof id==='string'?trapBank.find(p=>p.id===id):undefined
 
@@ -21,11 +27,11 @@ export const voiceKnobs=[
  ['release',.01,2,.01],['cutoff',100,18000,100],['drive',0,1,.01],
 ] as const
 export type VoiceKnob=typeof voiceKnobs[number][0]
-export type TrapVoiceOverrides=Partial<Pick<VoiceSettings,VoiceKnob|'wave'>>
+export type TrapVoiceOverrides=Partial<Pick<VoiceSettings,VoiceKnob|BassKnob|'wave'>>
 export function trapVoiceOverrides(raw:unknown):TrapVoiceOverrides {
  if(typeof raw!=='object'||!raw)return {}
  const source=raw as Record<string,unknown>,result:TrapVoiceOverrides={}
- for(const [key,min,max] of voiceKnobs){
+ for(const [key,min,max] of [...voiceKnobs,...bassKnobs]){
   const value=source[key]
   if(typeof value==='number'&&Number.isFinite(value))result[key]=Math.max(min,Math.min(max,value))
  }
@@ -39,7 +45,7 @@ export function channelTrapVoice(id:unknown,overrides:unknown):VoiceSettings|und
 }
 
 export function trapSources(ctx:BaseAudioContext,input:AudioNode,patch:TrapPatch,settings:VoiceSettings,pitch:number,time:number){
- const fundamental=440*2**((pitch+(patch.transpose??0)-69)/12)
+ const fundamental=440*2**((pitch+(patch.transpose??0)+bassValue(settings,'bassTune')-69)/12)
  const nodes:AudioNode[]=[]
  const tonal:AudioScheduledSourceNode[]=patch.layers.filter(l=>fundamental*l.ratio<ctx.sampleRate*.43).map(l=>{
   const osc=ctx.createOscillator(),gain=ctx.createGain(),frequency=fundamental*l.ratio

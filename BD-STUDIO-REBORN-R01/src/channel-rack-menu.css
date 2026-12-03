@@ -1,0 +1,25 @@
+.channel-info>.rack-channel-label{min-width:0;flex:1;display:grid;justify-items:start;text-align:left;background:transparent;border:0;border-inline-start:2px solid transparent;padding:2px 3px;color:inherit;line-height:1.15}
+.rack-channel-label b{min-width:0;display:flex;align-items:center;gap:3px;max-width:100%}
+.rack-channel-label b span,.rack-channel-label small{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rack-channel-label svg{flex:none}
+.channel-info>.rack-channel-menu-trigger{padding:0;min-width:15px}
+.rack-popup{border:1px solid #607c87;background:#19262c;color:#e3edf0;box-shadow:0 12px 40px #000b;border-radius:4px;padding:0;max-height:90dvh;max-width:96vw;color-scheme:dark;font:13px system-ui}
+.rack-popup::backdrop{background:#0005}
+.rack-popup-menu{position:fixed;inset:auto;margin:0;width:min(31rem,96vw)}
+.rack-popup header{display:flex;align-items:center;gap:.45rem;padding:.45rem .65rem;background:#253841;border-bottom:1px solid #516570}
+.rack-popup header strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rack-popup button{color:inherit;background:transparent;border:1px solid transparent;cursor:pointer;text-align:left}
+.rack-popup button:not(:disabled):hover,.rack-popup button:focus-visible{background:#254b47;border-color:#5ac9a7}
+.rack-popup button:disabled{opacity:.43;cursor:default}
+.rack-popup-columns{display:grid;grid-template-columns:1fr 1fr}
+.rack-popup-column+.rack-popup-column{border-left:1px solid #4d6067}
+.rack-popup-column section{padding:3px 4px}
+.rack-popup-column section+section{border-top:1px solid #3d515a}
+.rack-popup-column section button{min-height:26px;display:flex;justify-content:space-between;align-items:center;gap:.25rem;width:100%;padding:3px 6px}
+.rack-popup form,.rack-velocity{display:grid;gap:.75rem;padding:1rem}
+.rack-popup form label{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:.5rem}
+.rack-popup form button{background:#2b574e;border:1px solid #4e9e84;justify-self:start;padding:5px 8px}
+.rack-popup p{margin:0;color:#a7bec7}
+.rack-velocity-steps{display:flex;max-width:min(76vw,42rem);overflow:auto;gap:.5rem;padding-bottom:.5rem}
+.rack-velocity-steps label{display:grid;justify-items:center;min-width:23px}
+.rack-velocity-steps input{writing-mode:vertical-lr;direction:rtl;height:90px;accent-color:#58cfac}

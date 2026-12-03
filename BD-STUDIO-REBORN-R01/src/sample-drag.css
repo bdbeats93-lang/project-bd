@@ -6,11 +6,11 @@
 .signature-workspace .channel-row .channel-name{overflow:hidden}
 .signature-workspace .channel-row .channel-name small[data-assigned=true]{display:block!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c1d9a8;font:8px/9px ui-monospace,Menlo,monospace;letter-spacing:0;margin:0}
 .signature-workspace .track-grid{position:relative}
-.signature-workspace .track.has-playlist-audio .track-grid .arr-cell{height:24px;min-height:24px}
+.signature-workspace .track.has-playlist-audio .track-grid .arr-cell{height:calc(var(--playlist-row-size,23px) + 1px);min-height:calc(var(--playlist-row-size,23px) + 1px)}
 .signature-workspace .track.has-playlist-audio .track-grid{align-items:start;background:repeating-linear-gradient(90deg,transparent 0 calc(6.25% - 1px),#63706d44 calc(6.25% - 1px) 6.25%),#1d2426}
-.signature-workspace .track-grid button.playlist-audio-clip{position:absolute;left:var(--audio-left);top:var(--audio-top);width:var(--audio-width);min-width:min(36px,6.25%);height:21px;padding:1px 3px;border:1px solid #e29b63;border-radius:2px;background:#503118;color:#ffe8ce;overflow:hidden;text-align:left;cursor:grab;touch-action:none;font:700 8px/9px system-ui,sans-serif}
+.signature-workspace .track-grid button.playlist-audio-clip{position:absolute;left:var(--audio-left);top:var(--audio-top);width:var(--audio-width);min-width:min(36px,6.25%);height:calc(var(--playlist-row-size,23px) - 2px);padding:1px 3px;border:1px solid #e29b63;border-radius:2px;background:#503118;color:#ffe8ce;overflow:hidden;text-align:left;cursor:grab;touch-action:none;font:700 8px/9px system-ui,sans-serif}
 .signature-workspace .track-grid button.playlist-audio-clip:active{cursor:grabbing}
 .signature-workspace .track-grid button.playlist-audio-clip.selected,.signature-workspace .track-grid button.playlist-audio-clip:focus-visible{outline:2px solid #ffd3a0;outline-offset:-2px;background:#744b26}
 .signature-workspace .playlist-audio-clip span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.signature-workspace .playlist-audio-clip svg{height:9px;width:100%;display:block;fill:none;stroke:#ffd09f;stroke-width:.7}
+.signature-workspace .playlist-audio-clip svg{height:max(4px,calc(var(--playlist-row-size,23px) - 14px));width:100%;display:block;fill:none;stroke:#ffd09f;stroke-width:.7}
 .signature-workspace .playlist-audio-clip svg .playlist-wave-baseline{stroke:#ffd09f80;stroke-width:.35}

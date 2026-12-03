@@ -12,7 +12,7 @@ export function PianoChannelSelector({target,onTarget,channels,channel,onSample,
     <option value="keys">BD Instruments</option>{channels.map(c=><option key={c.id} value={c.id}>{c.name}{c.sampleName?` · ${c.sampleName}`:''}</option>)}
    </select></label>
    {patch&&channel&&<><small>TRAP ATLAS SYNTH · {patch.name}</small><button type="button" className="piano-edit-instrument" onClick={()=>onEditInstrument(channel.id)}>Edit instrument</button></>}
-   {patch&&<button type="button" className="piano-pattern-send" disabled={!canSend} title={canSend?'Create a pattern from this instrument only':'Draw or unmute notes before sending a pattern'} onClick={onSend}>Send to Playlist</button>}
+   {channel&&<button type="button" className="piano-pattern-send" disabled={!canSend} title={canSend?'Create a pattern from this instrument only':'Draw or unmute notes before sending a pattern'} onClick={onSend}>Send to Playlist</button>}
    {onCopyGlobal&&<button type="button" className="piano-pattern-send" onClick={onCopyGlobal}>Move notes to new Rack channel</button>}
    {channel&&!patch&&<><label>Root note <select aria-label="Sample root note" value={channel.sampleRootPitch??60} onChange={e=>onSample({sampleRootPitch:+e.target.value})}>{Array.from({length:36},(_,i)=>i+48).map(n=><option key={n} value={n}>{['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][n%12]+(Math.floor(n/12)-1)}</option>)}</select></label>
     {limit!==undefined&&<><label>Sample start <input aria-label="Sample start seconds" type="number" step=".001" min={0} max={Math.max(0,(channel.sampleEnd??limit)-.005)} value={channel.sampleStart??0} onChange={e=>onSample({sampleStart:Math.max(0,Math.min((channel.sampleEnd??limit)-.005,+e.target.value))})}/></label>

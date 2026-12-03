@@ -57,3 +57,8 @@ html .signature-workspace .playlist-audio-clip svg .playlist-wave-baseline{strok
 .signature-workspace .playlist-import button:not(:disabled):hover{background:#285347}
 .signature-workspace .playlist-import button:disabled,.signature-workspace .playlist-import select:disabled{opacity:.55}
 .signature-workspace .arrangement:has(>.playlist-import)>:is(.panel-title,.arr-tools,.playlist-editing,.playlist-import,.playlist-recorder){position:sticky;left:0}
+.signature-workspace .playlist-zoom-controls{display:inline-flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
+.signature-workspace .playlist-zoom-controls label{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.signature-workspace .playlist-zoom-controls label input[type=range]{width:49px;min-width:42px}
+.signature-workspace .track-grid button.playlist-pattern-clip,.signature-workspace .playlist-drag-preview{height:calc(var(--playlist-row-size,23px) - 1px)}
+.signature-workspace .playlist-audio-clip svg,.signature-workspace .playlist-pattern-clip .pattern-thumb svg{height:max(4px,calc(var(--playlist-row-size,23px) - 14px))}

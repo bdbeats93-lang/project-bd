@@ -1,3 +1,4 @@
+import {bassKnobs} from './Subforge'
 import {channelTrapVoice,findTrapPatch,voiceKnobs,type TrapVoiceOverrides} from './TrapBank'
 import {hasPitchStretch,prepareStretch,readyStretch} from './PitchStretch'
 import {createPatternTimeline,patternSteps,type PatternClip,type TimelinePattern} from './PatternTimeline'
@@ -17,6 +18,9 @@ export type DrumChannel = PitchedSampleSettings & {
   volume: number
   muted: boolean
   steps: boolean[]
+  stepVelocity?: number[]
+  rackColor?: string
+  rackIcon?: 'none'|'drum'|'piano'|'audio'|'mic'|'disc'|'synth'
   sample?: AudioBuffer
   sampleName?: string
   instrumentPresetId?: string
@@ -120,7 +124,7 @@ export class AudioEngine {
    let result=base
    for(const lane of this.lanes){
     if(lane?.target!==target||typeof lane.parameter!=='string'||!lane.parameter.startsWith('voice:')||!Array.isArray(lane.points))continue
-    const key=lane.parameter.slice(6),knob=voiceKnobs.find(([p])=>p===key)
+    const key=lane.parameter.slice(6),knob=voiceKnobs.find(([p])=>p===key)??(base.instrument==='BD 808 LAB'?bassKnobs.find(([p])=>p===key):undefined)
     if(!knob)continue
     const [p,min,max]=knob,v=valueAt(lane.points,step);if(v!==undefined)result={...result,[p]:Math.max(min,Math.min(max,v))}
    }
@@ -135,6 +139,15 @@ export class AudioEngine {
   slotPitch(id:string,index:number){return (id==='master'?this.masterBus:this.buses.get(id))?.slotPitch(index)??null}
   tempo(){return this.bpm}
   masterWaveform(){return this.masterBus?.waveform()??[]}
+  private voiceWaveforms=new WeakMap<AnalyserNode,Float32Array<ArrayBuffer>>()
+  channelWaveform(id:string){
+   const meter=(id==='master'?this.masterBus:this.buses.get(id))?.meter
+   if(!meter)return []
+   let data=this.voiceWaveforms.get(meter)
+   if(!data||data.length!==meter.fftSize){data=new Float32Array(meter.fftSize);this.voiceWaveforms.set(meter,data)}
+   meter.getFloatTimeDomainData(data)
+   return Array.from({length:160},(_,i)=>data[Math.floor(i*(data.length-1)/159)])
+  }
   channelPeak(id:string){return (id==='master'?this.masterBus:this.buses.get(id))?.peak()??0}
   private responseContext:OfflineAudioContext|null=null
   eqResponse(id:string,bands:import('./Mixer').EQBand[]){void id;const ctx=this.context??(typeof OfflineAudioContext!=='undefined'?(this.responseContext??=new OfflineAudioContext(1,1,48000)):null);if(!ctx)return Array(180).fill(0) as number[];const f=Float32Array.from({length:180},(_,i)=>20*Math.pow(1000,i/179));const out=Array(180).fill(0) as number[];for(const b of bands){if(!b.enabled)continue;const n=ctx.createBiquadFilter();n.type=b.type;n.frequency.value=Math.min(b.frequency,ctx.sampleRate/2-1);n.gain.value=b.gain;n.Q.value=b.q;const m=new Float32Array(180),p=new Float32Array(180);n.getFrequencyResponse(f,m,p);m.forEach((v,i)=>{if(Number.isFinite(v))out[i]+=20*Math.log10(Math.max(v,1e-8))})}return out}
@@ -199,7 +212,9 @@ export class AudioEngine {
   setStepListener(callback: (step: number) => void) { this.onStep = callback }
   setChannels(channels: DrumChannel[]) { this.channels = channels }
 
-  private trigger(channel: DrumChannel, time: number, songStep?:number) {
+  private trigger(channel: DrumChannel, time: number, songStep?:number, sourceStep?:number) {
+    const stored=sourceStep===undefined?undefined:channel.stepVelocity?.[sourceStep]
+    if(typeof stored==='number'&&Number.isFinite(stored)&&stored<100)channel={...channel,volume:channel.volume*Math.max(1,stored)/100}
     if (!this.context || !this.master || channel.muted) return
     const ctx = this.context
     if (channel.sample) {
@@ -209,7 +224,7 @@ export class AudioEngine {
     }
     const patch=channelTrapVoice(channel.instrumentPresetId,channel.instrumentVoice)
     if(patch){voice(ctx,this.bus(channel.id),songStep===undefined?patch:this.instrumentAt(songStep,channel.id,patch),60,.28,channel.volume,time);return}
-    triggerFactoryVoice(ctx,channel,time,this.bus(channel.id))
+    triggerFactoryVoice(ctx,typeof channel.factorySoundName==="string"?{...channel,name:channel.factorySoundName}:channel,time,this.bus(channel.id))
   }
   private pitchedChannels(){
    const sets=[{channels:this.channels,notes:this.notes},...this.patterns]
@@ -263,7 +278,7 @@ export class AudioEngine {
    this.playNote(note.pitch,duration,note.velocity,time,musicalStep)
   }
   private playPatternStep(step:number,time:number,interval:number,stem?:string){
-   for(const channel of this.channels)if(channel.steps[step]&&(!stem||channel.id===stem))this.trigger(channel,time)
+   for(const channel of this.channels)if(channel.steps[step]&&(!stem||channel.id===stem))this.trigger(channel,time,undefined,step)
    for(const n of this.notes)if(Math.floor(n.step+1e-8)===step)this.playTrackedNote(n,n.channelId?this.channels.find(c=>c.id===n.channelId):undefined,n.length*interval,time+Math.max(0,n.step-step)*interval,undefined,stem)
   }
   private playSongStep(grid:ReturnType<typeof createPatternTimeline>,step:number,time:number,interval:number,loopEndBar?:number,stem?:string){
@@ -272,7 +287,7 @@ export class AudioEngine {
     if(event.note){
      const beats=Math.min(event.durationBeats??0,loopEndBar===undefined?Infinity:loopEndBar*4-event.beat)
      this.playTrackedNote(event.note,event.sourceChannel,beats*interval*4,at,event.beat*4,stem)
-    }else if(event.sourceChannel&&(!stem||event.sourceChannel.id===stem))this.trigger(event.sourceChannel,at,event.beat*4)
+    }else if(event.sourceChannel&&(!stem||event.sourceChannel.id===stem))this.trigger(event.sourceChannel,at,event.beat*4,event.sourceStep)
    }
   }
   startMetronome() { this.startSequencer() }

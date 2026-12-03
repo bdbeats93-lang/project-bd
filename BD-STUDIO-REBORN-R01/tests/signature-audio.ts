@@ -98,7 +98,7 @@ const tests:Record<string,()=>Promise<void>>={
  },
  'Trap Atlas synthesizes eight audible, distinct patches and a true sub octave':async()=>{
   const results=[]
-  for(const patch of trapBank){
+  for(const patch of trapBank.filter(p=>!p.subforge)){
    const ctx=new OfflineAudioContext(2,rate*2,rate)
    voice(ctx,ctx.destination,{...patch.settings,presetId:patch.id},60,.68,90,0)
    const output=await ctx.startRendering(),left=output.getChannelData(0),right=output.getChannelData(1)
@@ -108,6 +108,29 @@ const tests:Record<string,()=>Promise<void>>={
    if(patch.group==='Pads')assert(left.some((n,i)=>Math.abs(n-right[i])>.015),'Pad should have stereo differences')
   }
   assert(new Set(results).size===8,'All eight patches must render distinct signals')
+ },
+ 'SUBFORGE bass macros change true pitch, tremolo and filtered output tails':async()=>{
+  const floor=trapBank.find(p=>p.id==='midnight-floor')!
+  const renderBass=async(override:Partial<Parameters<typeof voice>[2]>,duration=.78)=>{
+   const ctx=new OfflineAudioContext(2,rate*2,rate)
+   voice(ctx,ctx.destination,{...floor.settings,presetId:floor.id,attack:.001,decay:.01,sustain:1,release:.012,drive:0,...override},60,duration,90,0)
+   return (await ctx.startRendering()).getChannelData(0)
+  }
+  const clean=await renderBass({}),octave=await renderBass({bassTune:12})
+  assert(Math.abs(frequency(clean,.21,.56)-130.8128)<.4&&Math.abs(frequency(octave,.21,.56)-261.6256)<.8,'Pitch must transpose the actual audio')
+  const gated=await renderBass({bassGate:1}),vibrato=await renderBass({bassVibrato:50})
+  assert(rms(gated,.141,.161)<rms(gated,.043,.063)*.32,'Gate should rhythmically close between peaks')
+  const frequencies=Array.from({length:11},(_,i)=>frequency(vibrato,.2+i*.031,.232+i*.031))
+  assert(Math.max(...frequencies)-Math.min(...frequencies)>4,'Vibrato should shift pitch over time')
+  const dry=await renderBass({},.07),echo=await renderBass({bassEcho:.65},.07),room=await renderBass({bassRoom:.65},.07)
+  assert(rms(dry,.22,.262)<.00001&&rms(echo,.22,.262)>.002,'Echo must make a real delayed repeat')
+  assert(rms(room,.10,.177)>.0005,'Room must retain energy beyond the dry clip')
+ },
+ 'SUBFORGE Rack parameter overrides survive voice normalization':async()=>{
+  const {channelTrapVoice}=await import('../src/audio/TrapBank')
+  const settings=channelTrapVoice('copper-punch',{bassTune:7,bassEcho:.27,bassGate:.31,bassRoom:.23,bassVibrato:18,bassResonance:1.9})
+  assert(settings?.bassEcho===.27&&settings.bassVibrato===18&&settings.bassTune===7&&settings.bassResonance===1.9,'Saved Rack voice should restore bass macros')
+  assert(trapBank.filter(p=>p.subforge).length===4,'Four pluggable SUBFORGE voices expected')
  },
  'Two Rack synth presets layer in same pattern and route to separate WAV stems':async()=>{
   const engine=new AudioEngine()
@@ -143,6 +166,23 @@ const tests:Record<string,()=>Promise<void>>={
   for(const [start,end] of [[.026,.067],[.12,.25],[.4,.65]]){
    const diff=Math.abs(rms(padAfter,start,end)-rms(padBefore,start,end))
    assert(diff<.001,'Piano changes must not affect the Pad stem, RMS delta '+diff)
+  }
+ },
+ 'Rack graph step velocity scales hits in Pattern and Song rendering':async()=>{
+  const sample=new AudioBuffer({length:4000,sampleRate:rate,numberOfChannels:1})
+  sample.getChannelData(0).fill(.25)
+  const engine=new AudioEngine()
+  engine.setBpm(120)
+  const peak=async(song:boolean,velocity:number)=>{
+   const channel={id:'graph',name:'Graph fixture',volume:100,muted:false,sample,steps:[true,true],stepVelocity:[100,velocity]}
+   engine.setChannels([channel])
+   engine.setArrangement(song,[{id:'p',channels:[channel],notes:[]}],[{track:0,bar:0,pattern:'p'}])
+   const rendered=(await engine.renderWav(rate,0)).getChannelData(0)
+   return rendered.subarray(Math.round(.145*rate),Math.round(.205*rate)).reduce((max,n)=>Math.max(max,Math.abs(n)),0)
+  }
+  for(const song of [false,true]){
+   const full=await peak(song,100),soft=await peak(song,25)
+   assert(full>.02&&Math.abs(soft/full-.25)<.018,'Velocity must change actual gain: '+full+' vs '+soft)
   }
  },
  'TITAN makeup gain changes actual rendered signal':async()=>{
