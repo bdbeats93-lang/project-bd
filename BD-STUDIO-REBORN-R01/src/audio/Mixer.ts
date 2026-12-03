@@ -1,7 +1,14 @@
-import {createLiveTune, type TuneReadout} from './LiveTune';
+import {createBeatDrive,type BeatDriveOptions} from './BeatDrive';
+import {createLiveTune, scaleMask, type TuneReadout, type TuneSettings} from './LiveTune';
 export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune';
-export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[]};
-export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'BD Drive',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO'};
+export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;tune?:Partial<TuneSettings>;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[];beatDrive?:BeatDriveOptions};
+const within=(value:number|undefined,fallback:number,min:number,max:number)=>Number.isFinite(value)?Math.min(max,Math.max(min,value!)):fallback
+export function tuneSettings(slot:FXSlot):TuneSettings{
+ const t=slot.tune??{},key=Math.round(within(slot.key,0,0,11))
+ const scale=t.scale&&['major','minor','harmonic','dorian','pentMajor','pentMinor','chromatic','custom'].includes(t.scale)?t.scale:slot.minor?'minor':'major'
+ return {key,scale,notes:scale==='custom'?Math.round(within(t.notes,0,0,4095)):scaleMask(scale,key),amount:within(slot.amount,50,0,100),retune:within(t.retune,slot.speed==null?40:Math.round(100-slot.speed),0,300),humanize:within(t.humanize,40,0,100),vibrato:within(t.vibrato,65,0,100),flex:within(t.flex,8,0,65),reference:within(t.reference,440,415,466),fine:within(t.fine,0,-50,50),range:t.range==='low'||t.range==='high'?t.range:'wide'}
+}
+export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'VOLCANO · Beat Saturator',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO'};
 export type EQBand={type:BiquadFilterType;frequency:number;gain:number;q:number;enabled:boolean}
 export const defaultEQ=():EQBand[]=>[80,250,1000,4000,12000].map(frequency=>({type:'peaking',frequency,gain:0,q:1,enabled:true}))
 // Keep the high-shelf sound of projects saved before Signature Series R13.
@@ -36,7 +43,7 @@ export class MixerBus {
   const signature=JSON.stringify(slots.map(s=>s?.enabled?s.kind:null))
   if(signature!==this.slotSignature){
    this.input.disconnect()
-   for(const node of this.slotNodes){node.disconnect();if('onaudioprocess' in node)(node as ScriptProcessorNode).onaudioprocess=null}
+   for(const node of this.slotNodes){node.disconnect();if(typeof AudioWorkletNode!=='undefined'&&node instanceof AudioWorkletNode)node.port.close()}
    this.slotNodes=[];this.slotProcessors.clear()
    let tail:AudioNode=this.input
    const ctx=this.ctx
@@ -45,9 +52,8 @@ export class MixerBus {
    slots.forEach((s,index)=>{
     if(!s?.enabled)return
     if(s.kind==='tune'){
-     if(typeof OfflineAudioContext!=='undefined'&&ctx instanceof OfflineAudioContext){register(index,()=>{});return}
-     const tuner=createLiveTune(ctx);add(tuner.node)
-     register(index,p=>tuner.update({amount:p.amount,key:p.key??0,minor:p.minor??false,speed:p.speed??70}),{pitch:tuner.readout})
+     const tuner=createLiveTune(ctx,tuneSettings(s));if(!tuner)return;add(tuner.node)
+     register(index,p=>tuner.update(tuneSettings(p)),{pitch:tuner.readout})
     }else if(s.kind==='eq'){
      const nodes=defaultEQ().map(()=>ctx.createBiquadFilter());nodes.forEach(add)
      register(index,p=>slotEQ(p).forEach((band,i)=>{
@@ -73,8 +79,9 @@ export class MixerBus {
     }else if(s.kind==='gain'){
      const gain=ctx.createGain();add(gain);register(index,p=>{gain.gain.value=10**((p.amount-50)*.24/20)})
     }else if(s.kind==='drive'){
-     const drive=ctx.createWaveShaper();add(drive);let previous=-1
-     register(index,p=>{if(previous===p.amount)return;previous=p.amount;const a=new Float32Array(1024),k=1+p.amount*.15;for(let i=0;i<a.length;i++)a[i]=Math.tanh(k*(2*i/(a.length-1)-1))/Math.tanh(k);drive.curve=a})
+     const drive=createBeatDrive(ctx)
+     tail.connect(drive.input);tail=drive.out;this.slotNodes.push(...drive.nodes)
+     register(index,p=>drive.update(p.amount,p.beatDrive))
     }else{
      const dry=ctx.createGain(),wet=ctx.createGain(),sum=ctx.createGain()
      tail.connect(dry).connect(sum);wet.connect(sum)

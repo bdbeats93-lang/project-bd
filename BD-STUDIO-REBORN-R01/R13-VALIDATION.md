@@ -16,7 +16,9 @@ The approved BD STUDIO reference (`dummy(3).png` in the design conversation) dri
 - SPECTRUM: interactive per-insert five-band EQ and live analyser.
 - INFERNO: experimental monophonic pitch correction, key/scale, correction/retune and detected/target note display. Bypassed in offline WAV. Not a commercial plug-in or a substitute for testing the user's microphone.
 
-## Reproduce the checks
+## Reproduce the original R13 checks
+
+For the follow-up build with offline pitch processing and the expanded suite, see [R13.1 validation](R13.1-VALIDATION.md).
 
 ```sh
 npm ci

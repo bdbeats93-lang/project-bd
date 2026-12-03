@@ -1,3 +1,4 @@
+import {prepareInferno} from './LiveTune'
 import {valueAt,type Lane} from './Automation'
 import type {SinkContext} from './Devices'
 import {voice,defaultVoice,type VoiceSettings} from './Instruments'
@@ -65,14 +66,23 @@ export class AudioEngine {
 
   async selectOutput(id:string){const c=await this.initialize() as SinkContext;if(c.setSinkId)await c.setSinkId(id);else if(id)throw Error("Output selection unsupported; use macOS Sound settings.")}
   deviceInfo(){const c=this.context;return c?`${c.sampleRate} Hz · base latency ${Math.round((c as AudioContext).baseLatency*1000)} ms (not round-trip)` : "Audio inactive"}
+  private initializing?:Promise<void>
+  private tuneState: 'idle'|'loading'|'ready'|'unavailable'='idle'
+  infernoStatus(){return this.tuneState}
   async initialize() {
     if (!this.context) {
       this.context = new AudioContext()
-      this.master = this.context.createGain()
-      this.master.gain.value = this.masterLevel
-      this.masterBus=new MixerBus(this.context,this.context.destination);this.master.connect(this.masterBus.input);this.refreshMix()
+      const ctx=this.context
+      this.tuneState='loading'
+      this.initializing=(async()=>{
+       try{await prepareInferno(ctx);this.tuneState='ready'}catch{this.tuneState='unavailable'}
+       if(this.context!==ctx)return
+       this.master=ctx.createGain();this.master.gain.value=this.masterLevel
+       this.masterBus=new MixerBus(ctx,ctx.destination);this.master.connect(this.masterBus.input);this.refreshMix()
+      })()
     }
     if (this.context instanceof AudioContext && this.context.state === 'suspended') await this.context.resume()
+    await this.initializing
     return this.context as AudioContext
   }
   setBpm(value: number) { this.bpm = Math.max(40, Math.min(300, value)); this.refreshMix() }
@@ -173,9 +183,22 @@ export class AudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + duration)
     osc.connect(gain); gain.connect(this.master!); osc.start(); osc.stop(context.currentTime + duration + 0.02)
   }
+  async previewInferno(channel:string){
+    const ctx=await this.initialize(),start=ctx.currentTime+.03,span=2.3
+    const osc=ctx.createOscillator(),amp=ctx.createGain(),vibrato=ctx.createOscillator(),depth=ctx.createGain()
+    osc.type='triangle';osc.frequency.setValueAtTime(218,start);osc.frequency.setValueAtTime(252,start+.8);osc.frequency.setValueAtTime(290,start+1.55)
+    vibrato.frequency.value=5.1;depth.gain.value=1.5;vibrato.connect(depth).connect(osc.frequency)
+    amp.gain.setValueAtTime(0,start);amp.gain.linearRampToValueAtTime(.09,start+.04);amp.gain.setValueAtTime(.09,start+span-.08);amp.gain.linearRampToValueAtTime(0,start+span)
+    osc.connect(amp).connect(channel==='master'?this.masterBus!.input:this.bus(channel))
+    osc.onended=()=>{osc.disconnect();amp.disconnect();vibrato.disconnect();depth.disconnect()}
+    osc.start(start);vibrato.start(start);osc.stop(start+span);vibrato.stop(start+span)
+  }
   async renderWav(rate=44100,tail=3,stem?:string){
     const interval=60/this.bpm/4,total=this.song?this.audioLength()*16:this.patternLength({channels:this.channels,notes:this.notes});
     const ctx=new OfflineAudioContext(2,Math.ceil((total*interval+tail)*rate),rate),e=new AudioEngine();
+    if(Object.values(this.mix).some(strip=>strip.slots?.some(slot=>slot?.kind==='tune'&&slot.enabled&&slot.amount>0))) {
+     try{await prepareInferno(ctx)}catch{throw Error('INFERNO is not available during export in this browser. Bypass its inserts or try Chromium.') }
+    }
     e.context=ctx;e.master=ctx.createGain();e.master.gain.value=this.masterLevel;e.masterBus=new MixerBus(ctx,ctx.destination);e.master.connect(e.masterBus.input);e.bpm=this.bpm;e.mix=stem?Object.fromEntries([...new Set([...Object.keys(this.mix),...this.channels.map(c=>c.id),...this.patterns.flatMap(p=>p.channels.map(c=>c.id)),"keys","vocals","vocal-0","vocal-1","vocal-2","vocal-3","master"])].map(id=>[id,{...defaultStrip(),...this.mix[id],solo:false,mute:id!=="master"&&((id!==stem&&!(stem==="vocals"&&id.startsWith("vocal-"))&&!(stem.startsWith("vocal-")&&id==="vocals"))||!!this.mix[id]?.mute)}])):this.mix;e.lanes=this.lanes;e.instrument=this.instrument;e.instrumentSample=this.instrumentSample;e.refreshMix();
     for(let i=0;i<total;i++){const step=this.song?i%16:i,bar=Math.floor(i/16),t=i*interval;if(this.song)e.automate(i,t);const parts=this.song?this.clips.flatMap(c=>{const p=this.patterns.find(p=>p.id===c.pattern);const local=(bar-c.bar)*16+step;return p&&local>=0&&local<this.patternLength(p)?[{...p,local}]:[]}):[{channels:this.channels,notes:this.notes,local:step}];for(const p of parts){p.channels.forEach(c=>{if((!stem||stem===c.id)&&c.steps[p.local])e.trigger(c,t)});if(!stem||stem==="keys")p.notes.filter(n=>n.step===p.local).forEach(n=>e.playNote(n.pitch,n.length*interval,n.velocity,t))}}
     if(this.song)for(const c of this.audioClips)if(!stem||stem==="vocals"||stem==="vocal-"+c.track)e.playClip(c,c.start*interval*4);
