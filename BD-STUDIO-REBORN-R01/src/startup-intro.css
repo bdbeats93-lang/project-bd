@@ -18,7 +18,7 @@
 .bd-startup-intro[open] {
   display: grid;
   place-items: center;
-  animation: bd-intro-out 180ms ease-in 1.67s both;
+  animation: bd-intro-out 180ms ease-in 1.82s both;
 }
 .bd-startup-intro::backdrop { background: transparent; }
 .bd-intro-field {
@@ -99,11 +99,17 @@
   letter-spacing: .4em;
   animation: bd-intro-reveal 420ms ease-out 450ms both;
 }
-.bd-intro-skip {
+.bd-intro-controls {
   position: absolute;
   left: 50%;
   bottom: clamp(22px,7vh,66px);
   transform: translateX(-50%);
+  display: flex;
+  gap: 7px;
+  white-space: nowrap;
+}
+.bd-startup-intro[data-restarting], .bd-startup-intro[data-restarting] * { animation: none; }
+.bd-intro-skip {
   border: 1px solid #547971;
   border-radius: 4px;
   padding: 7px 12px;

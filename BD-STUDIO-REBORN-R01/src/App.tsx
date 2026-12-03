@@ -9,6 +9,7 @@ import {SampleFolderBrowser} from './SampleFolderBrowser'
 import {RotaryInput,AutomationControls} from './RotaryInput'
 import {useProjectHistory} from './ProjectHistory'
 import {ProjectVault} from './ProjectVault'
+import {replayStartupIntro} from './StartupIntro'
 import {PlaylistAutomation} from './PlaylistAutomation'
 import {ctl,type AutomationAddress} from './audio/Automation'
 import {BrowserCollection} from './BrowserCollection'
@@ -676,7 +677,7 @@ function App() {
    VIEW:[['Workspace',()=>setActivePanel('Workspace')],['Piano Roll',()=>setActivePanel('Piano Roll')],['Playlist',()=>setActivePanel('Playlist')],['Vocal Studio',()=>setActivePanel('Vocal Studio')],['Toggle sample browser',()=>setBrowserOpen(v=>!v)],['Toggle floating mixer',()=>{setMixerOpen(true);setFloating(v=>!v)}]],
    OPTIONS:[['Audio settings',()=>setAudioOpen(true)],['MIDI hardware',()=>setMidiOpen(true)]],
    TOOLS:[['Automation',()=>setAutomationOpen(true)],['Export MIDI',exportMidi],['Render WAV / stems',()=>setExportOpen(true)]],
-   HELP:[['Keyboard shortcuts',()=>showToast('Space: Play / Stop · Cmd/Ctrl + Z: Undo · Shift + Cmd/Ctrl + Z: Redo')],['About BD STUDIO',()=>showToast('BD STUDIO R14 · Signature Series · Web Audio')]],
+   HELP:[['Replay intro with sound',()=>{if(playing||audioPreparing||recordingPhase.current!=='idle')showToast('Stop playback or recording before replaying the intro.');else replayStartupIntro()}],['Keyboard shortcuts',()=>showToast('Space: Play / Stop · Cmd/Ctrl + Z: Undo · Shift + Cmd/Ctrl + Z: Redo')],['About BD STUDIO',()=>showToast('BD STUDIO R14 · Signature Series · Web Audio')]],
   }
   const elapsedSteps=currentStep<0?0:(song?bar*16:0)+currentStep;
   const centiseconds=Math.floor(elapsedSteps*1500/bpm);

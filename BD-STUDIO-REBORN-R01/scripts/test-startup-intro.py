@@ -48,6 +48,6 @@ with sync_playwright() as pw:
  assert wordmark.evaluate('(e) => getComputedStyle(e).animationName')=='none'
  assert wordmark.bounding_box()['width']<=390
  still.wait_for(state='hidden')
- assert monotonic()-start<1.6
+ assert monotonic()-start<3
  browser.close()
  print('Startup wordmark; automatic, Escape and button dismissal; inert editor; reduced motion all passed')
