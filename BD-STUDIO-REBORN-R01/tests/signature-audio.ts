@@ -121,6 +121,30 @@ const tests:Record<string,()=>Promise<void>>={
   assert(bin(m,261.63,.18,.58)>.015&&bin(m,65.41,.18,.58)>.015,'Both rack patches must be heard simultaneously')
   assert(bin(a,261.63,.18,.58)>bin(a,65.41,.18,.58)*6&&bin(b,65.41,.18,.58)>bin(b,261.63,.18,.58)*6,'Each rack patch must render to its own mixer stem')
  },
+ 'A Rack envelope override and automation affect only their own rendered stems':async()=>{
+  const piano={id:'atlas-piano',name:'Piano',instrumentPresetId:'ember-felt',volume:88,muted:false,steps:Array(16).fill(false)}
+  const pad={...piano,id:'atlas-pad',name:'Pad',instrumentPresetId:'cyan-haze'}
+  const engine=new AudioEngine()
+  const reload=(attack:number)=>{
+   const pattern={id:'fixture',channels:[{...piano,instrumentVoice:{attack}},pad],notes:[
+    {pitch:60,step:0,length:8,velocity:85,channelId:piano.id},{pitch:63,step:0,length:8,velocity:85,channelId:pad.id},
+   ]}
+   engine.setArrangement(true,[pattern],[{track:0,bar:0,pattern:'fixture'}])
+  }
+  const exportStem=async(id:string)=>(await engine.renderWav(rate,0,id)).getChannelData(0)
+  reload(.005)
+  const before=await exportStem(piano.id),padBefore=await exportStem(pad.id)
+  reload(.7)
+  const after=await exportStem(piano.id)
+  assert(rms(after,.026,.067)<rms(before,.026,.067)*.35,'Saved long attack changes the exported onset')
+  engine.setAutomation([{target:piano.id,parameter:'voice:attack',points:[{step:0,value:.005}]}])
+  const automated=await exportStem(piano.id),padAfter=await exportStem(pad.id)
+  assert(rms(automated,.026,.067)>rms(after,.026,.067)*2.5,'Automated attack must change the Piano stem')
+  for(const [start,end] of [[.026,.067],[.12,.25],[.4,.65]]){
+   const diff=Math.abs(rms(padAfter,start,end)-rms(padBefore,start,end))
+   assert(diff<.001,'Piano changes must not affect the Pad stem, RMS delta '+diff)
+  }
+ },
  'TITAN makeup gain changes actual rendered signal':async()=>{
   const base={kind:'compressor',enabled:true,amount:50,ratio:1} as const
   const [clean,boost]=await Promise.all([render(base),render({...base,makeup:6})])

@@ -16,6 +16,28 @@ export const trapBank:TrapPatch[]=[
 ]
 export const findTrapPatch=(id:unknown)=>typeof id==='string'?trapBank.find(p=>p.id===id):undefined
 
+export const voiceKnobs=[
+ ['attack',.001,1,.001],['decay',.01,2,.01],['sustain',0,1,.01],
+ ['release',.01,2,.01],['cutoff',100,18000,100],['drive',0,1,.01],
+] as const
+export type VoiceKnob=typeof voiceKnobs[number][0]
+export type TrapVoiceOverrides=Partial<Pick<VoiceSettings,VoiceKnob|'wave'>>
+export function trapVoiceOverrides(raw:unknown):TrapVoiceOverrides {
+ if(typeof raw!=='object'||!raw)return {}
+ const source=raw as Record<string,unknown>,result:TrapVoiceOverrides={}
+ for(const [key,min,max] of voiceKnobs){
+  const value=source[key]
+  if(typeof value==='number'&&Number.isFinite(value))result[key]=Math.max(min,Math.min(max,value))
+ }
+ const wave=source.wave
+ if(wave==='sine'||wave==='triangle'||wave==='square'||wave==='sawtooth')result.wave=wave
+ return result
+}
+export function channelTrapVoice(id:unknown,overrides:unknown):VoiceSettings|undefined {
+ const patch=findTrapPatch(id)
+ if(patch)return {...patch.settings,...trapVoiceOverrides(overrides),presetId:patch.id}
+}
+
 export function trapSources(ctx:BaseAudioContext,input:AudioNode,patch:TrapPatch,settings:VoiceSettings,pitch:number,time:number){
  const fundamental=440*2**((pitch+(patch.transpose??0)-69)/12)
  const nodes:AudioNode[]=[]

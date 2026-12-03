@@ -10,3 +10,8 @@
 .piano-channel-editor .piano-editor.r13-piano{height:auto;overflow:hidden}
 .piano-channel-editor .piano-channel-strip,.piano-channel-editor .piano-tools{flex:none}
 .piano-channel-editor .piano-scroll{min-height:0;flex:1}
+.piano-channel-strip .piano-pattern-send{color:#d8fff0;background:#234b3c;border:1px solid #618a76;border-radius:4px;padding:3px 6px;font-size:10px}
+.piano-channel-strip .piano-pattern-send:disabled{opacity:.52}
+.instrument-pattern-placement{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+.instrument-pattern-placement label{display:flex;align-items:center;gap:5px}
+.instrument-pattern-placement select{background:#102028;color:#e3f7ed;border:1px solid #487360;border-radius:4px;max-width:180px;padding:4px}

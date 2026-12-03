@@ -1,4 +1,4 @@
-import {findTrapPatch} from './TrapBank'
+import {channelTrapVoice,findTrapPatch,voiceKnobs,type TrapVoiceOverrides} from './TrapBank'
 import {hasPitchStretch,prepareStretch,readyStretch} from './PitchStretch'
 import {createPatternTimeline,patternSteps,type PatternClip,type TimelinePattern} from './PatternTimeline'
 import {pitchedSampleBuffer,playPitchedSample,preparePitchedSample,type PitchedSampleSettings} from './PitchedSample'
@@ -20,6 +20,7 @@ export type DrumChannel = PitchedSampleSettings & {
   sample?: AudioBuffer
   sampleName?: string
   instrumentPresetId?: string
+  instrumentVoice?: TrapVoiceOverrides
 }
 
 export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;playbackRate?:number;muted?:boolean;preservePitch?:boolean;sourceBpm?:number;syncTempoBpm?:number}
@@ -115,15 +116,13 @@ export class AudioEngine {
     bus?.automate(lane.parameter,value,time)
    }
   }
-  private instrumentAt(step:number):VoiceSettings{
-   let result=this.instrument
-   const limits={attack:[.001,1],decay:[.01,2],sustain:[0,1],release:[.01,2],cutoff:[100,18000],drive:[0,1]} as const
+  private instrumentAt(step:number,target='keys',base=this.instrument):VoiceSettings{
+   let result=base
    for(const lane of this.lanes){
-    if(lane?.target!=='keys'||typeof lane.parameter!=='string'||!lane.parameter.startsWith('voice:')||!Array.isArray(lane.points))continue
-    const p=lane.parameter.slice(6) as keyof typeof limits
-    const limit=Object.hasOwn(limits,p)?limits[p]:null
-    if(!limit)continue
-    const v=valueAt(lane.points,step);if(v!==undefined)result={...result,[p]:Math.max(limit[0],Math.min(limit[1],v))}
+    if(lane?.target!==target||typeof lane.parameter!=='string'||!lane.parameter.startsWith('voice:')||!Array.isArray(lane.points))continue
+    const key=lane.parameter.slice(6),knob=voiceKnobs.find(([p])=>p===key)
+    if(!knob)continue
+    const [p,min,max]=knob,v=valueAt(lane.points,step);if(v!==undefined)result={...result,[p]:Math.max(min,Math.min(max,v))}
    }
    return result
   }
@@ -200,7 +199,7 @@ export class AudioEngine {
   setStepListener(callback: (step: number) => void) { this.onStep = callback }
   setChannels(channels: DrumChannel[]) { this.channels = channels }
 
-  private trigger(channel: DrumChannel, time: number) {
+  private trigger(channel: DrumChannel, time: number, songStep?:number) {
     if (!this.context || !this.master || channel.muted) return
     const ctx = this.context
     if (channel.sample) {
@@ -208,8 +207,8 @@ export class AudioEngine {
       src.buffer = channel.sample; gain.gain.value = channel.volume / 100
       src.connect(gain); gain.connect(this.bus(channel.id)); src.start(time); return
     }
-    const patch=findTrapPatch(channel.instrumentPresetId)
-    if(patch){voice(ctx,this.bus(channel.id),{...patch.settings,presetId:patch.id},60,.28,channel.volume,time);return}
+    const patch=channelTrapVoice(channel.instrumentPresetId,channel.instrumentVoice)
+    if(patch){voice(ctx,this.bus(channel.id),songStep===undefined?patch:this.instrumentAt(songStep,channel.id,patch),60,.28,channel.volume,time);return}
     triggerFactoryVoice(ctx,channel,time,this.bus(channel.id))
   }
   private pitchedChannels(){
@@ -260,7 +259,7 @@ export class AudioEngine {
   }
   private playTrackedNote(note:Note,channel:DrumChannel|undefined,duration:number,time:number,musicalStep?:number,stem?:string){
    if(note.muted||duration<=0||stem&&stem!==(note.channelId??'keys'))return
-   if(note.channelId){if(channel)this.playChannelNote(channel,note.pitch,duration,note.velocity,time);return}
+   if(note.channelId){if(channel)this.playChannelNote(channel,note.pitch,duration,note.velocity,time,musicalStep);return}
    this.playNote(note.pitch,duration,note.velocity,time,musicalStep)
   }
   private playPatternStep(step:number,time:number,interval:number,stem?:string){
@@ -272,8 +271,8 @@ export class AudioEngine {
     const at=time+Math.max(0,event.beat*4-step)*interval
     if(event.note){
      const beats=Math.min(event.durationBeats??0,loopEndBar===undefined?Infinity:loopEndBar*4-event.beat)
-     this.playTrackedNote(event.note,event.sourceChannel,beats*interval*4,at,step,stem)
-    }else if(event.sourceChannel&&(!stem||event.sourceChannel.id===stem))this.trigger(event.sourceChannel,at)
+     this.playTrackedNote(event.note,event.sourceChannel,beats*interval*4,at,event.beat*4,stem)
+    }else if(event.sourceChannel&&(!stem||event.sourceChannel.id===stem))this.trigger(event.sourceChannel,at,event.beat*4)
    }
   }
   startMetronome() { this.startSequencer() }
@@ -301,11 +300,11 @@ export class AudioEngine {
   async preparePitchedSamples(channels:DrumChannel[]){
    await Promise.all(channels.filter(c=>c.sample||!findTrapPatch(c.instrumentPresetId)).map(preparePitchedSample))
   }
-  playChannelNote(channel:DrumChannel,pitch:number,duration:number,velocity:number,time:number,muted=false){
-   if(!this.context||!this.master||muted||channel.muted)return
-   const patch=channel.sample?undefined:findTrapPatch(channel.instrumentPresetId)
+  playChannelNote(channel:DrumChannel,pitch:number,duration:number,velocity:number,time:number,songStep?:number){
+   if(!this.context||!this.master||channel.muted)return
+   const patch=channel.sample?undefined:channelTrapVoice(channel.instrumentPresetId,channel.instrumentVoice)
    if(patch){
-    voice(this.context,this.bus(channel.id),{...patch.settings,presetId:patch.id},pitch,duration,velocity*channel.volume/100,time)
+    voice(this.context,this.bus(channel.id),songStep===undefined?patch:this.instrumentAt(songStep,channel.id,patch),pitch,duration,velocity*channel.volume/100,time)
     return
    }
    const buffer=pitchedSampleBuffer(channel);if(!buffer)return
@@ -333,10 +332,10 @@ export class AudioEngine {
   }
   endComputerNote(code:string){const note=this.computerNotes.get(code);this.computerNotes.delete(code);note?.release?.()}
   releaseComputerNotes(){for(const code of this.computerNotes.keys())this.endComputerNote(code)}
-  async previewInstrument(settings:VoiceSettings){
+  async previewInstrument(settings:VoiceSettings,target='keys',volume=100){
     const ctx=await this.initialize(),start=ctx.currentTime+.025
     const events=settings.instrument==='BD 808 LAB'?[[48,0,.24],[48,.35,.17],[51,.62,.23]]:[[60,0,.49],[63,.075,.49],[67,.15,.49]]
-    for(const [pitch,offset,length] of events)voice(ctx,this.bus('keys'),settings,pitch,length,72,start+offset,this.instrumentSample)
+    for(const [pitch,offset,length] of events)voice(ctx,this.bus(target),settings,pitch,length,72*volume/100,start+offset,this.instrumentSample)
   }
   async previewNote(pitch: number) { const ctx = await this.initialize(); this.playNote(pitch,.3,80,ctx.currentTime+.01) }
   async previewTone(frequency = 440, duration = 0.45) {
