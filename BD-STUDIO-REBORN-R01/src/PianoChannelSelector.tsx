@@ -1,0 +1,20 @@
+import type {ReactNode} from 'react'
+import type {DrumChannel} from './audio/AudioEngine'
+import './piano-channel-selector.css'
+
+export function PianoChannelSelector({target,onTarget,channels,channel,onSample,children}:{target:string;onTarget:(id:string)=>void;channels:DrumChannel[];channel?:DrumChannel;onSample:(part:Partial<DrumChannel>)=>void;children:ReactNode}){
+ const limit=channel?.sample?.duration
+ return <div className="piano-channel-editor">
+  <div className="piano-channel-strip">
+   <label>PLAY SOUND <select aria-label="Piano Roll sound" value={target} onChange={e=>onTarget(e.target.value)}>
+    <option value="keys">BD Instruments</option>{channels.map(c=><option key={c.id} value={c.id}>{c.name}{c.sampleName?` · ${c.sampleName}`:''}</option>)}
+   </select></label>
+   {channel&&<><label>Root note <select aria-label="Sample root note" value={channel.sampleRootPitch??60} onChange={e=>onSample({sampleRootPitch:+e.target.value})}>{Array.from({length:36},(_,i)=>i+48).map(n=><option key={n} value={n}>{['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][n%12]+(Math.floor(n/12)-1)}</option>)}</select></label>
+    {limit!==undefined&&<><label>Sample start <input aria-label="Sample start seconds" type="number" step=".001" min={0} max={Math.max(0,(channel.sampleEnd??limit)-.005)} value={channel.sampleStart??0} onChange={e=>onSample({sampleStart:Math.max(0,Math.min((channel.sampleEnd??limit)-.005,+e.target.value))})}/></label>
+     <label>End <input aria-label="Sample end seconds" type="number" step=".001" min={Math.min(limit,(channel.sampleStart??0)+.005)} max={limit} value={channel.sampleEnd??Number(limit.toFixed(3))} onChange={e=>onSample({sampleEnd:Math.min(limit,Math.max((channel.sampleStart??0)+.005,+e.target.value))})}/></label></>}
+    <label title="Loop the sample region to sustain longer notes"><input aria-label="Loop sample for held notes" type="checkbox" checked={!!channel.sampleLoop} onChange={e=>onSample({sampleLoop:e.target.checked})}/> Sustain loop</label>
+   </>}
+  </div>
+  {children}
+ </div>
+}

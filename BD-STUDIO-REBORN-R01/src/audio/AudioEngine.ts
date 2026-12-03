@@ -1,3 +1,5 @@
+import {createPatternTimeline,patternSteps,type PatternClip,type TimelinePattern} from './PatternTimeline'
+import {pitchedSampleBuffer,playPitchedSample,preparePitchedSample,type PitchedSampleSettings} from './PitchedSample'
 import {loopClipSegment} from './LoopClip'
 import {isVocalCleanup,prepareVocalCleanup} from './VocalCleanup'
 import {triggerFactoryVoice} from './FactorySamples'
@@ -7,7 +9,7 @@ import type {SinkContext} from './Devices'
 import {voice,defaultVoice,type VoiceSettings} from './Instruments'
 import { MixerBus, defaultStrip, type StripSettings } from './Mixer'
 import type { Note } from '../PianoRoll'
-export type DrumChannel = {
+export type DrumChannel = PitchedSampleSettings & {
   id: string
   name: string
   volume: number
@@ -17,7 +19,7 @@ export type DrumChannel = {
   sampleName?: string
 }
 
-export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number}
+export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;playbackRate?:number;muted?:boolean}
 const usesVocalBus=(clip:AudioClip)=>clip.region!=='playlist'||(Number.isInteger(clip.vocalSource)&&clip.vocalSource!>=0&&clip.vocalSource!<4)
 const clipBus=(clip:AudioClip)=>usesVocalBus(clip)?'vocal-'+(clip.region==='playlist'?clip.vocalSource:clip.track):'playlist-'+clip.track
 const clipInStem=(clip:AudioClip,stem?:string)=>!stem||clipBus(clip)===stem||(stem==='vocals'&&usesVocalBus(clip))
@@ -34,9 +36,17 @@ export class AudioEngine {
    if(segment)this.playClip({...clip,offset:segment.offset,duration:segment.duration},time+segment.delay)
   }
  }
- private patternLength(p:{channels:DrumChannel[];notes:Note[]}){return Math.max(2,p.channels[0]?.steps.length||16,...p.notes.map(n=>n.step+n.length))}
- private audioLength(){return Math.max(1,...this.clips.map(c=>c.bar+Math.ceil(this.patternLength(this.patterns.find(p=>p.id===c.pattern)||{channels:[],notes:[]})/16)),...this.audioClips.map(c=>Math.ceil((c.start+c.duration*this.bpm/60)/4)))}
- private playClip(c:AudioClip,time:number){const ctx=this.context!;const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=c.buffer;g.gain.value=c.gain;src.connect(g);g.connect(this.bus(clipBus(c)));this.audioSources.add(src);src.onended=()=>{this.audioSources.delete(src);src.disconnect();g.disconnect()};src.start(time,c.offset,c.duration)}
+ private patternLength(p:Pick<TimelinePattern,'channels'|'notes'>){return patternSteps(p)}
+ private timeline=createPatternTimeline([],[])
+ private audioLength(){return Math.max(this.timeline.bars,...this.audioClips.map(c=>Math.ceil((c.start+c.duration*this.bpm/60)/4)))}
+ private playClip(c:AudioClip,time:number){
+  if(c.muted)return
+  const ctx=this.context!,src=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.max(.125,Math.min(8,c.playbackRate??1)),sourceLength=Math.min(c.buffer.duration-c.offset,c.duration*rate)
+  if(sourceLength<=0)return
+  src.buffer=c.buffer;src.playbackRate.value=rate;g.gain.value=c.gain;src.connect(g);g.connect(this.bus(clipBus(c)));this.audioSources.add(src);src.onended=()=>{this.audioSources.delete(src);src.disconnect();g.disconnect()}
+  src.start(time,c.offset,sourceLength)
+ }
+
   private instrument=defaultVoice
   private instrumentSample?:AudioBuffer
   setInstrument(s:VoiceSettings){this.instrument=s}
@@ -100,11 +110,15 @@ export class AudioEngine {
   private notes: Note[] = []
   setNotes(notes: Note[]) { this.notes = notes }
   private song=false
-  private patterns: {id:string;channels:DrumChannel[];notes:Note[]}[]=[]
-  private clips:{bar:number;pattern:string}[]=[]
+  private patterns:TimelinePattern[]=[]
+  private clips:PatternClip[]=[]
   private onBar?:(bar:number)=>void
   setBarListener(fn:(bar:number)=>void){this.onBar=fn}
-  setArrangement(song:boolean,patterns:{id:string;channels:DrumChannel[];notes:Note[]}[],clips:{bar:number;pattern:string}[]){this.song=song;this.patterns=patterns;this.clips=clips}
+  setArrangement(song:boolean,patterns:TimelinePattern[],clips:PatternClip[]){
+   this.song=song
+   if(this.patterns!==patterns||this.clips!==clips){this.patterns=patterns;this.clips=clips;this.timeline=createPatternTimeline(patterns,clips)}
+  }
+
   private channels: DrumChannel[] = []
   private onBeat?: (beat: number) => void
   private onStep?: (step: number) => void
@@ -156,6 +170,11 @@ export class AudioEngine {
     }
     triggerFactoryVoice(ctx,channel,time,this.bus(channel.id))
   }
+  private pitchedChannels(){
+   const sets=[{channels:this.channels,notes:this.notes},...this.patterns]
+   return sets.flatMap(p=>{const ids=new Set(p.notes.filter(n=>!n.muted).flatMap(n=>n.channelId?[n.channelId]:[]));return p.channels.filter(c=>ids.has(c.id))})
+  }
+  async preparePianoRollPlayback(){await this.preparePitchedSamples(this.pitchedChannels())}
   startSequencer(fromBeat?:number,minimumSongBars=0) {
     if (!this.context || this.enabled) return
     if(this.song)this.prepareSongBuses(this.audioClips,this.lanes,this.channels,this.patterns)
@@ -184,11 +203,9 @@ export class AudioEngine {
           else for(const c of this.audioClips)this.playClip(c,this.nextStepAt+c.start*interval*4);
           first=false
         }
-        const parts=this.song?this.clips.flatMap(c=>{const p=this.patterns.find(p=>p.id===c.pattern);const local=(bar-c.bar)*16+current;return p&&local>=0&&local<this.patternLength(p)?[{...p,local}]:[]}):[{channels:this.channels,notes:this.notes,local:current}]
-        for(const part of parts){
-          part.channels.forEach(channel=>{if(channel.steps[part.local])this.trigger(channel,this.nextStepAt)})
-          part.notes.filter(n=>n.step===part.local).forEach(n=>this.playNote(n.pitch,(loop?Math.min(n.length,cycle-relativeStep):n.length)*interval,n.velocity,this.nextStepAt,this.song?bar*16+current:undefined))
-        }
+        if(this.song)this.playSongStep(this.timeline,songStep,this.nextStepAt,interval,loop?.endBar)
+        else this.playPatternStep(current,this.nextStepAt,interval)
+
         this.onBar?.(this.song?bar:-1)
         this.onStep?.(current); if (current % 4 === 0) this.onBeat?.(current / 4)
         this.step++; this.nextStepAt += interval
@@ -197,6 +214,24 @@ export class AudioEngine {
     }
     schedule()
     return anchor
+  }
+  private playTrackedNote(note:Note,channel:DrumChannel|undefined,duration:number,time:number,musicalStep?:number,stem?:string){
+   if(note.muted||duration<=0||stem&&stem!==(note.channelId??'keys'))return
+   if(note.channelId){if(channel)this.playChannelNote(channel,note.pitch,duration,note.velocity,time);return}
+   this.playNote(note.pitch,duration,note.velocity,time,musicalStep)
+  }
+  private playPatternStep(step:number,time:number,interval:number,stem?:string){
+   for(const channel of this.channels)if(channel.steps[step]&&(!stem||channel.id===stem))this.trigger(channel,time)
+   for(const n of this.notes)if(Math.floor(n.step+1e-8)===step)this.playTrackedNote(n,n.channelId?this.channels.find(c=>c.id===n.channelId):undefined,n.length*interval,time+Math.max(0,n.step-step)*interval,undefined,stem)
+  }
+  private playSongStep(grid:ReturnType<typeof createPatternTimeline>,step:number,time:number,interval:number,loopEndBar?:number,stem?:string){
+   for(const event of grid.events.get(step)??[]){
+    const at=time+Math.max(0,event.beat*4-step)*interval
+    if(event.note){
+     const beats=Math.min(event.durationBeats??0,loopEndBar===undefined?Infinity:loopEndBar*4-event.beat)
+     this.playTrackedNote(event.note,event.sourceChannel,beats*interval*4,at,step,stem)
+    }else if(event.sourceChannel&&(!stem||event.sourceChannel.id===stem))this.trigger(event.sourceChannel,at)
+   }
   }
   startMetronome() { this.startSequencer() }
   stop() {
@@ -219,6 +254,23 @@ export class AudioEngine {
   private playNote(pitch: number, duration: number, velocity: number, time: number, musicalStep?:number) {
     if (!this.context || !this.master) return
     voice(this.context,this.bus("keys"),musicalStep===undefined?this.instrument:this.instrumentAt(musicalStep),pitch,duration,velocity,time,this.instrumentSample)
+  }
+  async preparePitchedSamples(channels:DrumChannel[]){
+   await Promise.all(channels.map(preparePitchedSample))
+  }
+  playChannelNote(channel:DrumChannel,pitch:number,duration:number,velocity:number,time:number,muted=false){
+   if(!this.context||!this.master||muted||channel.muted)return
+   const buffer=pitchedSampleBuffer(channel);if(!buffer)return
+   const source=playPitchedSample(this.context,this.bus(channel.id),buffer,channel,pitch,duration,velocity,time)
+   if(!source)return
+   this.audioSources.add(source)
+   source.addEventListener('ended',()=>this.audioSources.delete(source),{once:true})
+  }
+  async previewChannelNote(channel:DrumChannel,pitch:number,velocity=80,duration=.3){
+   const ctx=await this.initialize()
+   await preparePitchedSample(channel)
+   // An editor key is an explicit audition, even while the sequence row is muted.
+   this.playChannelNote({...channel,muted:false},pitch,duration,velocity,ctx.currentTime+.01)
   }
   async previewMidi(pitch:number,velocity:number){const ctx=await this.initialize();this.playNote(pitch,.35,velocity,ctx.currentTime+.01)}
   private computerNotes=new Map<string,{release?:()=>void}>();
@@ -261,8 +313,10 @@ export class AudioEngine {
      try{await prepareVocalCleanup(ctx)}catch{throw Error('SILENCE / SIBILANCE unavailable during WAV export in this browser. Bypass those inserts or use a browser with AudioWorklet.')}
     }
     e.context=ctx;e.master=ctx.createGain();e.master.gain.value=this.masterLevel;e.masterBus=new MixerBus(ctx,ctx.destination);e.master.connect(e.masterBus.input);e.bpm=this.bpm;e.mix=stem?Object.fromEntries([...new Set([...Object.keys(this.mix),...this.channels.map(c=>c.id),...this.audioClips.map(clipBus),...this.patterns.flatMap(p=>p.channels.map(c=>c.id)),"keys","vocals","vocal-0","vocal-1","vocal-2","vocal-3","master"])].map(id=>[id,{...defaultStrip(),...this.mix[id],solo:false,mute:id!=="master"&&((id!==stem&&!(stem==="vocals"&&id.startsWith("vocal-"))&&!(stem.startsWith("vocal-")&&id==="vocals"))||!!this.mix[id]?.mute)}])):this.mix;e.lanes=this.lanes;e.instrument=this.instrument;e.instrumentSample=this.instrumentSample;e.refreshMix();
-    if(this.song)e.prepareSongBuses(this.audioClips,e.lanes,this.channels,this.patterns);
-    for(let i=0;i<total;i++){const step=this.song?i%16:i,bar=Math.floor(i/16),t=i*interval;if(this.song)e.automate(i,t);const parts=this.song?this.clips.flatMap(c=>{const p=this.patterns.find(p=>p.id===c.pattern);const local=(bar-c.bar)*16+step;return p&&local>=0&&local<this.patternLength(p)?[{...p,local}]:[]}):[{channels:this.channels,notes:this.notes,local:step}];for(const p of parts){p.channels.forEach(c=>{if((!stem||stem===c.id)&&c.steps[p.local])e.trigger(c,t)});if(!stem||stem==="keys")p.notes.filter(n=>n.step===p.local).forEach(n=>e.playNote(n.pitch,n.length*interval,n.velocity,t,this.song?i:undefined))}}
+    e.channels=this.channels;e.notes=this.notes
+    await this.preparePitchedSamples(this.pitchedChannels())
+    if(this.song)e.prepareSongBuses(this.audioClips,e.lanes,this.channels,this.patterns)
+    for(let i=0;i<total;i++){const t=i*interval;if(this.song){e.automate(i,t);e.playSongStep(this.timeline,i,t,interval,undefined,stem)}else e.playPatternStep(i,t,interval,stem)}
     if(this.song)for(const c of this.audioClips)if(clipInStem(c,stem))e.playClip(c,c.start*interval*4);
     return ctx.startRendering();
   }

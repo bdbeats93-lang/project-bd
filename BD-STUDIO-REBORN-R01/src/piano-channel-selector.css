@@ -1,0 +1,12 @@
+.piano-channel-editor{min-width:0;min-height:0;display:flex;flex-direction:column;flex:1}
+.piano-channel-editor .piano-editor{min-height:0;flex:1}
+.piano-channel-strip{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 5px;background:#17262e;border-bottom:1px solid #40565b;color:#b5e3d0;font:600 9px ui-monospace,Menlo,monospace}
+.piano-channel-strip label{display:flex;align-items:center;gap:3px;white-space:nowrap;max-width:100%}
+.piano-channel-strip select,.piano-channel-strip input[type=number]{background:#102028;color:#d4ede6;border:1px solid #4b625e;border-radius:3px;padding:2px;max-width:100%;font:inherit}
+.piano-channel-strip input[type=number]{width:47px}
+.piano-channel-strip label:first-child select{max-width:min(215px,48vw)}
+.signature-workspace .arrangement:has(>.piano-channel-editor){display:flex;flex-direction:column;overflow:hidden}
+.reborn-piano>.piano-channel-editor,.floating-content>.piano-channel-editor{height:100%}
+.piano-channel-editor .piano-editor.r13-piano{height:auto;overflow:hidden}
+.piano-channel-editor .piano-channel-strip,.piano-channel-editor .piano-tools{flex:none}
+.piano-channel-editor .piano-scroll{min-height:0;flex:1}

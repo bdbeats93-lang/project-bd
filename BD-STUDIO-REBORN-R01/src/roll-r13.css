@@ -19,3 +19,22 @@
 .r13-piano .piano-row .note-cell:hover,.r13-piano .piano-row .note-cell:focus-visible {outline:1px solid #d5f7c7;outline-offset:-2px}
 .r13-piano .piano-velocity{max-height:68px;overflow:auto;align-content:start}
 .r13-piano .piano-velocity>span,.r13-piano .piano-velocity>output{padding:0 4px;color:#a6c4b1;font-size:9px;letter-spacing:.08em}
+.r13-piano .piano-edit-modes{padding-block:3px;gap:4px}
+.r13-piano .piano-edit-modes button[aria-pressed=true]{color:#aef7cb;background:#244737;border-color:#629080}
+.r13-piano .piano-edit-modes small{color:#a6c4b1;font-size:9px}
+.r13-piano .piano-row .note-cell.note-on{position:relative;cursor:grab}
+.r13-piano .piano-row .note-cell.note-muted{background:repeating-linear-gradient(135deg,#455458 0 3px,#374247 3px 6px);border-color:#657076}
+.r13-piano .piano-row .note-cell.note-drag-origin{filter:brightness(.7)}
+.r13-piano .piano-row .note-cell.note-drag-target{outline:2px solid #c2ffb5;outline-offset:-2px;background:#568a60!important}
+.r13-piano .piano-row .note-cell.note-drag-blocked{outline:2px solid #ff9a87;outline-offset:-2px;background:#633f3a!important}
+.r13-piano .note-edge{position:absolute;height:100%;width:clamp(4px,25%,8px);top:0;cursor:ew-resize;touch-action:none;background:#d6ffd14a}
+.r13-piano .note-edge-start{left:0}.r13-piano .note-edge-end{right:0}
+.r13-piano .note-edge:hover{background:#d6ffd1a8}
+.r13-piano .piano-row{position:relative}
+.r13-piano .piano-row .note-cell.note-on{background:#252f31;border-right:1px solid #333e3c;border-bottom:1px solid #333e3c;border-top:0;border-left:0;box-shadow:none;border-radius:0}
+.r13-piano .piano-row .note-cell.note-playhead{box-shadow:inset 2px 0 #c8f299}
+.r13-piano .note-cell .note-edge{display:none}
+.r13-piano .piano-note-region{position:absolute;z-index:1;top:2px;bottom:2px;border-radius:3px;border:1px solid #a9e4b2;box-sizing:border-box;box-shadow:inset 0 1px #efffd347;cursor:grab;touch-action:none}
+.r13-piano .piano-note-region.muted{background:repeating-linear-gradient(135deg,#455458 0 3px,#374247 3px 6px);border-color:#657076}
+.r13-piano .piano-note-region.selected{outline:2px solid #e6ffc7;outline-offset:-2px}
+.r13-piano .piano-note-region.drag-origin{opacity:.55}

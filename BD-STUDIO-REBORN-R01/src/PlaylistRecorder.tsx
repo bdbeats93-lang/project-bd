@@ -56,7 +56,7 @@ export function usePlaylistRecorder(options:Props){
   session.current=entry;setPhase('permission');setPulse(0)
   const isCurrent=()=>alive.current&&session.current===entry
   try{
-   const contextPending=p.engine.initialize().catch(()=>null)
+   const contextPending=p.engine.initialize().then(async ctx=>{await p.engine.preparePianoRollPlayback();return ctx}).catch(()=>null)
    const mic=await captureAudio(p.devices)
    entry.stream=mic
    if(!isCurrent()){release(entry);return}

@@ -1,3 +1,4 @@
+import {pitchedSampleBuffer,playPitchedSample,preparePitchedSample} from '../src/audio/PitchedSample'
 // Run with npm run dev, then open /tests/signature-audio.html in a Web Audio browser.
 import {prepareInferno} from '../src/audio/LiveTune'
 import {AudioEngine} from '../src/audio/AudioEngine'
@@ -161,6 +162,29 @@ const tests:Record<string,()=>Promise<void>>={
   const ratio=rms(quieter,.4,.6)/rms(bright,.4,.6)
   assert(ratio>.48&&ratio<.53,'Expected -6 dB output adjustment')
  },
+ 'Pattern fractional move, scaled repeat placement, trim and mute affect the actual song WAV':async()=>{
+  const e=new AudioEngine(),b=new AudioBuffer({length:Math.round(rate*.4),numberOfChannels:1,sampleRate:rate})
+  b.getChannelData(0).set(Float32Array.from({length:b.length},(_,i)=>.3*Math.sin(i*2*Math.PI*440/rate)))
+  const drums={id:'pitched',name:'Test PCM',sample:b,volume:90,muted:false,steps:Array(16).fill(false) as boolean[]}
+  const p={id:'p1',channels:[drums],notes:[{pitch:60,step:0,length:1,velocity:85,channelId:'pitched'},{pitch:72,step:4,length:2,velocity:85,channelId:'pitched'}]}
+  e.setBpm(120)
+  // 0.3 beats of fractional displacement. Source beat 1 is trimmed to timeline start and played at half speed in the arrangement (note pitch unchanged).
+  e.setArrangement(true,[p],[{id:'moved',bar:0,track:0,pattern:p.id,startBeat:.3,trimBeats:1,lengthBeats:3,stretchRate:.5}])
+  const x=(await e.renderWav(rate,0)).getChannelData(0)
+  assert(rms(x,0,.09)<.00001&&rms(x,.19,.28)>.015&&Math.abs(frequency(x,.19,.28)-880)<3,'Expected actual 880 Hz sample only after the fractional onset; the lower pre-trim note must be absent')
+  e.setArrangement(true,[p],[{id:'muted',bar:0,track:0,pattern:p.id,startBeat:.3,muted:true}])
+  assert(rms((await e.renderWav(rate,0)).getChannelData(0),.19,.28)<.00001,'The muted pattern must be silent')
+ },
+ 'Stretched Playlist audio keeps timeline placement, uses the selected rate and can be muted':async()=>{
+  const e=new AudioEngine(),b=new AudioBuffer({length:rate,numberOfChannels:1,sampleRate:rate})
+  b.getChannelData(0).set(Float32Array.from({length:rate},(_,i)=>.25*Math.sin(i*2*Math.PI*440/rate)))
+  const c={id:'stretched',name:'test',buffer:b,start:2.5,track:1,offset:.1,duration:1.55,playbackRate:.5,gain:1,region:'playlist'} as const
+  e.setBpm(120);e.setArrangement(true,[],[]);e.setAudioClips([c])
+  const x=(await e.renderWav(rate,0)).getChannelData(0)
+  assert(rms(x,.9,1.15)<.00001&&rms(x,2.4,2.6)>.025&&Math.abs(frequency(x,2.4,2.6)-220)<.3,'Expected sustained slowed PCM at the correct onset')
+  e.setAudioClips([{...c,muted:true}])
+  assert(rms((await e.renderWav(rate,0)).getChannelData(0),2.4,2.6)<.00001,'The muted sample must be silent')
+ },
  'Fractional Playlist Snap position is honored in the rendered waveform':async()=>{
   const e=new AudioEngine(),b=new AudioBuffer({length:rate/2,numberOfChannels:1,sampleRate:rate})
   b.getChannelData(0).set(Float32Array.from({length:rate/2},(_,i)=>.3*Math.sin(i*2*Math.PI*523.25/rate)))
@@ -169,6 +193,40 @@ const tests:Record<string,()=>Promise<void>>={
   e.setAudioClips([{buffer:b,id:'fractional',name:'test',start:5.5,track:2,offset:0,duration:.4,gain:1,region:'playlist'}])
   const x=(await e.renderWav(rate,0)).getChannelData(0)
   assert(rms(x,2.52,2.70)<.00001&&rms(x,2.79,2.98)>.035&&Math.abs(frequency(x,2.8,2.96)-523.25)<.2,'Expected real audio at 2.75 seconds (5½ beats at 120 BPM)')
+ },
+ 'Imported samples transpose chromatically and render simultaneous chord tones':async()=>{
+  const ctx=new OfflineAudioContext(1,rate*2,rate),b=ctx.createBuffer(1,rate,rate)
+  b.copyToChannel(Float32Array.from({length:rate},(_,i)=>.3*Math.sin(i/rate*2*Math.PI*261.625565)),0)
+  const ch={name:'Imported sample',volume:100,muted:false,sample:b,sampleRootPitch:60}
+  playPitchedSample(ctx,ctx.destination,b,ch,72,.25,90,.05)
+  playPitchedSample(ctx,ctx.destination,b,ch,60,.4,90,.5)
+  playPitchedSample(ctx,ctx.destination,b,ch,67,.4,90,.5)
+  const d=(await ctx.startRendering()).getChannelData(0)
+  assert(Math.abs(frequency(d,.11,.25)-523.25)<1,'Expected octave-shifted sample near 523 Hz')
+  assert(bin(d,261.625565,.56,.77)>.16&&bin(d,392,.56,.77)>.16,'Both chord tones should be heard simultaneously')
+  assert(rms(d,.32,.45)<.00001,'The note should stop after its Piano Roll length')
+ },
+ 'Source trim, optional hold and mute affect actual sample PCM':async()=>{
+  const ctx=new OfflineAudioContext(1,rate*2,rate),b=ctx.createBuffer(1,rate,rate)
+  b.copyToChannel(Float32Array.from({length:rate},(_,i)=>.27*Math.sin(i/rate*2*Math.PI*(i<rate*.25?410:810))),0)
+  const ch={name:'Trim sample',volume:100,muted:false,sampleRootPitch:60,sampleStart:.25,sampleEnd:.39}
+  playPitchedSample(ctx,ctx.destination,b,ch,60,.4,90,0)
+  playPitchedSample(ctx,ctx.destination,b,{...ch,sampleLoop:true},60,.39,90,.5)
+  playPitchedSample(ctx,ctx.destination,b,{...ch,muted:true},60,.4,90,1.1)
+  const d=(await ctx.startRendering()).getChannelData(0)
+  assert(Math.abs(frequency(d,.025,.115)-810)<1,'Source crop should skip the initial 410 Hz segment')
+  assert(rms(d,.2,.39)<.00001&&rms(d,.74,.84)>.08,'Only looped sample may sustain beyond the trimmed source')
+  assert(rms(d,1.15,1.45)<.00001,'Muted channel must not emit PCM')
+ },
+ 'Factory drums use their original synthesized PCM in pitched note playback':async()=>{
+  const ch={name:'Kick',volume:100,muted:false}
+  await preparePitchedSample(ch)
+  const b=pitchedSampleBuffer(ch)
+  assert(!!b&&b===await factorySample('Kick'),'Expected the materialized factory Kick source')
+  const ctx=new OfflineAudioContext(1,rate,rate)
+  playPitchedSample(ctx,ctx.destination,b!,ch,67,.2,80,.15)
+  const d=(await ctx.startRendering()).getChannelData(0)
+  assert(rms(d,.165,.22)>.03&&rms(d,.42,.55)<.00001,'Pitched factory hit should sound, then stop')
  },
  'Factory sounds can be materialized as audible PCM':async()=>{
   for(const name of ['Kick','Snare','Clap','Hi-Hat','808']){
