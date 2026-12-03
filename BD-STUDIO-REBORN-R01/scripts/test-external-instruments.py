@@ -27,7 +27,17 @@ with sync_playwright() as pw:
  expect(dialog.get_by_text('The browser cannot load VST3 instruments.',exact=False)).to_be_visible()
  assert not dialog.get_by_role('button',name='Choose VST3 instrument').count()
  assert [a.get_attribute('href') for a in dialog.get_by_role('link').all()]==[
-  'https://www.waves.com/bundles/free-plugin-pack','https://surge-synthesizer.github.io/downloads/','https://vital.audio/','https://refx.com/nexus/']
+  'https://store.decentsamples.com/downloads/decent-sampler/versions', 'https://surge-synthesizer.github.io/downloads/',
+  'https://github.com/asb2m10/dexed/releases', 'https://surge-synth-team.org/ob-xf/',
+  'https://vital.audio/', 'https://www.waves.com/bundles/free-plugin-pack', 'https://refx.com/nexus/']
+ catalog_search=dialog.get_by_role('searchbox',name='Find an external instrument')
+ catalog_search.fill('piano')
+ expect(dialog.get_by_role('link',name='Decent Sampler')).to_be_visible()
+ expect(dialog.get_by_role('link',name='Dexed')).to_be_visible()
+ assert not dialog.get_by_role('link',name='Vital Basic').count()
+ catalog_search.fill('made up')
+ expect(dialog.get_by_role('status')).to_have_text('No instruments match this search.')
+ catalog_search.fill('')
  with p.expect_download() as downloaded:
   dialog.get_by_role('button',name='Export Piano Roll MIDI').click()
  midi=Path(downloaded.value.path()).read_bytes()

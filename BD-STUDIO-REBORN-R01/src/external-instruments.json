@@ -1,6 +1,9 @@
 [
-  {"name":"Waves Flow Motion","edition":"Free Plugin Pack","sound":"FM bells, glassy plucks, evolving pads and bass","url":"https://www.waves.com/bundles/free-plugin-pack"},
+  {"name":"Decent Sampler","edition":"Free player · libraries sold separately or free","sound":"Sampled piano and keys; start with Basic Piano or try Reel to Reel Tape Piano for a worn, darker tone","url":"https://store.decentsamples.com/downloads/decent-sampler/versions"},
   {"name":"Surge XT","edition":"Free / open source","sound":"Trap pads, textured leads and modulated bass","url":"https://surge-synthesizer.github.io/downloads/"},
+  {"name":"Dexed","edition":"Free / open source","sound":"FM electric pianos, glass bells and sharp plucks for sparse hooks","url":"https://github.com/asb2m10/dexed/releases"},
+  {"name":"OB-Xf","edition":"Free / open source","sound":"Warm analog-style chords, wide pads and vintage synth leads","url":"https://surge-synth-team.org/ob-xf/"},
   {"name":"Vital Basic","edition":"Free edition","sound":"Wavetable leads, sub bass and bright melodies","url":"https://vital.audio/"},
+  {"name":"Waves Flow Motion","edition":"Free Plugin Pack","sound":"FM bells, glassy plucks, evolving pads and bass","url":"https://www.waves.com/bundles/free-plugin-pack"},
   {"name":"reFX NEXUS5","edition":"Commercial","sound":"Production-ready keys, pads, melodies and bass","url":"https://refx.com/nexus/"}
 ]

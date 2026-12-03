@@ -1,8 +1,9 @@
+import {midiReceivers} from './MidiRoutes'
 import {bassKnobs} from './Subforge'
 import {channelTrapVoice,findTrapPatch,voiceKnobs,type TrapVoiceOverrides} from './TrapBank'
 import {hasPitchStretch,prepareStretch,readyStretch} from './PitchStretch'
 import {createPatternTimeline,patternSteps,type PatternClip,type TimelinePattern} from './PatternTimeline'
-import {pitchedSampleBuffer,playPitchedSample,preparePitchedSample,type PitchedSampleSettings} from './PitchedSample'
+import {holdPitchedSample,pitchedSampleBuffer,playPitchedSample,preparePitchedSample,type PitchedSampleSettings} from './PitchedSample'
 import {loopClipSegment} from './LoopClip'
 import {isVocalCleanup,prepareVocalCleanup} from './VocalCleanup'
 import {triggerFactoryVoice} from './FactorySamples'
@@ -19,6 +20,7 @@ export type DrumChannel = PitchedSampleSettings & {
   muted: boolean
   steps: boolean[]
   stepVelocity?: number[]
+  midiReceiveFrom?: string
   rackColor?: string
   rackIcon?: 'none'|'drum'|'piano'|'audio'|'mic'|'disc'|'synth'
   sample?: AudioBuffer
@@ -228,7 +230,7 @@ export class AudioEngine {
   }
   private pitchedChannels(){
    const sets=[{channels:this.channels,notes:this.notes},...this.patterns]
-   return sets.flatMap(p=>{const ids=new Set(p.notes.filter(n=>!n.muted).flatMap(n=>n.channelId?[n.channelId]:[]));return p.channels.filter(c=>ids.has(c.id))})
+   return sets.flatMap(p=>{const ids=new Set(p.notes.filter(n=>!n.muted).flatMap(n=>n.channelId?[n.channelId,...midiReceivers(p.channels,n.channelId).map(c=>c.id)]:[]));return p.channels.filter(c=>ids.has(c.id))})
   }
   async preparePianoRollPlayback(){await this.preparePitchedSamples(this.pitchedChannels())}
   startSequencer(fromBeat?:number,minimumSongBars=0) {
@@ -272,13 +274,28 @@ export class AudioEngine {
     schedule()
     return anchor
   }
-  private playTrackedNote(note:Note,channel:DrumChannel|undefined,duration:number,time:number,musicalStep?:number,stem?:string){
-   if(note.muted||duration<=0||stem&&stem!==(note.channelId??'keys'))return
-   if(note.channelId){if(channel)this.playChannelNote(channel,note.pitch,duration,note.velocity,time,musicalStep);return}
-   this.playNote(note.pitch,duration,note.velocity,time,musicalStep)
+  private playRoutedStep(channel:DrumChannel,channels:readonly DrumChannel[],time:number,songStep?:number,sourceStep?:number,stem?:string){
+   if(channel.muted)return
+   if(!stem||channel.id===stem)this.trigger(channel,time,songStep,sourceStep)
+   const stored=sourceStep===undefined?undefined:channel.stepVelocity?.[sourceStep]
+   const scale=typeof stored==='number'&&Number.isFinite(stored)?Math.min(100,Math.max(1,stored))/100:1
+   for(const target of midiReceivers(channels,channel.id)){
+    if(!stem||target.id===stem)this.trigger(scale===1?target:{...target,volume:target.volume*scale},time,songStep)
+   }
+  }
+  private playTrackedNote(note:Note,channel:DrumChannel|undefined,duration:number,time:number,musicalStep?:number,stem?:string,channels:readonly DrumChannel[]=this.channels){
+   if(note.muted||duration<=0)return
+   if(note.channelId){
+    if(!channel||channel.muted)return
+    for(const target of [channel,...midiReceivers(channels,channel.id)]){
+     if(!stem||target.id===stem)this.playChannelNote(target,note.pitch,duration,note.velocity,time,musicalStep)
+    }
+    return
+   }
+   if(!stem||stem==='keys')this.playNote(note.pitch,duration,note.velocity,time,musicalStep)
   }
   private playPatternStep(step:number,time:number,interval:number,stem?:string){
-   for(const channel of this.channels)if(channel.steps[step]&&(!stem||channel.id===stem))this.trigger(channel,time,undefined,step)
+   for(const channel of this.channels)if(channel.steps[step])this.playRoutedStep(channel,this.channels,time,undefined,step,stem)
    for(const n of this.notes)if(Math.floor(n.step+1e-8)===step)this.playTrackedNote(n,n.channelId?this.channels.find(c=>c.id===n.channelId):undefined,n.length*interval,time+Math.max(0,n.step-step)*interval,undefined,stem)
   }
   private playSongStep(grid:ReturnType<typeof createPatternTimeline>,step:number,time:number,interval:number,loopEndBar?:number,stem?:string){
@@ -286,8 +303,8 @@ export class AudioEngine {
     const at=time+Math.max(0,event.beat*4-step)*interval
     if(event.note){
      const beats=Math.min(event.durationBeats??0,loopEndBar===undefined?Infinity:loopEndBar*4-event.beat)
-     this.playTrackedNote(event.note,event.sourceChannel,beats*interval*4,at,event.beat*4,stem)
-    }else if(event.sourceChannel&&(!stem||event.sourceChannel.id===stem))this.trigger(event.sourceChannel,at,event.beat*4,event.sourceStep)
+     this.playTrackedNote(event.note,event.sourceChannel,beats*interval*4,at,event.beat*4,stem,event.channels)
+    }else if(event.sourceChannel)this.playRoutedStep(event.sourceChannel,event.channels,at,event.beat*4,event.sourceStep,stem)
    }
   }
   startMetronome() { this.startSequencer() }
@@ -330,19 +347,39 @@ export class AudioEngine {
   }
   async previewChannelNote(channel:DrumChannel,pitch:number,velocity=80,duration=.3){
    const ctx=await this.initialize()
-   if(channel.sample||!findTrapPatch(channel.instrumentPresetId))await preparePitchedSample(channel)
-   // An editor key is an explicit audition, even while the sequence row is muted.
-   this.playChannelNote({...channel,muted:false},pitch,duration,velocity,ctx.currentTime+.01)
+   const targets=[{...channel,muted:false},...midiReceivers(this.channels,channel.id)]
+   await this.preparePitchedSamples(targets)
+   const at=ctx.currentTime+.01
+   for(const target of targets)this.playChannelNote(target,pitch,duration,velocity,at)
   }
-  async previewMidi(pitch:number,velocity:number){const ctx=await this.initialize();this.playNote(pitch,.35,velocity,ctx.currentTime+.01)}
+  async previewMidi(pitch:number,velocity:number,targetId?:string){
+   const channel=targetId?this.channels.find(c=>c.id===targetId):undefined
+   if(channel)return this.previewChannelNote(channel,pitch,velocity,.35)
+   const ctx=await this.initialize();this.playNote(pitch,.35,velocity,ctx.currentTime+.01)
+  }
   private computerNotes=new Map<string,{release?:()=>void}>();
-  async startComputerNote(code:string,pitch:number){
+  async startComputerNote(code:string,pitch:number,targetId?:string){
     if(this.computerNotes.has(code))return;
     const pending:{release?:()=>void}={};this.computerNotes.set(code,pending);
     try{
       const ctx=await this.initialize();
       if(this.computerNotes.get(code)!==pending||!this.master)return;
-      pending.release=voice(ctx,this.bus('keys'),this.instrument,pitch,null,80,ctx.currentTime,this.instrumentSample);
+      const channel=targetId?this.channels.find(c=>c.id===targetId):undefined
+      if(!channel){pending.release=voice(ctx,this.bus('keys'),this.instrument,pitch,null,80,ctx.currentTime,this.instrumentSample);return}
+      const targets=[{...channel,muted:false},...midiReceivers(this.channels,channel.id)]
+      await this.preparePitchedSamples(targets)
+      if(this.computerNotes.get(code)!==pending||!this.master)return
+      const releases:(()=>void)[]=[]
+      pending.release=()=>{for(const release of releases)release()}
+      try{
+       const at=ctx.currentTime
+       for(const target of targets){
+        const patch=target.sample?undefined:channelTrapVoice(target.instrumentPresetId,target.instrumentVoice)
+        if(patch){const release=voice(ctx,this.bus(target.id),patch,pitch,null,80*target.volume/100,at);if(release)releases.push(release);continue}
+        const buffer=pitchedSampleBuffer(target)
+        if(buffer){const held=holdPitchedSample(ctx,this.bus(target.id),buffer,target,pitch,80,at);if(held)releases.push(held.release)}
+       }
+      }catch(error){pending.release();throw error}
     }catch(error){if(this.computerNotes.get(code)===pending)this.computerNotes.delete(code);throw error}
   }
   endComputerNote(code:string){const note=this.computerNotes.get(code);this.computerNotes.delete(code);note?.release?.()}

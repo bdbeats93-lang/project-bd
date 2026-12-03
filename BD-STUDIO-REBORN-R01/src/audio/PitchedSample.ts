@@ -15,14 +15,14 @@ export function samplePlaybackRate(pitch:number,root=60){
 }
 
 /** Sound starts at the configured sample offset. A one-shot ends at its natural end or the note end, whichever comes first. */
-export function playPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number,velocity:number,time:number){
- if(channel.muted||!Number.isFinite(duration)||duration<=0||!buffer.length)return null
+function startPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number|null,velocity:number,time:number){
+ if(channel.muted||duration!==null&&(!Number.isFinite(duration)||duration<=0)||!buffer.length)return null
  const rate=samplePlaybackRate(pitch,channel.sampleRootPitch)
  const step=1/buffer.sampleRate
  const start=finite(channel.sampleStart,0,0,Math.max(0,buffer.duration-step))
  const end=finite(channel.sampleEnd,buffer.duration,start+step,buffer.duration)
  const loop=channel.sampleLoop===true&&end-start>=.004
- const span=loop?duration:Math.min(duration,(end-start)/rate)
+ const span=loop?(duration??Infinity):Math.min(duration??Infinity,(end-start)/rate)
  const level=finite(channel.volume,80,0,100)*finite(velocity,80,0,127)/10000
  if(span<.001||level===0)return null
  const at=Math.max(context.currentTime,time)
@@ -33,10 +33,28 @@ export function playPitchedSample(context:BaseAudioContext,output:AudioNode,buff
  const attack=Math.min(.002,span*.2),release=Math.min(.008,span*.25)
  amp.gain.setValueAtTime(0,at)
  amp.gain.linearRampToValueAtTime(level,at+attack)
- amp.gain.setValueAtTime(level,at+span-release)
- amp.gain.linearRampToValueAtTime(0,at+span)
+ if(Number.isFinite(span)){
+  amp.gain.setValueAtTime(level,at+span-release)
+  amp.gain.linearRampToValueAtTime(0,at+span)
+ }
  source.connect(amp).connect(output)
- source.onended=()=>{source.disconnect();amp.disconnect()}
- source.start(at,start);source.stop(at+span)
- return source
+ let ended=false,released=false
+ source.onended=()=>{ended=true;source.disconnect();amp.disconnect()}
+ source.start(at,start);if(Number.isFinite(span))source.stop(at+span)
+ return {source,release:()=>{
+  if(ended||released)return;released=true
+  const stopAt=context.currentTime+.008
+  if(stopAt>=at+span)return
+  const now=Math.max(at,context.currentTime)
+  if(typeof amp.gain.cancelAndHoldAtTime==='function')amp.gain.cancelAndHoldAtTime(now)
+  else{amp.gain.cancelScheduledValues(now);amp.gain.setValueAtTime(level,now)}
+  amp.gain.linearRampToValueAtTime(0,stopAt)
+  source.stop(stopAt)
+ }}
+}
+export function playPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number,velocity:number,time:number){
+ return startPitchedSample(context,output,buffer,channel,pitch,duration,velocity,time)?.source??null
+}
+export function holdPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,velocity:number,time:number){
+ return startPitchedSample(context,output,buffer,channel,pitch,null,velocity,time)
 }

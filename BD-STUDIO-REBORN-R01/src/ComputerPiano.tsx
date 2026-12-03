@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {Piano} from 'lucide-react'
 import type {AudioEngine} from './audio/AudioEngine'
 import './computer-piano.css'
@@ -12,7 +12,8 @@ const mapping='White keys: A S D F G H J K L and the key to the right of L · Bl
 function isEditing(target: EventTarget|null){
  return target instanceof Element&&!!target.closest('dialog[open],input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],[role=combobox]')
 }
-export function ComputerPiano({engine}:{engine:AudioEngine}){
+export function ComputerPiano({engine,targetChannelId}:{engine:AudioEngine;targetChannelId?:string}){
+ const target=useRef(targetChannelId);target.current=targetChannelId
  const [enabled,setEnabled]=useState(()=>{try{return localStorage.getItem(preferenceKey)==='true'}catch{return false}})
  useEffect(()=>{
    try{localStorage.setItem(preferenceKey,String(enabled))}catch{/* storage can be disabled */}
@@ -21,7 +22,7 @@ export function ComputerPiano({engine}:{engine:AudioEngine}){
      const pitch=computerNotes[e.code];
      if(pitch===undefined||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||isEditing(e.target))return;
      e.preventDefault();
-     if(!e.repeat)void engine.startComputerNote(e.code,pitch).catch(()=>{/* Web Audio may reject when unavailable */})
+     if(!e.repeat)void engine.startComputerNote(e.code,pitch,target.current).catch(()=>{/* Web Audio may reject when unavailable */})
    };
    const release=(e:KeyboardEvent)=>{if(computerNotes[e.code]!==undefined)engine.endComputerNote(e.code)};
    const releaseAll=()=>engine.releaseComputerNotes();

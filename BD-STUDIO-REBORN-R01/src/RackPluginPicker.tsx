@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react'
-import {AudioLines,Boxes,Drum,ExternalLink,Keyboard,Search,Upload,Waves,X} from 'lucide-react'
-import {trapBank} from './audio/TrapBank'
+import {AudioLines,Boxes,Drum,ExternalLink,Keyboard,Guitar,Bell,Search,Upload,Waves,X} from 'lucide-react'
+import {trapBank,trapGroups} from './audio/TrapBank'
 import './project-vault.css'
 import './rack-plugin-picker.css'
 
-type Option={id:string;name:string;group:string;detail:string}
+type Option={id:string;name:string;group:string;detail:string;collection?:string}
 const drums:Option[]=[
  {id:'bd:kick',name:'BD Kick',group:'Drums',detail:'Short pitched kick with a clean low end'},
  {id:'bd:clap',name:'BD Clap',group:'Drums',detail:'Bright clap for backbeats'},
@@ -14,9 +14,9 @@ const drums:Option[]=[
 ]
 export type RackPickerMode='insert'|'replace'
 export type RackPickerChoice={kind:'preset'|'drum';id:string;name:string}|{kind:'sample';file:File;name:string}|{kind:'slices';file:File;name:string;count:4|8|16}
-const options=[...trapBank.map(p=>({id:p.id,name:p.name,group:p.group,detail:p.description})),...drums]
-const categories=['All',...new Set(['Drums',...options.map(p=>p.group),'Sampler','External & MIDI'])]
-const icon=(group:string)=>group==='Drums'?Drum:group==='808 & Sub'?Waves:group==='Pianos & Keys'?Keyboard:group==='Sampler'?Upload:group==='External & MIDI'?ExternalLink:AudioLines
+const options:Option[]=[...trapBank.map(p=>({id:p.id,name:p.name,group:p.group,detail:p.description,collection:p.collection})),...drums]
+const categories=['All',...new Set(['Drums',...trapGroups,'Sampler','External & MIDI'])]
+const icon=(group:string)=>group==='Drums'?Drum:group==='808 & Sub'?Waves:group==='Pianos & Keys'||group==='Electric Keys'?Keyboard:group==='Guitars & Plucks'?Guitar:group==='Bells & Mallets'?Bell:group==='Sampler'?Upload:group==='External & MIDI'?ExternalLink:AudioLines
 
 type Props={
  mode:RackPickerMode;target?:string;
@@ -32,7 +32,7 @@ export function RackPluginPicker({mode,target,onCancel,onChoose,onPreview,onExte
  const [sliceCount,setSliceCount]=useState<4|8|16>(8)
  const find=query.trim().toLowerCase()
  const matches=(needle:string)=>needle.toLowerCase().includes(find)
- const current=options.filter(p=>(group==='All'||group===p.group)&&matches(p.name+' '+p.group+' '+p.detail))
+ const current=options.filter(p=>(group==='All'||group===p.group)&&matches(p.name+' '+p.group+' '+p.detail+' '+(p.collection??'')))
  const samples=(group==='All'||group==='Sampler')&&matches('sampler slicer chops load audio file mp3 wav')
  const external=(group==='All'||group==='External & MIDI')&&matches('external vst3 synth MIDI controller hardware Waves Nexus Surge Vital')
  const action=mode==='replace'?'Replace sound':'Add to Rack'
@@ -68,7 +68,7 @@ export function RackPluginPicker({mode,target,onCancel,onChoose,onPreview,onExte
      const Icon=icon(opt.group),choice:RackPickerChoice={kind:opt.id.startsWith('bd:')?'drum':'preset',id:opt.id,name:opt.name}
      return <article key={opt.id} aria-label={opt.name}>
       <div className="rack-picker-icon"><Icon size={20} aria-hidden="true"/></div><div className="rack-picker-copy">
-       <strong>{opt.name}</strong><small>{opt.group}</small><span>{opt.detail}</span>
+       <strong>{opt.name}</strong><small>{opt.group}{opt.collection?' · '+opt.collection:''}</small><span>{opt.detail}</span>
       </div>
       <button type="button" aria-label={'Audition '+opt.name} onClick={()=>void audition(choice)} disabled={busy}>▶︎</button>
       <button className="project-vault-primary" type="button" aria-label={action+' · '+opt.name} onClick={()=>void pick(choice)} disabled={busy}>{action}</button>
@@ -99,6 +99,6 @@ export function RackPluginPicker({mode,target,onCancel,onChoose,onPreview,onExte
     {!current.length&&!samples&&!external&&<p>No instruments match. Try a different search or category.</p>}
    </div>
   </div>
-  <footer className="rack-picker-footer" role="status">{busy?'Loading sound…':status||'Audition a sound, then add it to the Channel Rack.'}</footer>
+  <footer className="rack-picker-footer" role="status">{busy?'Loading sound…':status||(current.length?current.length+' sounds · Audition, then add to the Channel Rack.':'Audition a sound, then add it to the Channel Rack.')}</footer>
  </dialog>
 }

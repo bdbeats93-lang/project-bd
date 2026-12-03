@@ -98,7 +98,7 @@ const tests:Record<string,()=>Promise<void>>={
  },
  'Trap Atlas synthesizes eight audible, distinct patches and a true sub octave':async()=>{
   const results=[]
-  for(const patch of trapBank.filter(p=>!p.subforge)){
+  for(const patch of trapBank.filter(p=>!p.subforge&&!p.collection)){
    const ctx=new OfflineAudioContext(2,rate*2,rate)
    voice(ctx,ctx.destination,{...patch.settings,presetId:patch.id},60,.68,90,0)
    const output=await ctx.startRendering(),left=output.getChannelData(0),right=output.getChannelData(1)
@@ -108,6 +108,29 @@ const tests:Record<string,()=>Promise<void>>={
    if(patch.group==='Pads')assert(left.some((n,i)=>Math.abs(n-right[i])>.015),'Pad should have stereo differences')
   }
   assert(new Set(results).size===8,'All eight patches must render distinct signals')
+ },
+ 'NIGHTFALL has 36 playable voices with genuinely distinct spectra or dynamics':async()=>{
+  const bank=trapBank.filter(p=>p.collection==='NIGHTFALL')
+  assert(bank.length===36&&new Set(bank.map(p=>p.id)).size===36&&new Set(bank.map(p=>p.group)).size===7,'36 unique presets across seven families expected')
+  const result:{name:string;signal:Float32Array;power:number}[]=[]
+  for(const patch of bank){
+   const ctx=new OfflineAudioContext(2,rate*2,rate)
+   for(const at of [0,.9]){
+    const pitch=(patch.transpose?45:60)+(at>0?7:0)
+    voice(ctx,ctx.destination,{...patch.settings,presetId:patch.id},pitch,.82,80,at)
+   }
+   const rendered=await ctx.startRendering(),left=rendered.getChannelData(0),right=rendered.getChannelData(1)
+   assert(rms(left,.03,.77)>.009&&rms(left,.96,1.66)>.009,patch.name+' must play both pitches')
+   assert(left.every(n=>Number.isFinite(n)&&Math.abs(n)<.65)&&right.every(n=>Number.isFinite(n)&&Math.abs(n)<.65),patch.name+' must have finite samples and headroom')
+   if(patch.group==='Pads')assert(left.some((n,i)=>Math.abs(n-right[i])>.015),patch.name+' should have audible stereo width')
+   const signal=Float32Array.from({length:Math.floor(rate*1.72/13)},(_,i)=>left[i*13])
+   const power=Math.sqrt(signal.reduce((sum,n)=>sum+n*n,0))
+   for(const other of result){
+    const normalizedCorrelation=Math.abs(signal.reduce((sum,n,i)=>sum+n*other.signal[i],0))/(power*other.power)
+    assert(normalizedCorrelation<.996,patch.name+' is too similar to '+other.name)
+   }
+   result.push({name:patch.name,signal,power})
+  }
  },
  'SUBFORGE bass macros change true pitch, tremolo and filtered output tails':async()=>{
   const floor=trapBank.find(p=>p.id==='midnight-floor')!
@@ -130,7 +153,7 @@ const tests:Record<string,()=>Promise<void>>={
   const {channelTrapVoice}=await import('../src/audio/TrapBank')
   const settings=channelTrapVoice('copper-punch',{bassTune:7,bassEcho:.27,bassGate:.31,bassRoom:.23,bassVibrato:18,bassResonance:1.9})
   assert(settings?.bassEcho===.27&&settings.bassVibrato===18&&settings.bassTune===7&&settings.bassResonance===1.9,'Saved Rack voice should restore bass macros')
-  assert(trapBank.filter(p=>p.subforge).length===4,'Four pluggable SUBFORGE voices expected')
+  assert(trapBank.filter(p=>p.subforge&&!p.collection).length===4,'Four pluggable SUBFORGE voices expected')
  },
  'Two Rack synth presets layer in same pattern and route to separate WAV stems':async()=>{
   const engine=new AudioEngine()
@@ -446,6 +469,22 @@ const tests:Record<string,()=>Promise<void>>={
   const vocalStem=rms((await e.renderWav(rate,0,'vocals')).getChannelData(0),.35,.65)
   const laneStem=rms((await e.renderWav(rate,0,'playlist-4')).getChannelData(0),.35,.65)
   assert(before>.015&&Math.abs(before-after)<.00001&&Math.abs(after-vocalStem)<.00001&&laneStem<.00001,'The transferred voice must play on its original route only')
+ },
+ 'MIDI routes pitched notes and velocity-sensitive steps to the receiving stem':async()=>{
+  const engine=new AudioEngine(),b=new AudioBuffer({length:Math.round(rate*.2),sampleRate:rate,numberOfChannels:1})
+  b.getChannelData(0).set(Float32Array.from({length:b.length},(_,i)=>.18*Math.sin(i/rate*440*2*Math.PI)))
+  const common={name:'Route fixture',volume:100,muted:false,sample:b,steps:Array<boolean>(16).fill(false)}
+  const source={...common,id:'A',steps:[true,...Array<boolean>(15).fill(false)],stepVelocity:[45]}
+  const notes=[{pitch:62,step:4,length:2,velocity:68,channelId:'A'}]
+  engine.setBpm(120)
+  for(const song of [false,true])for(const routed of [false,true]){
+   const channels=[source,{...common,id:'B',midiReceiveFrom:routed?'A':undefined},{...common,id:'C',midiReceiveFrom:'B'}]
+   engine.setChannels(channels);engine.setNotes(notes)
+   engine.setArrangement(song,[{id:'p',channels,notes}],[{track:0,bar:0,pattern:'p'}])
+   const pcm=(await engine.renderWav(rate,0,'C')).getChannelData(0)
+   assert((rms(pcm,.025,.095)>.01)===routed && (rms(pcm,.53,.61)>.01)===routed,
+    'Receiver must reproduce both input types only when connected · mode '+(song?'Song':'Pattern'))
+  }
  },
  'INFERNO is rendered by the actual project WAV export path':async()=>{
   const buffer=new AudioBuffer({length:rate*2,numberOfChannels:1,sampleRate:rate})

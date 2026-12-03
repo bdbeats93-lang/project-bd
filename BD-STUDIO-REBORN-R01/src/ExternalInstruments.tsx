@@ -20,6 +20,8 @@ export function ExternalInstruments({onClose,onMidi,onImport,onRendered,notes,bp
  const [plugin,setPlugin]=useState<PluginSelection|null>(null)
  const [track,setTrack]=useState(7),[bar,setBar]=useState(0),[tail,setTail]=useState(1.5)
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [query,setQuery]=useState('')
+ const matches=directory.filter(item=>query.trim().toLowerCase().split(/\s+/).every(term=>[item.name,item.sound,item.edition].join(' ').toLowerCase().includes(term)))
  const available=window.bdVst
  const playable=notes.filter(n=>!n.muted&&n.velocity>0)
  const close=()=>{if(!busy){dialog.current?.close();onClose()}}
@@ -60,7 +62,9 @@ export function ExternalInstruments({onClose,onMidi,onImport,onRendered,notes,bp
   </header>
   <div className="project-vault-body">
    <p className="project-vault-intro">These third-party plug-ins are not included. Install and license them separately from their developers.</p>
-   <ul className="external-directory">{directory.map(plugin=><li key={plugin.name}>
+   <label className="external-search">Find an external instrument<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Piano, bells, bass…"/></label>
+   {!matches.length&&<p role="status">No instruments match this search.</p>}
+   <ul className="external-directory">{matches.map(plugin=><li key={plugin.name}>
     <a href={plugin.url} target="_blank" rel="noopener noreferrer">{plugin.name}<ExternalLink size={12}/></a>
     <small>{plugin.edition}</small><span>{plugin.sound}</span>
    </li>)}</ul>

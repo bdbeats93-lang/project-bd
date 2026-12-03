@@ -1,9 +1,12 @@
 import {bassKnobs,bassValue,type BassKnob} from './Subforge'
 import type {VoiceSettings} from './Instruments'
+import {nightfallBank} from './Nightfall'
 
-type Layer={wave:OscillatorType|'main';ratio:number;level:number;detune?:number;pan?:number;decay?:number;drop?:number}
+export type TrapLayer={wave:OscillatorType|'main';ratio:number;level:number;detune?:number;pan?:number;decay?:number;drop?:number;fm?:{ratio:number;index:number;decay:number}}
 type PatchSettings=Omit<VoiceSettings,'presetId'>
-export type TrapPatch={id:string;name:string;group:'Pianos & Keys'|'Pads'|'Melodic Synths'|'808 & Sub';description:string;settings:PatchSettings;transpose?:number;subforge?:'Clean subs'|'Impact 808s'|'Textured bass';layers:Layer[]}
+export const trapGroups=['Pianos & Keys','Electric Keys','Guitars & Plucks','Pads','Bells & Mallets','Melodic Synths','808 & Sub'] as const
+export type TrapGroup=typeof trapGroups[number]
+export type TrapPatch={id:string;name:string;group:TrapGroup;description:string;settings:PatchSettings;transpose?:number;subforge?:'Clean subs'|'Impact 808s'|'Textured bass';layers:TrapLayer[];collection?:'NIGHTFALL'}
 
 export const trapBank:TrapPatch[]=[
  {id:'ember-felt',name:'Ember Felt',group:'Pianos & Keys',description:'Soft felt-style attack with warm, falling overtones.',settings:{instrument:'BD KEYS',wave:'triangle',attack:.006,decay:.48,sustain:.16,release:.32,cutoff:4900,drive:.025},layers:[{wave:'main',ratio:1,level:.72},{wave:'sine',ratio:2,level:.23,decay:.37},{wave:'sine',ratio:3.006,level:.13,decay:.19},{wave:'sine',ratio:5.041,level:.08,decay:.09}]},
@@ -19,6 +22,7 @@ export const trapBank:TrapPatch[]=[
  {id:'tape-rubble',name:'Tape Rubble',group:'808 & Sub',subforge:'Textured bass',description:'Rough upper octave with a short filtered room tail.',settings:{instrument:'BD 808 LAB',wave:'sine',attack:.007,decay:.37,sustain:.54,release:.29,cutoff:3010,drive:.27,bassVibrato:9,bassRoom:.12},transpose:-12,layers:[{wave:'sine',ratio:1,level:.58},{wave:'triangle',ratio:2,level:.27,detune:-5,pan:-.22},{wave:'sawtooth',ratio:3,level:.11,detune:7,pan:.22,decay:.48}]},
  {id:'pulse-runner',name:'Pulse Runner',group:'808 & Sub',subforge:'Textured bass',description:'Pulsing upper harmonics and a dark slap echo.',settings:{instrument:'BD 808 LAB',wave:'sine',attack:.015,decay:.7,sustain:.53,release:.16,cutoff:2550,drive:.17,bassGate:.22,bassEcho:.13},transpose:-12,layers:[{wave:'sine',ratio:1,level:.63},{wave:'square',ratio:2,level:.2,pan:-.18},{wave:'sine',ratio:3,level:.135,pan:.19}]},
 
+ ...nightfallBank,
 ]
 export const findTrapPatch=(id:unknown)=>typeof id==='string'?trapBank.find(p=>p.id===id):undefined
 
@@ -47,12 +51,23 @@ export function channelTrapVoice(id:unknown,overrides:unknown):VoiceSettings|und
 export function trapSources(ctx:BaseAudioContext,input:AudioNode,patch:TrapPatch,settings:VoiceSettings,pitch:number,time:number){
  const fundamental=440*2**((pitch+(patch.transpose??0)+bassValue(settings,'bassTune')-69)/12)
  const nodes:AudioNode[]=[]
+ const modulators:OscillatorNode[]=[]
  const tonal:AudioScheduledSourceNode[]=patch.layers.filter(l=>fundamental*l.ratio<ctx.sampleRate*.43).map(l=>{
   const osc=ctx.createOscillator(),gain=ctx.createGain(),frequency=fundamental*l.ratio
   osc.type=l.wave==='main'?settings.wave:l.wave
   osc.detune.value=l.detune??0
   if(l.drop){osc.frequency.setValueAtTime(frequency*1.53,time);osc.frequency.exponentialRampToValueAtTime(frequency,time+l.drop)}
   else osc.frequency.value=frequency
+  if(l.fm){
+   const mod=ctx.createOscillator(),depth=ctx.createGain(),modHz=frequency*l.fm.ratio
+   // Drop near-Nyquist modulators rather than letting upper octaves alias excessively.
+   if(modHz<ctx.sampleRate*.25){
+    mod.frequency.value=modHz
+    depth.gain.setValueAtTime(Math.min(ctx.sampleRate*.15,modHz*l.fm.index),time)
+    depth.gain.exponentialRampToValueAtTime(.0001,time+l.fm.decay)
+    mod.connect(depth).connect(osc.frequency);modulators.push(mod);nodes.push(depth)
+   }
+  }
   gain.gain.setValueAtTime(l.level,time)
   if(l.decay)gain.gain.exponentialRampToValueAtTime(.0001,time+l.decay)
   osc.connect(gain);nodes.push(gain)
@@ -60,5 +75,5 @@ export function trapSources(ctx:BaseAudioContext,input:AudioNode,patch:TrapPatch
   else gain.connect(input)
   return osc
  })
- return {sources:tonal,nodes}
+ return {sources:[...tonal,...modulators],nodes}
 }
