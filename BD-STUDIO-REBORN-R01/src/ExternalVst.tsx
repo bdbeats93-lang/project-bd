@@ -1,11 +1,12 @@
 import {useState} from 'react'
 import type {AudioClip} from './audio/AudioEngine'
 
-type PluginSelection={id:string;name:string}
+export type PluginSelection={id:string;name:string}
 type PluginFailure={error:string}
 type RenderRequest={audio:Uint8Array<ArrayBuffer>;channels:number;sampleRate:number}
 type DesktopVst={
- choose:()=>Promise<PluginSelection|PluginFailure|null>
+ choose:(kind?:'effect'|'instrument')=>Promise<PluginSelection|PluginFailure|null>
+ renderInstrument?:(id:string,request:{notes:{pitch:number;step:number;length:number;velocity:number}[];bpm:number;tail:number})=>Promise<{audio:Uint8Array;sampleRate:number}|PluginFailure>
  render:(id:string,request:RenderRequest)=>Promise<{audio:Uint8Array}|PluginFailure>
 }
 

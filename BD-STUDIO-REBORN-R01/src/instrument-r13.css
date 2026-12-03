@@ -16,3 +16,9 @@
 .r13-instrument .instrument-keys{overflow-x:auto}
 .r13-instrument .instrument-keys button{min-width:17px}
 .r13-instrument .instrument-keys button:active{background:var(--instrument-signal);color:#15211d}
+.trap-bank{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px;border-block:1px solid #53686888;background:linear-gradient(180deg,#263939,#18282b);color:#cce9e3;font:10px/1.2 system-ui,sans-serif}
+.trap-bank-mark{white-space:nowrap;color:var(--instrument-signal);font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.08em}
+.trap-bank label{display:flex;align-items:center;gap:5px;flex:1;min-width:132px}
+.trap-bank label select{width:100%;min-width:0;background:#17242b;color:#e4f3ec;border:1px solid #607c7b;border-radius:4px;padding:4px;font-size:10px}
+.trap-bank button{white-space:nowrap;background:#29423d;border:1px solid #678680;border-radius:4px;color:#d4ede4;padding:5px;font-size:10px}
+.trap-bank small{font-size:9px;color:#bdcec7;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

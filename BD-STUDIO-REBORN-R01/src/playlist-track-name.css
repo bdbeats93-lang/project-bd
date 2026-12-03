@@ -1,0 +1,32 @@
+.track>div.playlist-track-heading:first-child {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  min-width:0;
+  padding:0 6px;
+}
+.playlist-track-heading>.playlist-track-rename,
+.playlist-track-heading>.playlist-track-name-input {
+  min-width:0;
+  flex:1;
+  padding:0 2px;
+  font:inherit;
+  color:inherit;
+  line-height:19px;
+  border-radius:3px;
+}
+.playlist-track-heading>.playlist-track-rename {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:3px;
+  background:transparent;
+  border:1px solid transparent;
+  cursor:pointer;
+  text-align:left;
+}
+.playlist-track-rename span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.playlist-track-rename svg {flex:none;opacity:.65}
+.playlist-track-heading>.playlist-track-rename:hover,
+.playlist-track-rename:focus-visible {border-color:#4c9f8c}
+.playlist-track-heading>.playlist-track-name-input {background:#121a20;border:1px solid #65beaa;outline:none}

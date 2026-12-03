@@ -1,0 +1,14 @@
+.external-instruments .external-directory{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.external-directory>li{padding:9px 10px;display:grid;gap:4px;border:1px solid #3b534d;border-radius:6px;background:#1a2928}
+.external-directory a{font-weight:750;color:#a8f3c7;display:flex;align-items:center;gap:6px;width:fit-content}
+.external-directory a:focus-visible{outline:2px solid #a1ffc2;outline-offset:3px}
+.external-directory small{color:#abc1ba;font:700 9px ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.07em}
+.external-directory span,.external-workflow p{color:#c3d6cf;font-size:12px}
+.external-workflow{border-top:1px solid #3b534d;margin-top:12px;padding:12px 0 0}
+.external-workflow p{margin:5px 0 10px}
+.external-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:8px}
+.external-actions label{display:flex;align-items:center;gap:4px}
+.external-actions select{max-width:145px;background:#162320;color:#ecf8f2;padding:3px 4px;border:1px solid #50726a;border-radius:3px}
+.external-actions small{color:#abc1ba}
+.external-workflow .is-error{color:#ffbcb0}
+@media(max-width:480px){.external-instruments .external-directory{grid-template-columns:1fr}}

@@ -18,7 +18,7 @@ export function PlaylistImport({tracks,onImport,disabled,busy}:{tracks:readonly 
     e.currentTarget.value=''
     if(files.length&&!locked)onImport(files,track,bar*4+beat)
   }}/>
-  <label>Track <select aria-label="Audio import track" disabled={locked} value={track} onChange={e=>setTrack(+e.target.value)}>{tracks.map((label,i)=><option key={label} value={i}>{label}</option>)}</select></label>
+  <label>Track <select aria-label="Audio import track" disabled={locked} value={track} onChange={e=>setTrack(+e.target.value)}>{tracks.map((label,i)=><option key={i} value={i}>{label}</option>)}</select></label>
   <label>Bar <select aria-label="Audio import start bar" disabled={locked} value={bar} onChange={e=>setBar(+e.target.value)}>{bars.map(i=><option key={i} value={i}>{i+1}</option>)}</select></label>
   <label>Beat <select aria-label="Audio import start beat" disabled={locked} value={beat} onChange={e=>setBeat(+e.target.value)}>{beats.map(i=><option key={i} value={i}>{i+1}</option>)}</select></label>
  </section>

@@ -1,5 +1,6 @@
+import {findTrapPatch,trapSources} from './TrapBank'
 export type Instrument = 'BD SYNTH'|'BD KEYS'|'BD 808 LAB'|'BD SAMPLER'
-export type VoiceSettings={instrument:Instrument;wave:OscillatorType;attack:number;decay:number;sustain:number;release:number;cutoff:number;drive:number}
+export type VoiceSettings={instrument:Instrument;wave:OscillatorType;attack:number;decay:number;sustain:number;release:number;cutoff:number;drive:number;presetId?:string}
 export const defaultVoice:VoiceSettings={instrument:'BD KEYS',wave:'triangle',attack:.008,decay:.25,sustain:.45,release:.18,cutoff:6500,drive:0}
 /** A fixed duration is used by sequencer/MIDI preview; null sustains until release. */
 export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:number,duration:number|null,velocity:number,time:number,sample?:AudioBuffer):(() => void)|undefined {
@@ -10,10 +11,13 @@ export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:n
  if(duration!==null){amp.gain.setValueAtTime(sustain,time+duration);amp.gain.linearRampToValueAtTime(0,time+duration+s.release)}
  let input:AudioNode=filter;if(s.drive>0){const sh=ctx.createWaveShaper();const curve=new Float32Array(1024);for(let i=0;i<curve.length;i++){const x=i/511.5-1;curve[i]=Math.tanh(x*(1+s.drive*12))/Math.tanh(1+s.drive*12)}sh.curve=curve;sh.connect(filter);input=sh}
  const sources: AudioScheduledSourceNode[]=[];
+ const patch=findTrapPatch(s.presetId),auxiliary:AudioNode[]=[];
  let ended=false,released=false;
- const cleanup=()=>{ended=true;for(const src of sources)src.disconnect();amp.disconnect();filter.disconnect();if(input!==filter)input.disconnect()};
+ const cleanup=()=>{ended=true;for(const src of sources)src.disconnect();for(const node of auxiliary)node.disconnect();amp.disconnect();filter.disconnect();if(input!==filter)input.disconnect()};
  if(s.instrument==='BD SAMPLER'){
    const src=ctx.createBufferSource();src.buffer=sample!;src.playbackRate.value=2**((pitch-60)/12);src.connect(input);sources.push(src)
+ }else if(patch&&patch.settings.instrument===s.instrument){
+   const layers=trapSources(ctx,input,patch,s,pitch,time);sources.push(...layers.sources);auxiliary.push(...layers.nodes)
  }else{
    const freq=440*2**((pitch-69)/12),osc=ctx.createOscillator();osc.type=s.instrument==='BD 808 LAB'?'sine':s.wave;osc.frequency.value=freq;
    if(s.instrument==='BD 808 LAB'){osc.frequency.setValueAtTime(freq*1.6,time);osc.frequency.exponentialRampToValueAtTime(freq,time+.04)}
@@ -22,6 +26,7 @@ export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:n
      const harmonic=ctx.createOscillator(),g=ctx.createGain();harmonic.type='sine';harmonic.frequency.value=freq*2;g.gain.setValueAtTime(.25,time);g.gain.exponentialRampToValueAtTime(.001,time+Math.min(.3,duration??.3));harmonic.connect(g);g.connect(input);harmonic.onended=()=>g.disconnect();sources.push(harmonic)
    }
  }
+ if(!sources.length){cleanup();return}
  sources[0].onended=cleanup;
  for(const src of sources){src.start(time);if(duration!==null)src.stop(time+duration+s.release+.01)}
  if(duration!==null)return;

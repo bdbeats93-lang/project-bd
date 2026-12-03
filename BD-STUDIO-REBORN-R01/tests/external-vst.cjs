@@ -4,7 +4,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { APP_URL, resolveAsset } = require('../electron/app-protocol.cjs')
 const fs = require('node:fs/promises')
-const { validateRenderInput, trustedFrame, renderAudio } = require('../electron/vst-render.cjs')
+const { validateRenderInput, trustedFrame, renderAudio, renderInstrument, validateInstrumentInput } = require('../electron/vst-render.cjs')
 
 test('bounds and validates untrusted renderer payloads', () => {
   const valid = { audio: new Uint8Array(8), channels: 2, sampleRate: 44100 }
@@ -69,4 +69,36 @@ test('real VST3 effects alter the signal and return the input length', { skip: !
   const diff = Math.sqrt(rendered.reduce((sum, v, i) => sum + (v - samples[i]) ** 2, 0) / rendered.length)
   assert.ok(rms > 0.001 && diff > 0.001, `rms=${rms}; difference=${diff}`)
   console.log(`VST3 measured RMS=${rms.toFixed(5)}, RMS difference=${diff.toFixed(5)}, ${frames} stereo frames`)
+})
+
+const instrumentPhrase = {bpm:140,tail:1.5,notes:[
+  {pitch:48,step:0,length:4,velocity:85},
+  {pitch:55,step:0,length:4,velocity:75},
+  {pitch:53,step:4.5,length:6,velocity:92},
+]}
+test('instrument request bounds and returned stereo PCM length', async () => {
+  for (const bad of [{notes:[]},{bpm:39},{tail:Infinity},{notes:[{pitch:128,step:0,length:4,velocity:80}]},
+       {notes:[{pitch:54,step:63,length:2,velocity:80}]},{notes:[{pitch:54,step:0,length:0,velocity:80}]}]) {
+    assert.throws(() => validateInstrumentInput({...instrumentPhrase,...bad}))
+  }
+  let fixturePath
+  const result = await renderInstrument('/fixture.vst3',instrumentPhrase,async ([mode,plugin,input,output,frames,rate]) => {
+    fixturePath=input
+    assert.equal(mode,'--instrument')
+    assert.equal(plugin,'/fixture.vst3')
+    assert.equal(rate,'48000')
+    assert.deepEqual(JSON.parse(await fs.readFile(input,'utf8')),instrumentPhrase)
+    await fs.writeFile(output,Buffer.alloc(+frames*8))
+  })
+  assert.equal(result.audio.byteLength,Math.ceil((10.5*15/140+1.5)*48000)*8)
+  await assert.rejects(fs.access(fixturePath), {code:'ENOENT'})
+})
+test('real VST3 instrument renders a stereo note phrase', {skip:!process.env.BD_TEST_INSTRUMENT}, async () => {
+  const {audio,sampleRate}=await renderInstrument(process.env.BD_TEST_INSTRUMENT,instrumentPhrase)
+  const pcm=new Float32Array(audio.buffer,audio.byteOffset,audio.byteLength/4)
+  assert.equal(sampleRate,48000)
+  assert.ok(pcm.every(Number.isFinite))
+  const rms=Math.sqrt(pcm.reduce((sum,n)=>sum+n*n,0)/pcm.length)
+  assert.ok(rms>.001 && rms<1,`RMS ${rms}`)
+  console.log(`VST3 instrument ${(pcm.length/2/sampleRate).toFixed(3)}s stereo RMS=${rms.toFixed(5)}`)
 })

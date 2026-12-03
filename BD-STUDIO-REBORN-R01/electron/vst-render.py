@@ -1,4 +1,5 @@
-"""Isolated subprocess for rendering a user-approved native VST3 audio effect."""
+"""Isolated subprocess for rendering a user-approved native VST3 instrument or audio effect."""
+import json
 import sys
 
 try:
@@ -28,5 +29,40 @@ def main():
         result[:, :signal.shape[1]].tofile(file)
 
 
+def render_instrument():
+    plugin_path, source, destination, frames, sample_rate = sys.argv[2:]
+    frames, sample_rate = int(frames), int(sample_rate)
+    with open(source, encoding="utf-8") as file:
+        clip = json.load(file)
+    plugin = load_plugin(plugin_path)
+    if not plugin.is_instrument:
+        sys.exit(3)
+    # A MIDI pitch/channel has one note gate; close earlier overlapping notes before retrigger.
+    onsets = {}
+    for note in clip["notes"]:
+        p = note["pitch"]
+        start = round(note["step"] * 15 * sample_rate / clip["bpm"])
+        end = max(start + 1, round((note["step"] + note["length"]) * 15 * sample_rate / clip["bpm"]))
+        velocity = max(1, round(note["velocity"] * 127 / 100))
+        prev = onsets.get((p, start), (0, 0))
+        onsets[p, start] = (max(end, prev[0]), max(velocity, prev[1]))
+    events = []
+    last = {}
+    for (p, start), (end, velocity) in sorted(onsets.items(), key=lambda entry: (entry[0][0], -entry[0][1])):
+        events += [(start, 0x90, p, velocity), (min(end, last.get(p, frames)), 0x80, p, 0)]
+        last[p] = start
+    messages = [([status, pitch, velocity], frame / sample_rate)
+                for frame, status, pitch, velocity in sorted(events)]
+    # Extra second lets latency-compensated plugs flush even when tail is set to zero.
+    result = np.asarray(plugin.process(messages, (frames + sample_rate) / sample_rate,
+                                       sample_rate, num_channels=2, buffer_size=512), dtype="<f4")
+    if result.ndim != 2 or result.shape[0] != 2 or result.shape[1] < frames or not np.isfinite(result).all():
+        raise ValueError("Invalid instrument output")
+    if np.max(np.abs(result[:, :frames])) < 1e-6:
+        sys.exit(4)
+    with open(destination, "xb") as file:
+        result[:, :frames].tofile(file)
+
+
 if __name__ == "__main__":
-    main()
+    render_instrument() if sys.argv[1:2] == ["--instrument"] else main()

@@ -1,3 +1,4 @@
+import {findTrapPatch} from './TrapBank'
 import {hasPitchStretch,prepareStretch,readyStretch} from './PitchStretch'
 import {createPatternTimeline,patternSteps,type PatternClip,type TimelinePattern} from './PatternTimeline'
 import {pitchedSampleBuffer,playPitchedSample,preparePitchedSample,type PitchedSampleSettings} from './PitchedSample'
@@ -18,6 +19,7 @@ export type DrumChannel = PitchedSampleSettings & {
   steps: boolean[]
   sample?: AudioBuffer
   sampleName?: string
+  instrumentPresetId?: string
 }
 
 export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;playbackRate?:number;muted?:boolean;preservePitch?:boolean;sourceBpm?:number;syncTempoBpm?:number}
@@ -206,6 +208,8 @@ export class AudioEngine {
       src.buffer = channel.sample; gain.gain.value = channel.volume / 100
       src.connect(gain); gain.connect(this.bus(channel.id)); src.start(time); return
     }
+    const patch=findTrapPatch(channel.instrumentPresetId)
+    if(patch){voice(ctx,this.bus(channel.id),{...patch.settings,presetId:patch.id},60,.28,channel.volume,time);return}
     triggerFactoryVoice(ctx,channel,time,this.bus(channel.id))
   }
   private pitchedChannels(){
@@ -295,10 +299,15 @@ export class AudioEngine {
     voice(this.context,this.bus("keys"),musicalStep===undefined?this.instrument:this.instrumentAt(musicalStep),pitch,duration,velocity,time,this.instrumentSample)
   }
   async preparePitchedSamples(channels:DrumChannel[]){
-   await Promise.all(channels.map(preparePitchedSample))
+   await Promise.all(channels.filter(c=>c.sample||!findTrapPatch(c.instrumentPresetId)).map(preparePitchedSample))
   }
   playChannelNote(channel:DrumChannel,pitch:number,duration:number,velocity:number,time:number,muted=false){
    if(!this.context||!this.master||muted||channel.muted)return
+   const patch=channel.sample?undefined:findTrapPatch(channel.instrumentPresetId)
+   if(patch){
+    voice(this.context,this.bus(channel.id),{...patch.settings,presetId:patch.id},pitch,duration,velocity*channel.volume/100,time)
+    return
+   }
    const buffer=pitchedSampleBuffer(channel);if(!buffer)return
    const source=playPitchedSample(this.context,this.bus(channel.id),buffer,channel,pitch,duration,velocity,time)
    if(!source)return
@@ -307,7 +316,7 @@ export class AudioEngine {
   }
   async previewChannelNote(channel:DrumChannel,pitch:number,velocity=80,duration=.3){
    const ctx=await this.initialize()
-   await preparePitchedSample(channel)
+   if(channel.sample||!findTrapPatch(channel.instrumentPresetId))await preparePitchedSample(channel)
    // An editor key is an explicit audition, even while the sequence row is muted.
    this.playChannelNote({...channel,muted:false},pitch,duration,velocity,ctx.currentTime+.01)
   }
@@ -324,6 +333,11 @@ export class AudioEngine {
   }
   endComputerNote(code:string){const note=this.computerNotes.get(code);this.computerNotes.delete(code);note?.release?.()}
   releaseComputerNotes(){for(const code of this.computerNotes.keys())this.endComputerNote(code)}
+  async previewInstrument(settings:VoiceSettings){
+    const ctx=await this.initialize(),start=ctx.currentTime+.025
+    const events=settings.instrument==='BD 808 LAB'?[[48,0,.24],[48,.35,.17],[51,.62,.23]]:[[60,0,.49],[63,.075,.49],[67,.15,.49]]
+    for(const [pitch,offset,length] of events)voice(ctx,this.bus('keys'),settings,pitch,length,72,start+offset,this.instrumentSample)
+  }
   async previewNote(pitch: number) { const ctx = await this.initialize(); this.playNote(pitch,.3,80,ctx.currentTime+.01) }
   async previewTone(frequency = 440, duration = 0.45) {
     const context = await this.initialize(); const osc = context.createOscillator(); const gain = context.createGain()

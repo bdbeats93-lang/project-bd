@@ -1,5 +1,6 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, net } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, protocol, net, shell } = require('electron')
 const path = require('node:path')
+const officialInstrumentUrls = new Set(require('../src/external-instruments.json').map(plugin=>plugin.url))
 const { attachVstHost } = require('./vst-render.cjs')
 
 const {SCHEME, APP_URL, registerLocalApp} = require('./app-protocol.cjs')
@@ -18,7 +19,10 @@ const createWindow = () => {
       preload: path.join(__dirname, 'preload.cjs')
     }
   })
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.setWindowOpenHandler(({url}) => {
+    if (officialInstrumentUrls.has(url)) void shell.openExternal(url).catch(() => {})
+    return { action: 'deny' }
+  })
   win.webContents.on('will-navigate', event => event.preventDefault())
   attachVstHost({ win, ipcMain, dialog, dev })
   if (dev) win.loadURL('http://127.0.0.1:5173')

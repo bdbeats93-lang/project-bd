@@ -19,7 +19,7 @@ BD_STUDIO_PYTHON="$PWD/.venv-vst/bin/python" npm run desktop
 2. Clica **Choose VST3 effect**, escolhe o pacote **.vst3** e aprova a execução apenas se confiares no fornecedor.
 3. Clica **Render as new take**. A nova tomada aparece na mesma posição e passa pelo mesmo canal do Mixer; a original fica guardada e silenciada. **Undo** restaura o estado anterior. O processamento lê apenas a região selecionada do ficheiro, antes dos ajustes de ganho, modo de esticamento e efeitos do Mixer.
 
-O suporte desta prévia é para efeitos com parâmetros padrão, mono/estéreo, até 180 segundos e 64 MiB. Não abre a interface do plug-in, não hospeda instrumentos MIDI, não processa inserts ao vivo, e não carrega VST2, AU ou CLAP. Caudas de reverb/delay fora do fim do clipe não aumentam o seu comprimento. Um plug-in pode ser incompatível ou precisar de ativação no seu próprio aplicativo/DAW. O processamento BD STUDIO não faz uploads nem downloads; o binário de terceiros roda com os privilégios do teu utilizador e **não** está isolado a nível de segurança, pelo que o fornecedor do efeito tem de ser confiável.
+Este modo de efeitos aceita efeitos com parâmetros padrão, mono/estéreo, até 180 segundos e 64 MiB. Não abre a interface do plug-in, não toca instrumentos MIDI ao vivo, não processa inserts ao vivo, e não carrega VST2, AU ou CLAP. Caudas de reverb/delay fora do fim do clipe não aumentam o seu comprimento. Um plug-in pode ser incompatível ou precisar de ativação no seu próprio aplicativo/DAW. O processamento BD STUDIO não faz uploads nem downloads; o binário de terceiros roda com os privilégios do teu utilizador e **não** está isolado a nível de segurança, pelo que o fornecedor do efeito tem de ser confiável.
 
 Se faltar o Pedalboard, confirma que instalaste no mesmo Python definido em `BD_STUDIO_PYTHON`. O [Pedalboard](https://spotify.github.io/pedalboard/reference/pedalboard.html#pedalboard.VST3Plugin) é instalado separadamente. Biblioteca web, navegador e desktop têm armazenamento local separado; exporta e abre o ficheiro de projeto para mover trabalho entre instalações.
 
@@ -32,3 +32,9 @@ BD_STUDIO_PYTHON=/caminho/python BD_TEST_VST3=/caminho/Efeito.vst3 node --test t
 ```
 
 Verificado no Linux x86_64 com Pedalboard 0.9.26 e o [CHOW Tape Model VST3 usado no teste do Pedalboard](https://github.com/spotify/pedalboard/tree/master/tests/plugins/effect/Linux/CHOWTapeModel.vst3), [GPLv3](https://github.com/jatinchowdhury18/AnalogTapeModel). O plug-in de teste não faz parte deste repositório, e o teste não substitui a validação do seletor nativo e reprodução na edição macOS.
+
+## Instrumentos VST3 (renderização offline)
+
+A partir de **TOOLS → External instruments…**, o desktop pode transformar as notas audíveis do Piano Roll ativo num novo clip estéreo (48 kHz). Seleciona o VST3 pelo seletor nativo, aprova apenas um binário que reconheces, escolhe a pista/barra e clica **Render to Playlist**. O áudio original ou MIDI não é substituído. Este fluxo usa o timbre que o instrumento carrega por defeito, sem editor, seleção de presets ou execução ao vivo. Renderiza até 16 beats de notas, com cauda de 0, 1,5 ou 4 segundos (som além da Playlist é cortado). Um plug-in que inicia sem timbre ou não esteja autorizado pode produzir silêncio; a aplicação não adiciona um clip silencioso.
+
+Os instrumentos Waves Flow Motion, Surge XT, Vital e reFX NEXUS5 não são distribuídos com o programa. Os links no catálogo vão para as páginas oficiais; não instalamos nem ativamos licenças de terceiros. Para usar qualquer preset num host compatível, incluindo no navegador, exporta **Piano Roll MIDI**, produz o som no teu DAW desktop e importa o **WAV** na Playlist. A compatibilidade direta com um plug-in individual não é garantida.

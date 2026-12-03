@@ -1,0 +1,93 @@
+import {useEffect,useRef,useState} from 'react'
+import {Disc3,ExternalLink,X} from 'lucide-react'
+import type {PluginSelection} from './ExternalVst'
+import type {Note} from './PianoRoll'
+import directory from './external-instruments.json'
+import './external-instruments.css'
+
+type Props={
+ onClose:()=>void
+ onMidi:()=>void
+ onImport:()=>void
+ onRendered:(name:string,buffer:AudioBuffer,track:number,bar:number)=>void
+ notes:readonly Note[]
+ bpm:number
+ tracks:readonly string[]
+}
+
+export function ExternalInstruments({onClose,onMidi,onImport,onRendered,notes,bpm,tracks}:Props) {
+ const dialog=useRef<HTMLDialogElement>(null)
+ const [plugin,setPlugin]=useState<PluginSelection|null>(null)
+ const [track,setTrack]=useState(7),[bar,setBar]=useState(0),[tail,setTail]=useState(1.5)
+ const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ const available=window.bdVst
+ const playable=notes.filter(n=>!n.muted&&n.velocity>0)
+ const close=()=>{if(!busy){dialog.current?.close();onClose()}}
+ useEffect(()=>{
+  const panel=dialog.current
+  const origin=document.querySelector<HTMLElement>('.menu button[aria-controls="studio-menu"]:nth-child(7)')
+  panel?.showModal()
+  return ()=>{if(panel?.open)panel.close();if(document.activeElement===document.body)origin?.focus()}
+ },[])
+ const pick=async()=>{
+  if(!available||busy)return
+  setBusy(true);setError('')
+  try{
+   const selected=await available.choose('instrument')
+   if(selected){if('error' in selected)setError(selected.error);else setPlugin(selected)}
+  }catch{setError('The desktop plug-in picker could not open.')}
+  finally{setBusy(false)}
+ }
+ const bounce=async()=>{
+  if(!available?.renderInstrument||!plugin||busy||!playable.length)return
+  setBusy(true);setError('')
+  try{
+   const result=await available.renderInstrument(plugin.id,{notes:playable.map(({pitch,step,length,velocity})=>({pitch,step,length,velocity})),bpm,tail})
+   if('error' in result)throw new Error(result.error)
+   if(result.sampleRate!==48000||result.audio.byteLength%8||result.audio.byteLength<8||result.audio.byteLength>16*1024*1024)throw new Error('Invalid instrument render.')
+   const samples=new Float32Array(result.audio.slice().buffer)
+   if(!samples.every(Number.isFinite))throw new Error('Invalid instrument samples.')
+   const frames=samples.length/2,buffer=new AudioBuffer({numberOfChannels:2,length:frames,sampleRate:result.sampleRate})
+   buffer.copyToChannel(samples.subarray(0,frames),0)
+   buffer.copyToChannel(samples.subarray(frames),1)
+   onRendered(plugin.name,buffer,track,bar)
+  }catch(problem){setError(problem instanceof Error?problem.message:'The VST3 render failed.')}
+  finally{setBusy(false)}
+ }
+ return <dialog ref={dialog} className="project-vault-dialog external-instruments" aria-labelledby="external-instrument-heading" onCancel={e=>{e.preventDefault();close()}}>
+  <header className="project-vault-header"><div><p>BD STUDIO · PRODUCER TOOLS</p><h2 id="external-instrument-heading"><Disc3 size={22}/> External instruments</h2></div>
+   <button type="button" className="project-vault-close" aria-label="Close External instruments" onClick={close} disabled={busy}><X size={18}/></button>
+  </header>
+  <div className="project-vault-body">
+   <p className="project-vault-intro">These third-party plug-ins are not included. Install and license them separately from their developers.</p>
+   <ul className="external-directory">{directory.map(plugin=><li key={plugin.name}>
+    <a href={plugin.url} target="_blank" rel="noopener noreferrer">{plugin.name}<ExternalLink size={12}/></a>
+    <small>{plugin.edition}</small><span>{plugin.sound}</span>
+   </li>)}</ul>
+   {available?.renderInstrument&&<section className="external-workflow" aria-label="Desktop instrument render">
+    <strong>Desktop · print Piano Roll to audio</strong>
+    <p>Renders the current Piano Roll through the installed VST3’s default patch. No live insert or plug-in editor. Original notes stay editable.</p>
+    <div className="external-actions">
+     <button type="button" onClick={()=>void pick()} disabled={busy}>{plugin?'Change VST3 instrument':'Choose VST3 instrument'}</button>
+     {plugin&&<small>{plugin.name}</small>}
+    </div>
+    <div className="external-actions">
+     <label>Track <select aria-label="VST3 destination track" disabled={busy} value={track} onChange={e=>setTrack(+e.target.value)}>{tracks.map((label,i)=><option key={i} value={i}>{label}</option>)}</select></label>
+     <label>Bar <select aria-label="VST3 destination bar" disabled={busy} value={bar} onChange={e=>setBar(+e.target.value)}>{Array.from({length:16},(_,i)=><option key={i} value={i}>{i+1}</option>)}</select></label>
+     <label>Tail <select aria-label="VST3 effect tail" disabled={busy} value={tail} onChange={e=>setTail(+e.target.value)}>{[0,1.5,4].map(t=><option key={t} value={t}>{t} s</option>)}</select></label>
+     <button type="button" className="project-vault-primary" disabled={busy||!plugin||!playable.length} onClick={()=>void bounce()}>{busy?'Working…':'Render to Playlist'}</button>
+    </div>
+    {error&&<p className="is-error" role="alert">{error}</p>}
+   </section>}
+   <section className="external-workflow" aria-label="External instrument MIDI and WAV workflow">
+    <strong>{available?'Use a specific patch in another DAW':'Browser · MIDI out, WAV back in'}</strong>
+    <p>{!available?'The browser cannot load VST3 instruments. ':''}Export the active Piano Roll as MIDI, play it through the plug-in in a compatible desktop DAW at {bpm} BPM, then import its WAV here.</p>
+    <div className="external-actions">
+     <button type="button" onClick={onMidi} disabled={busy||!playable.length}>Export Piano Roll MIDI</button>
+     <button type="button" onClick={()=>{close();onImport()}} disabled={busy}>Go to Playlist import</button>
+     {!playable.length&&<small>Add notes in the Piano Roll to export MIDI.</small>}
+    </div>
+   </section>
+  </div>
+ </dialog>
+}

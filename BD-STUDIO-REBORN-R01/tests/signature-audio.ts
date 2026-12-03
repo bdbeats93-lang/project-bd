@@ -1,3 +1,5 @@
+import {trapBank} from '../src/audio/TrapBank'
+import {voice} from '../src/audio/Instruments'
 import {decodeExternalSound,externalLibrarySounds} from '../src/audio/ExternalBank'
 import {appendVocalChain,vocalChains} from '../src/VocalChainPresets'
 import {followProjectTempo,restoreLibraryLoopTempo,syncLibraryLoop} from '../src/audio/LoopTempo'
@@ -93,6 +95,31 @@ const tests:Record<string,()=>Promise<void>>={
   const chain=vocalChains[2],slots=appendVocalChain([first,null],chain)
   assert(slots?.[0]===first&&slots?.[3]?.kind==='vocalDouble'&&slots?.[5]?.kind==='reverb','Existing filter must be unchanged and preset order kept')
   assert(appendVocalChain(Array.from({length:8},()=>first),chain)===null,'Must not write a partial chain')
+ },
+ 'Trap Atlas synthesizes eight audible, distinct patches and a true sub octave':async()=>{
+  const results=[]
+  for(const patch of trapBank){
+   const ctx=new OfflineAudioContext(2,rate*2,rate)
+   voice(ctx,ctx.destination,{...patch.settings,presetId:patch.id},60,.68,90,0)
+   const output=await ctx.startRendering(),left=output.getChannelData(0),right=output.getChannelData(1)
+   assert(rms(left,.08,.56)>.01,patch.name+' should be audible')
+   results.push([rms(left,.08,.23),rms(left,.27,.54),rms(left,.82,1)].map(n=>n.toFixed(5)).join('/'))
+   if(patch.id==='glass-sub')assert(Math.abs(frequency(left,.21,.56)-130.8128)<.4,'Sub uses an actual low octave')
+   if(patch.group==='Pads')assert(left.some((n,i)=>Math.abs(n-right[i])>.015),'Pad should have stereo differences')
+  }
+  assert(new Set(results).size===8,'All eight patches must render distinct signals')
+ },
+ 'Two Rack synth presets layer in same pattern and route to separate WAV stems':async()=>{
+  const engine=new AudioEngine()
+  const patterns=[{id:'piano-bass',notes:[{pitch:60,step:0,length:6,velocity:90,channelId:'atlas-piano'},{pitch:48,step:0,length:6,velocity:90,channelId:'atlas-bass'}],channels:[
+   {id:'atlas-piano',name:'Ember Felt',instrumentPresetId:'ember-felt',volume:88,muted:false,steps:Array(16).fill(false)},
+   {id:'atlas-bass',name:'Glass Sub',instrumentPresetId:'glass-sub',volume:88,muted:false,steps:Array(16).fill(false)},
+  ]}]
+  engine.setArrangement(true,patterns,[{track:0,bar:0,pattern:'piano-bass'}])
+  const mix=await engine.renderWav(rate,0),bass=await engine.renderWav(rate,0,'atlas-bass'),piano=await engine.renderWav(rate,0,'atlas-piano')
+  const m=mix.getChannelData(0),a=piano.getChannelData(0),b=bass.getChannelData(0)
+  assert(bin(m,261.63,.18,.58)>.015&&bin(m,65.41,.18,.58)>.015,'Both rack patches must be heard simultaneously')
+  assert(bin(a,261.63,.18,.58)>bin(a,65.41,.18,.58)*6&&bin(b,65.41,.18,.58)>bin(b,261.63,.18,.58)*6,'Each rack patch must render to its own mixer stem')
  },
  'TITAN makeup gain changes actual rendered signal':async()=>{
   const base={kind:'compressor',enabled:true,amount:50,ratio:1} as const
