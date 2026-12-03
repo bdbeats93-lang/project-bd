@@ -1,0 +1,4 @@
+# BD STUDIO — Rebuild foundation
+React / TypeScript / Vite source. Compact graphite dock with simultaneous browser, arrangement grid, rack and mixer. File menu creates empty projects, opens and downloads JSON, Save As renames. Samples are not embedded. Rack playback and volume controls reuse phase 2 engine. Arrangement and effect slots are visual foundations only; piano roll, movable windows, recording, MIDI, Tone.js, AudioWorklet, IndexedDB and exports are not implemented here. Vertical rack splitter and mixer visibility are available. npm dependencies could not be downloaded in the build environment; compilation and browser runtime are unverified.
+
+For Vercel: upload contents to repository root, select Vite, build `npm run build`, output `dist`. Do not mix with older standalone HTML. For local development: npm install; npm run dev.
