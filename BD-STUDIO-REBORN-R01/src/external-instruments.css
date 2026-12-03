@@ -16,3 +16,9 @@
 .external-search{display:grid;gap:4px;margin:0 0 9px;color:#c3d6cf;font-size:12px}
 .external-search input{appearance:none;width:100%;border:1px solid #50726a;border-radius:4px;background:#162320;color:#ecf8f2;padding:6px 8px;font:inherit}
 .external-search input:focus-visible{outline:2px solid #a1ffc2;outline-offset:2px}
+
+.installed-vst{padding:9px 0;margin-bottom:8px;border-block:1px solid #3b534d}
+.installed-vst ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:5px;margin:7px 0 0;max-height:160px;overflow:auto}
+.installed-vst li{min-width:0}
+.installed-vst li button{display:flex;justify-content:space-between;align-items:center;text-align:left;overflow-wrap:anywhere;width:100%;gap:7px}
+.installed-vst small{color:#abc1ba}

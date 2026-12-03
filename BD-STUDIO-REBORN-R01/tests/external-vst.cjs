@@ -44,6 +44,43 @@ test('local app protocol serves only files inside dist', async () => {
   } finally { await fs.rm(workspace, {recursive:true,force:true}) }
 })
 
+test('installed scan lists native packages only and selection still requires OS confirmation', async () => {
+  const { discoverVst3 } = require('../electron/vst-library.cjs')
+  const { attachVstHost } = require('../electron/vst-render.cjs')
+  const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'bd-plugs-')))
+  try {
+    const installed = path.join(dir,'vendor','Installed Synth.vst3')
+    await fs.mkdir(path.join(installed,'Contents','MacOS'),{recursive:true})
+    await fs.mkdir(path.join(dir,'Fake.vst3'))
+    await fs.symlink(installed,path.join(dir,'Alias.vst3'),'dir')
+    const folders = [{root:dir,scope:'User'}]
+    const results = await discoverVst3(folders)
+    assert.deepEqual(results,[{path:installed,name:'Installed Synth',scope:'User'}])
+    let confirmed = 0, allow = false
+    const handlers = new Map(), frame = {url:APP_URL}, wc = {mainFrame:frame}, events = {}
+    attachVstHost({win:{webContents:wc,on:(name,fn)=>events[name]=fn},dev:false,discover:()=>discoverVst3(folders),
+      ipcMain:{handle:(name,fn)=>handlers.set(name,fn),removeHandler:name=>handlers.delete(name)},
+      dialog:{showMessageBox:async(_win,opts)=>{confirmed++;assert.match(opts.message,/Installed Synth/);return {response:allow?1:0}}}
+    })
+    const event = {sender:wc,senderFrame:frame}
+    const scan = handlers.get('bd:vst:scan-installed'), choose = handlers.get('bd:vst:choose')
+    assert.deepEqual(await scan({...event,senderFrame:{url:'https://example.com'}}),[])
+    const [found] = await scan(event)
+    assert.deepEqual(Object.keys(found).sort(),['id','name','scope'])
+    assert.equal(found.name,'Installed Synth')
+    assert.ok((await choose(event,'instrument',installed)).error)
+    assert.equal(confirmed,0)
+    assert.equal(await choose(event,'instrument',found.id),null)
+    allow = true
+    assert.equal((await choose(event,'instrument',found.id)).name,'Installed Synth')
+    assert.equal(confirmed,2)
+    await scan(event)
+    assert.ok((await choose(event,'instrument',found.id)).error)
+    events.closed()
+    assert.equal(handlers.size,0)
+  } finally { await fs.rm(dir,{recursive:true,force:true}) }
+})
+
 test('verifies output byte count and removes temporary audio on failure', async () => {
   let inputPath
   await assert.rejects(renderAudio('/fixture.vst3', { audio: new Uint8Array(8), channels: 2, sampleRate: 44100 }, async (args) => {

@@ -923,7 +923,20 @@ function App() {
  {instrumentPatternOpen&&pianoChannel&&<InstrumentPatternSend instrument={pianoChannel.name} tracks={trackLabels}
  suggestedTrack={Math.max(0,trackLabels.findIndex((_,i)=>!clips.some(c=>c.track===i)&&!playlistAudio.some(c=>c.track===i)))}
  bars={pianoSendBars} onClose={()=>setInstrumentPatternOpen(false)} onSend={sendInstrumentPattern}/>}
- {externalInstrumentsOpen&&<ExternalInstruments onClose={()=>setExternalInstrumentsOpen(false)} onMidi={exportMidi} notes={pianoNotes} bpm={bpm} tracks={trackLabels} onImport={()=>{
+ {externalInstrumentsOpen&&<ExternalInstruments canAddSample={channels.length<32} onSample={(pluginName,buffer)=>{
+  if(externalInstrumentGeneration.current!==projectGeneration.current||recordingPhase.current!=='idle')throw Error('Project changed or is recording. The instrument sample was not added.')
+  if(channels.length>=32)throw Error('Channel Rack is full (32 channels).')
+  const id=crypto.randomUUID(),base=pluginName+' · Sample'
+  stop()
+  setChannels(old=>{
+   if(old.length>=32)return old
+   let name=base
+   for(let n=2;old.some(c=>c.name===name);n++)name=base+' '+n
+   return [...old,{id,name,sample:buffer,sampleName:base,sampleRootPitch:60,volume:80,muted:false,steps:Array<boolean>(old[0]?.steps.length??16).fill(false)}]
+  })
+  setExternalInstrumentsOpen(false);selectRackChannel(id);setRackOpen(true);setPianoTarget(id);setActivePanel('Piano Roll')
+  showToast(pluginName+' sampled to Rack. Play or write notes in its Piano Roll.')
+ }} onClose={()=>setExternalInstrumentsOpen(false)} onMidi={exportMidi} notes={pianoNotes} bpm={bpm} tracks={trackLabels} onImport={()=>{
   setActivePanel('Playlist')
   requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('.playlist-import button')?.focus())
  }} onRendered={(pluginName,buffer,track,startBar)=>{

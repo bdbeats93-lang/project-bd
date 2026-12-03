@@ -9,7 +9,8 @@ with sync_playwright() as pw:
   p=b.new_page(viewport={'width':1440,'height':1000},accept_downloads=True)
   errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   if desktop:
-   p.add_init_script("""window.bdVst={ choose:async kind=>({id:'local-choice',name:'Test instrument',kind}),
+   p.add_init_script("""window.bdVst={ scanInstalled:async()=>[{id:'test-candidate',name:'Test instrument',scope:'System'}],
+     choose:async (kind,candidate)=>{window.chosenCandidate=candidate;return {id:'local-choice',name:'Test instrument',kind}},
      renderInstrument:async (id, request)=>{
       window.lastNoteRender={id,request}
       const count=24000,pcm=new Float32Array(count*2)
@@ -45,6 +46,15 @@ with sync_playwright() as pw:
  if environ.get('BD_EXTERNAL_SCREEN'): p.screenshot(path=environ['BD_EXTERNAL_SCREEN'])
  dialog.get_by_role('button',name='Go to Playlist import').click()
  expect(p.get_by_role('button',name='Import audio / samples')).to_be_focused()
+ assert not errors,errors
+ p.close()
+ p,dialog,errors=setup(True)
+ dialog.get_by_role('button',name='Scan installed VST3').click()
+ dialog.get_by_role('list',name='Installed VST3 plug-ins').get_by_role('button',name='Test instrument System').click()
+ assert p.evaluate('window.chosenCandidate')=='test-candidate'
+ dialog.get_by_role('button',name='Sample to Rack').click()
+ expect(p.get_by_label('Piano Roll sound').locator('option:checked')).to_contain_text('Test instrument · Sample')
+ assert p.evaluate('window.lastNoteRender.request.notes[0].pitch')==60
  assert not errors,errors
  p.close()
  p,dialog,errors=setup(True)

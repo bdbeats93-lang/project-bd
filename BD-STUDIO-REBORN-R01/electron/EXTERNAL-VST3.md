@@ -38,3 +38,11 @@ Verificado no Linux x86_64 com Pedalboard 0.9.26 e o [CHOW Tape Model VST3 usado
 A partir de **TOOLS → External instruments…**, o desktop pode transformar as notas audíveis do Piano Roll ativo num novo clip estéreo (48 kHz). Seleciona o VST3 pelo seletor nativo, aprova apenas um binário que reconheces, escolhe a pista/barra e clica **Render to Playlist**. O áudio original ou MIDI não é substituído. Este fluxo usa o timbre que o instrumento carrega por defeito, sem editor, seleção de presets ou execução ao vivo. Renderiza até 16 beats de notas, com cauda de 0, 1,5 ou 4 segundos (som além da Playlist é cortado). Um plug-in que inicia sem timbre ou não esteja autorizado pode produzir silêncio; a aplicação não adiciona um clip silencioso.
 
 Os instrumentos Waves Flow Motion, Surge XT, Vital e reFX NEXUS5 não são distribuídos com o programa. Os links no catálogo vão para as páginas oficiais; não instalamos nem ativamos licenças de terceiros. Para usar qualquer preset num host compatível, incluindo no navegador, exporta **Piano Roll MIDI**, produz o som no teu DAW desktop e importa o **WAV** na Playlist. A compatibilidade direta com um plug-in individual não é garantida.
+
+### VST3 instalados no Mac
+
+Em **TOOLS → External instruments… → Scan installed VST3**, o desktop lista os pacotes nas pastas VST3 do sistema e do utilizador. A procura não executa plug-ins; a seleção pede confirmação nativa. Se não aparecer, escolhe o ficheiro `.vst3` manualmente. Os resultados da pesquisa podem incluir efeitos; apenas um instrumento pode renderizar notas.
+
+- **Render to Playlist** transforma o Piano Roll em áudio, preservando as notas.
+- **Sample to Rack** grava uma nota C4 do timbre inicial e adiciona-a como canal Sampler tocável. Um sample não é um insert VST ao vivo; ao transpor, muda também a velocidade do áudio.
+- No Mac de validação, OB-Xf produziu áudio. Decent Sampler abriu como instrumento, mas a instância padrão não trouxe um piano carregado e não devolveu áudio. Para usar uma biblioteca própria, carrega-a numa DAW com editor VST3, exporta um WAV e importa-o no BD Studio. A edição web não acede às pastas locais de plug-ins.

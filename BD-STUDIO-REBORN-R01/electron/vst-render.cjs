@@ -5,6 +5,7 @@ const path = require('node:path')
 const { APP_URL } = require('./app-protocol.cjs')
 const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = require('node:fs').constants
 const { randomUUID } = require('node:crypto')
+const { discoverVst3 } = require('./vst-library.cjs')
 
 const hostEnvKeys = ['PATH', 'Path', 'HOME', 'USERPROFILE', 'SystemRoot', 'WINDIR', 'APPDATA', 'LOCALAPPDATA', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XAUTHORITY']
 const hostEnv = Object.fromEntries(hostEnvKeys.filter(key=>process.env[key]).map(key=>[key, process.env[key]]))
@@ -109,29 +110,50 @@ async function renderAudio(pluginPath, request, host = runHost) {
   } finally { await fs.rm(dir, { recursive: true, force: true }) }
 }
 
-function attachVstHost({ win, ipcMain, dialog, dev }) {
-  const pluginSession = new Map()
+function attachVstHost({ win, ipcMain, dialog, dev, discover = discoverVst3 }) {
+  const pluginSession = new Map(), candidates = new Map()
+  let scanning = false
   let busy = false
   let choosing = false
   const allowed = event => event.sender === win.webContents && trustedFrame(event.senderFrame, win.webContents, dev)
   const handlers = {
-    'bd:vst:choose': async (event, kind) => {
+    'bd:vst:scan-installed': async event => {
+      if (!allowed(event) || scanning || choosing || busy) return []
+      scanning = true
+      try {
+        const found = await discover()
+        candidates.clear()
+        return found.map(({path:canonical,name,scope})=>{
+          const id = randomUUID()
+          candidates.set(id,canonical)
+          return {id,name,scope}
+        })
+      } finally { scanning = false }
+    },
+    'bd:vst:choose': async (event, kind, candidateId) => {
       const type = kind === 'instrument' ? 'instrument' : 'effect'
-      if (!allowed(event) || busy || choosing) return null
+      if (!allowed(event) || busy || choosing || scanning) return null
       choosing = true
       try {
-        const result = await dialog.showOpenDialog(win, {
-          title: 'Choose a trusted VST3 ' + type,
-          defaultPath: process.platform === 'darwin' ? '/Library/Audio/Plug-Ins/VST3' : undefined,
-          properties: process.platform === 'darwin' ? ['openFile', 'openDirectory'] : process.platform === 'linux' ? ['openDirectory'] : ['openFile'],
-          filters: [{ name: 'VST3 ' + type, extensions: ['vst3'] }]
-        })
-        if (result.canceled || !result.filePaths[0]) return null
-        const selected = result.filePaths[0]
-        if (path.extname(selected).toLowerCase() !== '.vst3') return { error: 'Select the .vst3 plug-in itself, not the containing folder.' }
+        let selected
+        if (candidateId !== undefined) {
+          selected = typeof candidateId === 'string' && candidates.get(candidateId)
+          if (!selected || type !== 'instrument') return {error:'Scan again and choose an installed VST3.'}
+        } else {
+          const result = await dialog.showOpenDialog(win, {
+            title: 'Choose a trusted VST3 ' + type,
+            defaultPath: process.platform === 'darwin' ? '/Library/Audio/Plug-Ins/VST3' : undefined,
+            properties: process.platform === 'darwin' ? ['openFile', 'openDirectory'] : process.platform === 'linux' ? ['openDirectory'] : ['openFile'],
+            filters: [{name:'VST3 ' + type,extensions:['vst3']}]
+          })
+          if (result.canceled || !result.filePaths[0]) return null
+          selected = result.filePaths[0]
+        }
+        if (path.extname(selected).toLowerCase() !== '.vst3') return {error:'Select the .vst3 plug-in itself, not the containing folder.'}
         const canonical = await fs.realpath(selected)
         const info = await fs.stat(canonical)
-        if (path.extname(canonical).toLowerCase() !== '.vst3' || !(info.isFile() || info.isDirectory())) return { error: 'This is not a supported .vst3 plug-in path.' }
+        if ((candidateId !== undefined && canonical !== selected) || path.extname(canonical).toLowerCase() !== '.vst3' ||
+            !(info.isFile() || info.isDirectory())) return {error:'This is not a supported .vst3 plug-in path.'}
         // Directory bundles and binaries are approved through a native-only confirmation.
         const consent = await dialog.showMessageBox(win, {
           type: 'warning', buttons: ['Cancel', 'Trust plug-in for this session'],
@@ -165,6 +187,7 @@ function attachVstHost({ win, ipcMain, dialog, dev }) {
   for (const [channel, handler] of Object.entries(handlers)) ipcMain.handle(channel, handler)
   win.on('closed', () => {
     pluginSession.clear()
+    candidates.clear()
     for (const channel of Object.keys(handlers)) ipcMain.removeHandler(channel)
   })
 }
