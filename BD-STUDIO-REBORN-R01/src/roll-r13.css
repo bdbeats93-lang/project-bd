@@ -30,7 +30,7 @@
 .r13-piano .note-edge{position:absolute;height:100%;width:clamp(4px,25%,8px);top:0;cursor:ew-resize;touch-action:none;background:#d6ffd14a}
 .r13-piano .note-edge-start{left:0}.r13-piano .note-edge-end{right:0}
 .r13-piano .note-edge:hover{background:#d6ffd1a8}
-.r13-piano .piano-row{position:relative}
+.r13-piano .piano-row:not(.piano-ruler){position:relative}
 .r13-piano .piano-row .note-cell.note-on{background:#252f31;border-right:1px solid #333e3c;border-bottom:1px solid #333e3c;border-top:0;border-left:0;box-shadow:none;border-radius:0}
 .r13-piano .piano-row .note-cell.note-playhead{box-shadow:inset 2px 0 #c8f299}
 .r13-piano .note-cell .note-edge{display:none}
@@ -38,3 +38,4 @@
 .r13-piano .piano-note-region.muted{background:repeating-linear-gradient(135deg,#455458 0 3px,#374247 3px 6px);border-color:#657076}
 .r13-piano .piano-note-region.selected{outline:2px solid #e6ffc7;outline-offset:-2px}
 .r13-piano .piano-note-region.drag-origin{opacity:.55}
+.r13-piano .piano-row .note-cell.multi-selected:not(:focus-visible){outline:none}
