@@ -1,3 +1,4 @@
+import {followProjectTempo,restoreLibraryLoopTempo,syncLibraryLoop} from '../src/audio/LoopTempo'
 import {pitchedSampleBuffer,playPitchedSample,preparePitchedSample} from '../src/audio/PitchedSample'
 // Run with npm run dev, then open /tests/signature-audio.html in a Web Audio browser.
 import {prepareInferno} from '../src/audio/LiveTune'
@@ -174,6 +175,22 @@ const tests:Record<string,()=>Promise<void>>={
   assert(rms(x,0,.09)<.00001&&rms(x,.19,.28)>.015&&Math.abs(frequency(x,.19,.28)-880)<3,'Expected actual 880 Hz sample only after the fractional onset; the lower pre-trim note must be absent')
   e.setArrangement(true,[p],[{id:'muted',bar:0,track:0,pattern:p.id,startBeat:.3,muted:true}])
   assert(rms((await e.renderWav(rate,0)).getChannelData(0),.19,.28)<.00001,'The muted pattern must be silent')
+ },
+ 'Library tempo lock keeps beats and source crop unchanged when project BPM changes':async()=>{
+  const buffer=new AudioBuffer({length:rate*4,numberOfChannels:1,sampleRate:rate})
+  buffer.getChannelData(0).set(Float32Array.from({length:rate*4},(_,i)=>.3*Math.sin(i*2*Math.PI*440/rate)))
+  const original={id:'locked',name:'test',start:2.5,track:1,offset:.4,duration:2.4,sourceBpm:100,region:'playlist',gain:1,buffer} as const
+  const fitted=syncLibraryLoop(original,120)
+  const moved=followProjectTempo(fitted,150)
+  assert(fitted.syncTempoBpm===120&&fitted.preservePitch===true&&Math.abs(fitted.duration*120/60-4)<1e-9,'Fit at original musical length')
+  assert(moved.syncTempoBpm===150&&moved.start===2.5&&moved.offset===.4&&moved.buffer===buffer&&Math.abs(moved.duration*150/60-4)<1e-9,'Tempo change must keep beat placement, length, and source crop')
+  const e=new AudioEngine();e.setBpm(150);e.setArrangement(true,[],[]);e.setAudioClips([moved])
+  const x=(await e.renderWav(rate,0)).getChannelData(0)
+  assert(rms(x,.75,.9)<.00001&&rms(x,1.3,1.65)>.03&&Math.abs(frequency(x,1.3,1.65)-440)<2,'Synced WAV must remain in tune and enter at its new beat time')
+  const reset=restoreLibraryLoopTempo(moved)
+  assert(reset.syncTempoBpm===undefined&&reset.playbackRate===1&&Math.abs(reset.duration-2.4)<1e-9&&followProjectTempo(reset,90)===reset,'Original tempo permanently detaches the BPM lock')
+  const noTempo={...original,sourceBpm:undefined}
+  assert(syncLibraryLoop(noTempo,120)===noTempo,'Do not guess tempo for one-shots or imported files')
  },
  'Keep Pitch preserves actual pitch while stretching and shortening a Playlist clip':async()=>{
   const e=new AudioEngine(),buffer=new AudioBuffer({length:rate*2,numberOfChannels:1,sampleRate:rate})

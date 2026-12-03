@@ -26,7 +26,7 @@ export function BrowserCollection({search,targets,onInsert,onDrag,onDragEnd,noti
    if(!bank.length)return null
    const expanded=group===label||!!query
    return <div key={label}><button type="button" className="browser-item" aria-expanded={expanded} onClick={()=>setGroup(v=>v===label?'':label)}><Folder size={14}/>{label}</button>
-    {expanded&&<div className="preset-list library-bank">{bank.map(s=><button type="button" key={s.id} className="browser-item library-draggable library-bank-item" draggable onDragStart={e=>{stop();setActive('');onDrag(e,{name:s.name,bankId:s.id})}} onDragEnd={onDragEnd} onClick={()=>play(s.id)} aria-label={(active===s.id?'Stop ':'Preview ')+s.name} aria-pressed={active===s.id} title={'genre'in s?`${s.name} · ${s.bpm} BPM · ${s.key} · ${s.bars} bars. Drag to Rack or Playlist. Keeps source tempo.`:`${s.name} · one-shot`}>
+    {expanded&&<div className="preset-list library-bank">{bank.map(s=><button type="button" key={s.id} className="browser-item library-draggable library-bank-item" draggable onDragStart={e=>{stop();setActive('');onDrag(e,{name:s.name,bankId:s.id})}} onDragEnd={onDragEnd} onClick={()=>play(s.id)} aria-label={(active===s.id?'Stop ':'Preview ')+s.name} aria-pressed={active===s.id} title={'genre'in s?`${s.name} · ${s.bpm} BPM · ${s.key} · ${s.bars} bars. Drag to Rack or Playlist. Preview is at source tempo; the Playlist can fit this loop to project BPM.`:`${s.name} · one-shot`}>
      {active===s.id?<Square size={11}/>:<Play size={11}/>}<span>{s.name}{'genre'in s&&<small>{s.bpm} BPM · {s.key} · {s.bars} BAR</small>}</span>
     </button>)}</div>}
    </div>
