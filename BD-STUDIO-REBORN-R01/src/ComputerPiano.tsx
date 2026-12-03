@@ -10,7 +10,7 @@ export const computerNotes:Readonly<Record<string,number>>=Object.freeze({
 const preferenceKey='bd-studio-computer-piano'
 const mapping='White keys: A S D F G H J K L and the key to the right of L · Black keys: W E T Y U O P · C4–E5'
 function isEditing(target: EventTarget|null){
- return target instanceof Element&&!!target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],[role=combobox]')
+ return target instanceof Element&&!!target.closest('dialog[open],input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],[role=combobox]')
 }
 export function ComputerPiano({engine}:{engine:AudioEngine}){
  const [enabled,setEnabled]=useState(()=>{try{return localStorage.getItem(preferenceKey)==='true'}catch{return false}})

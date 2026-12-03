@@ -1,0 +1,37 @@
+.project-vault-dialog{
+ color:#d5e7e2;background:linear-gradient(145deg,#202a2c,#111c1f 65%);border:1px solid #536963;border-radius:10px;padding:0;
+ width:min(580px,calc(100vw - 28px));max-height:calc(100dvh - 28px);box-shadow:0 20px 70px #000b;font:13px/1.45 system-ui,sans-serif;
+}
+.project-vault-dialog::backdrop{background:#030908bf;backdrop-filter:blur(3px)}
+.project-vault-header{
+ display:flex;align-items:flex-start;justify-content:space-between;padding:18px 20px 15px;gap:12px;
+ background:linear-gradient(#2c3c3b,#192827);border-bottom:1px solid #5b7369;
+}
+.project-vault-header p{margin:0 0 4px;color:#8eb8a9;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.13em}
+.project-vault-header h2{margin:0;display:flex;align-items:center;gap:9px;color:#effbf5;font:700 22px/1.22 system-ui,sans-serif}
+.project-vault-header h2 svg{color:#70edaf}
+.project-vault-body{padding:16px 20px 12px}
+.project-vault-intro{margin:0 0 15px;color:#b9cbc6}
+.project-vault-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.project-vault-controls>span{font:600 10px ui-monospace,Menlo,monospace;color:#9eb8af;white-space:nowrap}
+.project-vault-dialog button{
+ cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;min-height:32px;
+ color:#dfede8;background:#283936;border:1px solid #516a61;border-radius:5px;font:600 12px system-ui,sans-serif;
+}
+.project-vault-dialog button:disabled{opacity:.55;cursor:not-allowed}
+.project-vault-dialog button:not(:disabled):hover{background:#3a5148}
+.project-vault-dialog button:focus-visible{outline:2px solid #a1ffc2;outline-offset:2px}
+.project-vault-dialog .project-vault-primary{background:linear-gradient(#377655,#204837);border-color:#65a381;color:#e3ffee}
+.project-vault-dialog .project-vault-close{padding:5px;min-width:32px}
+.project-vault-dialog .project-vault-delete{color:#ffd4ca}
+.project-vault-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.project-vault-list>li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:8px;border:1px solid #3b534d;border-radius:6px;background:#1a2928}
+.project-vault-label{display:grid;min-width:0}
+.project-vault-label strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-vault-label>span{font:600 9px/1.5 ui-monospace,Menlo,monospace;color:#abc1ba}
+.project-vault-actions{display:flex;gap:5px;flex-shrink:0}
+.project-vault-empty{padding:12px;border:1px dashed #506d63;color:#a6bfb7;border-radius:5px}
+.project-vault-limit,.project-vault-status{font-size:11px;color:#b3e4c9}
+.project-vault-limit,.project-vault-status.is-error{color:#ffbcb0}
+.project-vault-status{min-height:17px;margin:10px 0 0}
+@media(max-width:480px){.project-vault-actions button span{display:none}.project-vault-header{padding:15px}.project-vault-body{padding:14px}}

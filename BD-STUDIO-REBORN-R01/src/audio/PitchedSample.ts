@@ -1,19 +1,15 @@
-import {factorySample} from './FactorySamples'
+import {factorySample,factoryVoiceName} from './FactorySamples'
 
 export type PitchedSampleSettings={sampleRootPitch?:number;sampleStart?:number;sampleEnd?:number;sampleLoop?:boolean}
 type SampleChannel=PitchedSampleSettings&{name:string;sample?:AudioBuffer;volume:number;muted:boolean}
 const finite=(v:number|undefined,f:number,min:number,max:number)=>Number.isFinite(v)?Math.min(max,Math.max(min,v!)):f
 const prepared=new Map<string,AudioBuffer>()
-function factoryName(name:string){
- const key=name.toLowerCase()
- return key.includes('808')?'808':key.includes('kick')?'Kick':key.includes('hat')?'Hi-Hat':key.includes('clap')?'Clap':'Snare'
-}
 export async function preparePitchedSample(channel:SampleChannel){
  if(channel.sample)return
- const name=factoryName(channel.name)
+ const name=factoryVoiceName(channel.name)
  if(!prepared.has(name))prepared.set(name,await factorySample(name))
 }
-export function pitchedSampleBuffer(channel:SampleChannel){return channel.sample??prepared.get(factoryName(channel.name))}
+export function pitchedSampleBuffer(channel:SampleChannel){return channel.sample??prepared.get(factoryVoiceName(channel.name))}
 export function samplePlaybackRate(pitch:number,root=60){
  return 2**((finite(pitch,60,0,127)-finite(root,60,0,127))/12)
 }

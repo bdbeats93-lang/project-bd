@@ -301,7 +301,7 @@ const tests:Record<string,()=>Promise<void>>={
  },
  'Curated downloads decode with correct loop lengths and usable headroom':async()=>{
   const ctx=new OfflineAudioContext(2,1,44100)
-  assert(externalLibrarySounds.length===14,'Expected five recorded/curated loops and nine one-shots')
+  assert(externalLibrarySounds.filter(entry=>entry.bpm).length===8&&externalLibrarySounds.filter(entry=>!entry.bpm).length===12,'Expected eight recorded/curated loops and twelve one-shots, including Studio Vault')
   for(const entry of externalLibrarySounds){
    const b=await decodeExternalSound(entry,async file=>ctx.decodeAudioData(await file.arrayBuffer()))
    if(entry.bpm&&entry.bars)assert(Math.abs(b.duration-entry.bars*4*60/entry.bpm)<=1/b.sampleRate,entry.name+' beats do not match')
@@ -310,7 +310,9 @@ const tests:Record<string,()=>Promise<void>>={
   }
  },
  'Factory sounds can be materialized as audible PCM':async()=>{
-  for(const name of ['Kick','Snare','Clap','Hi-Hat','808']){
+  assert(await factorySample('Kik')===await factorySample('Kick'),'Kik must retain the kick voice')
+  assert(await factorySample('Hit')===await factorySample('Hi-Hat'),'Hit must retain the hi-hat voice')
+  for(const name of ['Kick','Snare','Clap','Hi-Hat','808','Kik','Hit']){
    const b=await factorySample(name),x=b.getChannelData(0)
    assert(b.sampleRate===rate&&b.duration>.05&&x.every(Number.isFinite)&&rms(x,.005,.05)>.003,name+' was silent or unusable')
   }
