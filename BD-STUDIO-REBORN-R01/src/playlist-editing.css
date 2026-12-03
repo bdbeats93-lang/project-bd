@@ -62,3 +62,9 @@ html .signature-workspace .playlist-audio-clip svg .playlist-wave-baseline{strok
 .signature-workspace .playlist-zoom-controls label input[type=range]{width:49px;min-width:42px}
 .signature-workspace .track-grid button.playlist-pattern-clip,.signature-workspace .playlist-drag-preview{height:calc(var(--playlist-row-size,23px) - 1px)}
 .signature-workspace .playlist-audio-clip svg,.signature-workspace .playlist-pattern-clip .pattern-thumb svg{height:max(4px,calc(var(--playlist-row-size,23px) - 14px))}
+.clip-clipboard-tools{display:inline-flex!important;gap:3px;align-items:center;flex-wrap:wrap}
+.clip-clipboard-tools button{display:inline-flex;align-items:center;gap:4px;padding-inline:5px}
+.clip-clipboard-tools button[aria-pressed=true]{border-color:#72ecb7;color:#9cf4cc;background:#1f463a}
+.clip-clipboard-tools button:disabled{opacity:.42}
+.clip-clipboard-tools small{white-space:nowrap}
+.playlist-select .arr-cell,.playlist-select .playlist-pattern-clip,.playlist-select .playlist-audio-clip{cursor:crosshair}

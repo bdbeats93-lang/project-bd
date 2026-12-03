@@ -1,0 +1,9 @@
+.pro-mixer .mixer-strip-controls{display:flex;align-items:start;justify-content:center;gap:3px;width:100%;margin-block:2px 0}
+.mixer-strip-control{position:relative;display:grid;justify-items:center;gap:2px}
+.mixer-strip-control .mixer-strip-dial{position:relative;width:15px;height:15px;box-sizing:border-box;border:1px solid #728891;border-radius:50%;box-shadow:0 1px 3px #000b,inset 0 0 0 2px #1a2c32;background:radial-gradient(circle at 37% 30%,#607883,#25383e 63%,#152025)}
+.mixer-strip-dial::after{content:'';position:absolute;top:2px;left:calc(50% - 1px);width:2px;height:4px;border-radius:1px;background:#a5ffd1}
+.mixer-strip-control[data-control="pan"] .mixer-strip-dial::after{background:#a6d9fc}
+.mixer-strip-control b{font:600 7px/1 ui-monospace,monospace;letter-spacing:.03em;color:#a8c4ce}
+.pro-mixer .mixer-strip-control input.bd-rotary-input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+.mixer-strip-control:focus-within .mixer-strip-dial{outline:2px solid #a0ffd4;outline-offset:1px}
+.pro-mixer .strip .strip-name{white-space:nowrap;line-height:1;height:18px}

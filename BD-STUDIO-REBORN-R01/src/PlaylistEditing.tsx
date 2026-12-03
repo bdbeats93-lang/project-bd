@@ -2,7 +2,7 @@ import {MousePointer2,Scissors,MoveHorizontal,Repeat2,Magnet,Scaling,VolumeX,Vol
 import './playlist-editing.css'
 import {snapGroups,type PlaylistSnap} from './PlaylistSnap'
 
-export type PlaylistTool='move'|'slice'|'trim'|'stretch'
+export type PlaylistTool='select'|'move'|'slice'|'trim'|'stretch'
 export type StretchMode='pitch'|'speed'
 export type PlaylistRange={startBar:number;endBar:number}
 export const clipLimit=16
