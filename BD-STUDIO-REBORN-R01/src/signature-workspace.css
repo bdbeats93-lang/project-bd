@@ -1,0 +1,107 @@
+/* Signature Series: the graphite workstation layer. Legacy project layouts remain supported. */
+.signature-workspace {
+  --studio-base: #131519;
+  --studio-panel: #20232a;
+  --studio-edge: #3a404a;
+  --studio-dim: #abb4bf;
+  --studio-led: #83e391;
+  accent-color: var(--studio-led);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: var(--studio-base);
+  color: #e0e5eb;
+}
+.signature-workspace .topbar { background: linear-gradient(180deg,#2c3038,#191c21)!important; border-bottom: 1px solid #444a54; }
+.signature-workspace .brand { white-space: nowrap; gap: 8px; }
+.signature-workspace .brand-mark { color: #a4ffab; }
+.signature-workspace .brand b { letter-spacing: .10em; font-style: normal; }
+.signature-workspace .menu button { color: #c5ccd5; }
+.signature-workspace .transport { background: linear-gradient(#292d35,#1b1e24); border-color:#373b44; }
+.signature-workspace .transport-btn { background: linear-gradient(#254533,#172d24); border-color:#3e604d; color:#9cf4a8; }
+.signature-workspace .transport-btn.stop-btn { background:linear-gradient(#343841,#23262d); color:#d5dbe2; border-color:#454c57; }
+.signature-workspace .time-display { color: #a5f8aa; background:#101416; border: 1px solid #3c4650; box-shadow:inset 0 2px 6px #000a; }
+.signature-workspace .workspace,.signature-workspace .main-area { background:var(--studio-base); }
+.signature-workspace .browser,.signature-workspace .project-strip,.signature-workspace .statusbar { background:#202329; border-color:#383d45; }
+.signature-workspace .section-label,.signature-workspace .browser-footer,.signature-workspace .statusbar { color:#abb4bd; }
+.signature-workspace .searchbox { background:#15171b; }
+.signature-workspace .browser-item { color:#cfd7df; }
+.signature-workspace .browser-item:hover { background:#2a3630; }
+.signature-workspace .module-tabs { height: 34px; min-height: 34px; background:#1b1e23!important; border-color:#3b424d; }
+.signature-workspace .module-tabs button { border-color:#3c424c; background:#292d35; color:#c7cfd9; }
+.signature-workspace .module-tabs button.active { background:#25372d; border-color:#5f9e6d; color:#b0ffc1; }
+.signature-workspace button:focus-visible,.signature-workspace select:focus-visible,.signature-workspace input:focus-visible {
+  outline:2px solid #adf9af; outline-offset: -2px; }
+.signature-workspace .panel-title,.signature-workspace .reborn-grid .panel-title {
+  background:linear-gradient(#363c45,#262a32); border-bottom:1px solid #555d68; color:#e4e9ef;
+  text-transform: uppercase; font-weight:650; letter-spacing:.075em; min-height:26px; }
+.signature-workspace .panel-title span { color:var(--studio-dim); white-space:nowrap; margin-left:6px; }
+.signature-workspace .reborn-grid { grid-template-columns:minmax(365px,1.15fr) minmax(205px,.9fr) minmax(255px,.86fr);
+  grid-template-rows:minmax(236px,.83fr) minmax(330px,1.2fr) minmax(295px,1fr);
+  gap:5px; padding:5px; background:#111318; overflow:auto; align-content:start; }
+.signature-workspace .reborn-grid>div { border:1px solid var(--studio-edge); border-radius:4px; background:var(--studio-panel); box-shadow:0 2px 5px #0007; }
+.signature-workspace .reborn-rack { grid-column:1; grid-row:1; }
+.signature-workspace .reborn-playlist { grid-column:2/4; grid-row:1; }
+.signature-workspace .reborn-piano { grid-column:1/3; grid-row:2; }
+.signature-workspace .reborn-mixer { grid-column:3; grid-row:2; }
+.signature-workspace .reborn-synth { grid-column:1; grid-row:3; }
+.signature-workspace .reborn-eq { grid-column:2; grid-row:3; }
+.signature-workspace .reborn-master { grid-column:3; grid-row:3; }
+.signature-workspace .reborn-grid .reborn-rack .rack-panel { max-height:none; min-height:100%; overflow:visible; }
+.signature-workspace .reborn-grid .channel-workspace { background:#1e2127; overflow:visible; min-width:365px; }
+.signature-workspace .reborn-grid .rack-toolbar { flex-direction:row; align-items:start; gap:5px; }
+.signature-workspace .reborn-grid .rack-toolbar input { width:92px; }
+.signature-workspace .reborn-grid .rack-actions { gap:3px; }
+.signature-workspace .rack-actions button.primary-btn { background:#a1e5a1; border-color:#9bdca1; color:#18261c; }
+.signature-workspace .reborn-grid .channel-row,.signature-workspace .reborn-grid .step-ruler {
+  grid-template-columns:104px minmax(calc(var(--r13-step-count,16) * 13px),1fr) 42px; gap:4px;
+  padding-inline:4px!important; }
+.signature-workspace .reborn-grid .channel-list,.signature-workspace .reborn-grid .step-ruler { overflow:visible; min-width:max(100%,calc(160px + var(--r13-step-count,16)*13px)); }
+.signature-workspace .reborn-grid .channel-row { min-height:27px!important; }
+.signature-workspace .reborn-grid .channel-row:nth-child(even) { background:#282c32!important; }
+.signature-workspace .reborn-grid .channel-row.chosen { background:#303d34!important; box-shadow:inset 2px 0 #83e391; }
+.signature-workspace .reborn-grid .steps-header,.signature-workspace .reborn-grid .step-grid { gap:1px; }
+.signature-workspace .reborn-grid .steps-header>div span { height:16px; }
+.signature-workspace .reborn-grid .step-grid button { height:16px; border-radius:2px; background:#4d535c; box-shadow:none; }
+.signature-workspace .reborn-grid .step-grid button:nth-child(8n+5),.signature-workspace .reborn-grid .step-grid button:nth-child(8n+6),.signature-workspace .reborn-grid .step-grid button:nth-child(8n+7),.signature-workspace .reborn-grid .step-grid button:nth-child(8n+8) { background:#383e48; }
+.signature-workspace .reborn-grid .step-grid button.on { background:linear-gradient(#b3ef9c,#69b672); box-shadow:inset 0 1px #daffc0; }
+.signature-workspace .reborn-grid .step-grid button.current { outline:1px solid #fff4b1; outline-offset:-1px; }
+.signature-workspace .reborn-grid .arr-tools { background:#252930; border-color:#363d48; }
+.signature-workspace .reborn-grid .timeline-ruler span { background:#343944; color:#d0d7df; }
+.signature-workspace .reborn-grid .track { height:25px; min-height:25px; }
+.signature-workspace .reborn-grid .track-grid .arr-cell { background:#262a32; border-color:#383e48; border-radius:0; color:#ebffeb; }
+.signature-workspace .reborn-grid .track:nth-of-type(even) .track-grid .arr-cell:not(.arr-clip) { background:#2c3038; }
+.signature-workspace .track-grid .arr-cell:hover { box-shadow:inset 0 0 0 1px #7bbd87; }
+.signature-workspace .track-grid .arr-clip { background:linear-gradient(#68a477 0 13px,#365e46 13px)!important; border:1px solid #89c495!important; font-weight:650; }
+.signature-workspace .track-grid .multi-selected { outline:2px solid #fff5ac; outline-offset:-2px; }
+.signature-workspace .track-grid .arr-playhead { box-shadow:inset 2px 0 #b9ff9f; }
+.signature-workspace .reborn-grid .strip { background:linear-gradient(#343943,#23262d); border-color:#4c5560; }
+.signature-workspace .reborn-grid .strips { height:auto; min-height:226px; }
+.signature-workspace .reborn-grid .pro-mixer { background:#1a1d23; }
+.signature-workspace .reborn-grid .fx-rack { max-height:none; }
+.signature-workspace .reborn-grid .eq-pro { grid-template-columns:minmax(0,1fr); }
+.signature-workspace .reborn-grid .eq-pro header { grid-column:auto; }
+.signature-workspace .reborn-grid .eq-pro svg { grid-row:auto; max-height:155px; }
+.signature-workspace .statusbar { letter-spacing:.075em; }
+@media (min-width:1450px) {
+  .signature-workspace .reborn-grid { grid-template-rows:minmax(260px,.85fr) minmax(350px,1.15fr) minmax(300px,1fr); }
+}
+@media (max-width:1070px) {
+  .signature-workspace .reborn-grid { grid-template-columns:minmax(360px,1fr) minmax(260px,1fr); grid-template-rows:250px 335px 340px 310px; }
+  .signature-workspace .reborn-playlist { grid-column:2; }
+  .signature-workspace .reborn-piano { grid-column:1/3; }
+  .signature-workspace .reborn-mixer { grid-column:2; grid-row:3; }
+  .signature-workspace .reborn-eq { grid-column:1; grid-row:4; }
+  .signature-workspace .reborn-master { grid-column:2; grid-row:4; }
+}
+@media (max-width:750px) {
+  .signature-workspace .reborn-grid { grid-template-columns:minmax(0,1fr); grid-template-rows:252px 250px 330px 335px 350px 255px 170px; }
+  .signature-workspace .reborn-grid>div { grid-column:1; }
+  .signature-workspace .reborn-playlist { grid-row:2; }
+  .signature-workspace .reborn-piano { grid-row:3; }
+  .signature-workspace .reborn-mixer { grid-row:4; }
+  .signature-workspace .reborn-synth { grid-row:5; }
+  .signature-workspace .reborn-eq { grid-row:6; }
+  .signature-workspace .reborn-master { grid-row:7; }
+  .signature-workspace .browser { max-width:32vw; }
+  .signature-workspace .statusbar>div { gap:6px; }
+}

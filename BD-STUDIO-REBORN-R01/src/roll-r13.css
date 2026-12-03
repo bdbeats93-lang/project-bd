@@ -1,0 +1,21 @@
+.r13-piano .piano-ruler {position:sticky;top:0;z-index:3}
+.r13-piano .piano-ruler>span {background:#2c3437;color:#9daaa6;font:600 10px/1.6 ui-monospace,monospace}
+.r13-piano .piano-ruler>span.beat-start {color:#dae6df;border-left:1px solid #57615c}
+.r13-piano .piano-row>button:first-child,.r13-piano .piano-ruler>span:first-child {position:sticky;left:0;z-index:2;border-radius:0}
+.r13-piano .piano-row>button.white-key {background:#c9d1cd;color:#15201a}
+.r13-piano .piano-row>button.black-key {background:#1b2221;color:#c2d0c8}
+.r13-piano .piano-row>button:first-child:hover {background:#77bc97;color:#102017}
+.r13-piano .piano-row .note-cell {border-radius:0;border-bottom:1px solid #333e3c;border-right:1px solid #333e3c;box-shadow:none}
+.r13-piano .piano-row .note-cell:nth-child(4n+2){border-left:1px solid #505d56}
+.r13-piano .piano-row[data-key-color=white] .note-cell:not(.note-on){background:#2a3234}
+.r13-piano .piano-row[data-key-color=black] .note-cell:not(.note-on){background:#22292b}
+.r13-piano .piano-row .note-cell.off-scale:not(.note-on){background:#1d2525}
+.r13-piano .piano-row .note-cell.note-on{border-left:0;border-right:0;border-top:2px solid #202829;border-bottom:2px solid #202829;box-shadow:inset 0 1px #efffd347}
+.r13-piano .piano-row .note-cell.note-start{border-radius:3px 0 0 3px;border-left:1px solid #a8e7ae}
+.r13-piano .piano-row .note-cell.note-end{border-radius:0 3px 3px 0;border-right:1px solid #153f2a}
+.r13-piano .piano-row .note-cell.note-start.note-end{border-radius:3px}
+.r13-piano .piano-row .note-cell.multi-selected{box-shadow:inset 0 2px #e6ffc7,inset 0 -2px #e6ffc7}
+.r13-piano .piano-row .note-cell.note-playhead{box-shadow:inset 2px 0 #c8f299}
+.r13-piano .piano-row .note-cell:hover,.r13-piano .piano-row .note-cell:focus-visible {outline:1px solid #d5f7c7;outline-offset:-2px}
+.r13-piano .piano-velocity{max-height:68px;overflow:auto;align-content:start}
+.r13-piano .piano-velocity>span,.r13-piano .piano-velocity>output{padding:0 4px;color:#a6c4b1;font-size:9px;letter-spacing:.08em}

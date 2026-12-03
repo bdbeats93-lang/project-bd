@@ -1,0 +1,18 @@
+.r13-instrument {--instrument-signal:#83dba9}
+.r13-instrument[data-instrument="BD SYNTH"]{--instrument-signal:#7dd8ec}
+.r13-instrument[data-instrument="BD 808 LAB"]{--instrument-signal:#f1ae72}
+.r13-instrument[data-instrument="BD SAMPLER"]{--instrument-signal:#c2b0ff}
+.r13-instrument .osc-display{color:var(--instrument-signal);border-color:#3a5250;background:linear-gradient(180deg,#071819,#0f2528)}
+.r13-instrument .osc-display>svg {width:100%;height:43px;display:block}
+.r13-instrument .osc-display>small,.r13-instrument .voice-envelope>small{font:600 9px ui-monospace,monospace;letter-spacing:.07em;color:inherit}
+.r13-instrument .osc-display>select{position:static;margin:2px 0 4px}
+.r13-instrument .osc-display .source-caption{margin:3px 0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0}
+.r13-instrument .voice-envelope{display:flex;align-items:center;gap:6px;border-top:1px solid #395351;margin-top:3px;padding-top:4px}
+.r13-instrument .voice-envelope>svg{display:block;width:60%;height:31px;flex:1}
+.r13-instrument .voice-controls label{min-width:0;background:linear-gradient(#30383a,#20282c);border-color:#485454;text-align:center;padding:5px 2px}
+.r13-instrument .voice-controls b{white-space:nowrap;color:var(--instrument-signal);font:600 9px ui-monospace,monospace}
+.r13-instrument .voice-controls input{min-width:0;accent-color:var(--instrument-signal)}
+.r13-instrument button:focus-visible,.r13-instrument select:focus-visible,.r13-instrument input:focus-visible{outline:2px solid var(--instrument-signal);outline-offset:1px}
+.r13-instrument .instrument-keys{overflow-x:auto}
+.r13-instrument .instrument-keys button{min-width:17px}
+.r13-instrument .instrument-keys button:active{background:var(--instrument-signal);color:#15211d}
