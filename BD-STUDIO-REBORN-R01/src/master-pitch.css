@@ -1,0 +1,9 @@
+.signature-workspace .reborn-grid .master-monitor:has(.master-pitch-control){grid-template-columns:minmax(22px,.55fr) minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:5px}
+.master-pitch-control{display:grid;grid-template-columns:1fr auto;justify-items:center;align-items:center;column-gap:4px;justify-self:center;width:max-content;color:#c4e4dd;min-width:40px}
+.master-pitch-control small,.master-pitch-rotary{grid-column:1/-1}
+.signature-workspace .reborn-grid .master-pitch-rotary .master-dial{width:37px;height:37px;min-width:0;margin:0}
+.signature-workspace .reborn-grid .master-pitch-rotary .master-dial::after{height:8px;top:3px}
+.master-pitch-control output{font:600 10px ui-monospace,monospace;white-space:nowrap}
+.master-pitch-control small{font:600 8px ui-monospace,monospace}
+.master-pitch-control button{padding:1px 3px;color:#dbf9ee;border:1px solid #477465;background:#183c36;border-radius:3px;font:10px/1 ui-monospace,monospace;cursor:pointer}
+.master-pitch-alert{font-size:7px!important;color:#ffd082}

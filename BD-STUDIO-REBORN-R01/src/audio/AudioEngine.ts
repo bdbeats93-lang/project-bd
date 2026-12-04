@@ -1,3 +1,4 @@
+import {MASTER_PITCH_LATENCY,createMasterPitch,masterSemitones,type MasterPitchStatus} from './MasterPitch'
 import {clipEffectBuffer,clipPan,type ClipSampleEffects} from './ClipEffects'
 import {auditionMixerRoutes,compileMixerRoutes} from './MixerRoutes'
 import {midiReceivers} from './MidiRoutes'
@@ -310,6 +311,43 @@ export class AudioEngine {
   infernoStatus(){return this.tuneState}
   private cleanupState:'idle'|'loading'|'ready'|'unavailable'='idle'
   vocalCleanupStatus(){return this.cleanupState}
+  private pitchValue=0
+  private pitchStatus:MasterPitchStatus='idle'
+  private pitchListener?: (status:MasterPitchStatus)=>void
+  private pitchOutput?:GainNode
+  private pitchNode?:AudioWorkletNode
+  private pitchLoading?:Promise<void>
+  private pitchConnected=false
+  setMasterPitchListener(listener?: (status:MasterPitchStatus)=>void){this.pitchListener=listener;listener?.(this.pitchStatus)}
+  private reportMasterPitch(status:MasterPitchStatus){this.pitchStatus=status;this.pitchListener?.(status)}
+  setMasterPitch(value:number){
+   this.pitchValue=masterSemitones(value)
+   if(this.pitchNode)this.syncMasterPitch()
+   else if(this.pitchValue&&this.context&&this.pitchOutput)void this.loadMasterPitch(this.context)
+  }
+  private syncMasterPitch(){
+   const node=this.pitchNode,output=this.pitchOutput,ctx=this.context
+   if(!node||!output||!ctx)return
+   if(this.pitchValue){
+    node.parameters.get('semitones')!.value=this.pitchValue
+    if(!this.pitchConnected){node.port.postMessage('clear');output.disconnect(ctx.destination);output.connect(node);this.pitchConnected=true}
+   }else if(this.pitchConnected){output.disconnect(node);output.connect(ctx.destination);node.port.postMessage('clear');this.pitchConnected=false}
+  }
+  private loadMasterPitch(ctx:BaseAudioContext){
+   if(this.pitchLoading||this.pitchStatus==='unavailable')return this.pitchLoading
+   this.reportMasterPitch('loading')
+   this.pitchLoading=createMasterPitch(ctx,this.pitchValue).then(node=>{
+    if(this.context!==ctx){node.port.close();return}
+    this.pitchNode=node;node.connect(ctx.destination)
+    node.onprocessorerror=()=>{
+     if(this.context!==ctx||this.pitchNode!==node)return
+     if(this.pitchConnected&&this.pitchOutput){this.pitchOutput.disconnect(node);this.pitchOutput.connect(ctx.destination)}
+     node.disconnect();node.port.close();this.pitchConnected=false;this.pitchNode=undefined;this.reportMasterPitch('unavailable')
+    }
+    this.syncMasterPitch();this.reportMasterPitch('ready')
+   }).catch(()=>{if(this.context===ctx)this.reportMasterPitch('unavailable')})
+   return this.pitchLoading
+  }
   async initialize() {
     if (!this.context) {
       this.context = new AudioContext()
@@ -323,7 +361,9 @@ export class AudioEngine {
        ])
        if(this.context!==ctx)return
        this.master=ctx.createGain();this.master.gain.value=this.masterLevel
-       this.masterBus=new MixerBus(ctx,ctx.destination);this.master.connect(this.masterBus.input);this.refreshMix()
+       this.pitchOutput=ctx.createGain();this.pitchOutput.connect(ctx.destination)
+       this.masterBus=new MixerBus(ctx,this.pitchOutput);this.master.connect(this.masterBus.input);this.refreshMix()
+       if(this.pitchValue)await this.loadMasterPitch(ctx)
       })()
     }
     if (this.context instanceof AudioContext && this.context.state === 'suspended') await this.context.resume()
@@ -442,6 +482,7 @@ export class AudioEngine {
   startMetronome() { this.startSequencer() }
   stop() {
     this.enabled = false
+    if(this.pitchConnected)this.pitchNode?.port.postMessage('clear')
     this.master?.gain.cancelScheduledValues(0);if(this.master)this.master.gain.value=this.masterLevel
     for(const rack of this.rackStages.values()){
      rack.gain.gain.cancelScheduledValues(0);rack.gain.gain.value=rack.volume
@@ -580,14 +621,20 @@ export class AudioEngine {
   }
   async renderWav(rate=44100,tail=3,stem?:string){
     const interval=60/this.bpm/4,total=this.song?this.audioLength()*16:this.patternLength({channels:this.channels,notes:this.notes});
-    const ctx=new OfflineAudioContext(2,Math.ceil((total*interval+tail)*rate),rate),e=new AudioEngine();
+    const frames=Math.ceil((total*interval+tail)*rate),pitch=stem?0:this.pitchValue,latency=pitch?MASTER_PITCH_LATENCY:0
+    const ctx=new OfflineAudioContext(2,frames+latency,rate),e=new AudioEngine();
+    let output:AudioNode=ctx.destination
+    if(pitch){
+     try{output=await createMasterPitch(ctx,pitch);output.connect(ctx.destination)}
+     catch{throw Error('Master Pitch cannot render here. Use an AudioWorklet browser or reset to 0 semitones.')}
+    }
     if(Object.values(this.mix).some(strip=>strip.slots?.some(slot=>slot?.kind==='tune'&&slot.enabled&&slot.amount>0))) {
      try{await prepareInferno(ctx)}catch{throw Error('INFERNO is not available during export in this browser. Bypass its inserts or try Chromium.') }
     }
     if(Object.values(this.mix).some(strip=>strip.slots?.some(slot=>slot?.enabled&&isVocalCleanup(slot.kind)))) {
      try{await prepareVocalCleanup(ctx)}catch{throw Error('SILENCE / SIBILANCE unavailable during WAV export in this browser. Bypass those inserts or use a browser with AudioWorklet.')}
     }
-    e.context=ctx;e.master=ctx.createGain();e.master.gain.value=this.masterLevel;e.masterBus=new MixerBus(ctx,ctx.destination);e.master.connect(e.masterBus.input)
+    e.context=ctx;e.master=ctx.createGain();e.master.gain.value=this.masterLevel;e.masterBus=new MixerBus(ctx,output);e.master.connect(e.masterBus.input)
     e.bpm=this.bpm;e.mix=this.mix;e.renderStem=stem;e.lanes=this.lanes;e.instrument=this.instrument;e.instrumentSample=this.instrumentSample
     e.channels=this.channels;e.notes=this.notes;e.patterns=this.patterns;e.audioClips=this.audioClips;e.refreshMix()
     await this.preparePitchedSamples(this.pitchedChannels())
@@ -596,7 +643,11 @@ export class AudioEngine {
     if(this.song){
      for(const c of this.audioClips){if(c.muted)continue;const rendered=await prepareStretch(c);const ready=this.playbackClip(c,rendered);if(ready)e.playClip(ready,c.start*interval*4)}
     }
-    return ctx.startRendering();
+    const rendered=await ctx.startRendering()
+    if(!latency)return rendered
+    const trimmed=new AudioBuffer({length:frames,numberOfChannels:2,sampleRate:rate})
+    for(let i=0;i<2;i++)trimmed.copyToChannel(rendered.getChannelData(i).subarray(latency,latency+frames),i)
+    return trimmed
   }
-  dispose() { this.stopLibraryPreview(); this.releaseComputerNotes(); this.stop(); if(this.context instanceof AudioContext) void this.context.close(); this.context = null; this.master = null; this.buses.clear();this.sends.clear();this.mixerAudible.clear();this.rackStages.clear();this.masterBus=null;this.preparedAudio.clear() }
+  dispose() { this.stopLibraryPreview(); this.releaseComputerNotes(); this.stop(); if(this.context instanceof AudioContext) void this.context.close(); this.context = null; this.master = null;this.pitchNode?.port.close();this.pitchNode=undefined;this.pitchOutput=undefined;this.pitchConnected=false;this.pitchLoading=undefined;this.reportMasterPitch('idle'); this.buses.clear();this.sends.clear();this.mixerAudible.clear();this.rackStages.clear();this.masterBus=null;this.preparedAudio.clear() }
 }
