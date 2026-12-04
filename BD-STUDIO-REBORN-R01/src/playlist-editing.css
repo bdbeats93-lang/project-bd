@@ -68,3 +68,13 @@ html .signature-workspace .playlist-audio-clip svg .playlist-wave-baseline{strok
 .clip-clipboard-tools button:disabled{opacity:.42}
 .clip-clipboard-tools small{white-space:nowrap}
 .playlist-select .arr-cell,.playlist-select .playlist-pattern-clip,.playlist-select .playlist-audio-clip{cursor:crosshair}
+
+.signature-workspace .timeline-ruler.playlist-position-ruler{grid-template-columns:125px minmax(0,1fr)}
+.signature-workspace .playlist-ruler-grid{position:relative;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));min-width:0}
+.signature-workspace .timeline-ruler .playlist-bar{cursor:ew-resize}
+.signature-workspace .playlist-ruler-grid .playlist-playhead-handle{position:absolute;left:var(--playlist-head,0%);bottom:0;transform:translateX(-50%);z-index:3;width:13px;height:12px;padding:0;border:0;background:transparent;cursor:ew-resize;touch-action:none}
+.signature-workspace .playlist-playhead-handle::before{content:'';position:absolute;inset:2px 2px 0;background:#a1ffc0;clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 0 2px #65ff8f)}
+.signature-workspace .playlist-playhead-handle:focus-visible{outline:2px solid #a1ffc0}
+.signature-workspace .track-grid .playlist-playhead{left:var(--playlist-head,0%)}
+.signature-workspace .track-grid .playlist-playhead:before{content:none}
+.signature-workspace .track-grid .playlist-tail-cell{grid-column:17/-1;background-image:repeating-linear-gradient(90deg,transparent 0 24%,#2d44514f 24% 25%),linear-gradient(90deg,#283c48 1px,transparent 1px),linear-gradient(#102028,#101b23);opacity:.65}

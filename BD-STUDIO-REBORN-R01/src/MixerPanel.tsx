@@ -43,7 +43,7 @@ export function MixerPanel({engine,channels,mix,onChange,onClose,focusRequest,do
  const [routeError,setRouteError]=useState(''),[renaming,setRenaming]=useState(false),[nameDraft,setNameDraft]=useState('')
  const stripLayout=useRef<HTMLDivElement>(null)
  const strips=useMemo(()=>displayedMixerStrips([...channels,{id:'keys',name:'BD Keys'}],mix,order,neutralNames,autoNames),[channels,mix,order,neutralNames,autoNames])
- const custom=customMixerIds(mix),ids=[...new Set([...strips.map(c=>c.id),...Object.keys(mix)])]
+ const custom=customMixerIds(mix),ids=useMemo(()=>[...new Set([...strips.map(c=>c.id),...Object.keys(mix)])],[strips,mix])
  const active=strips.find(c=>c.id===selected)||strips[0],s=mix[active.id]||defaultStrip()
  const routing=useMemo(()=>{
   const routes=routesFor(active.id,mix,ids)

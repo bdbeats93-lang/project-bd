@@ -8,3 +8,12 @@
 .take-wave-tools{margin:3px 0}
 .take-wave-scroll input{min-width:4rem;flex:1}
 .take-wave-tools output{color:#c8f2d6}
+.take-wave-ruler{--take-cursor:2px;position:relative;display:flex;justify-content:space-between;align-items:flex-start;height:24px;padding:2px 6px;border:1px solid #536e65;border-bottom:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#67867465 calc(10% - 1px) 10%) bottom/100% 5px no-repeat,#101d24;color:#bdcfc6;font:700 8px ui-monospace,Menlo,monospace;letter-spacing:.1em;touch-action:none;user-select:none;cursor:ew-resize}
+.take-wave-ruler:after{content:'';position:absolute;left:var(--take-cursor);bottom:-1px;width:9px;height:7px;transform:translateX(-50%);background:#ffd082;clip-path:polygon(0 0,100% 0,100% 38%,50% 100%,0 38%);pointer-events:none;z-index:3}
+.take-wave-ruler[data-edge=before]:after{transform:translateX(-18%) rotate(90deg)}
+.take-wave-ruler[data-edge=after]:after{transform:translateX(-82%) rotate(-90deg)}
+.take-wave-ruler output{color:#ffdc9c;font-size:9px;white-space:nowrap;letter-spacing:.025em}
+.take-wave-ruler:focus-visible{outline:2px solid #ffdc9c;outline-offset:1px;z-index:2}
+.take-wave-ruler[aria-disabled=true]{cursor:default}
+.treatment-deck .take-wave-playhead{position:absolute;inset:0 auto 0 2px;width:1px;background:#ffe4ae;box-shadow:0 0 4px #f6b647aa;z-index:2;pointer-events:none}
+.treatment-deck .take-wave-playhead:not([data-edge=""]){opacity:.6;background:repeating-linear-gradient(#ffd082 0 2px,transparent 2px 4px)}

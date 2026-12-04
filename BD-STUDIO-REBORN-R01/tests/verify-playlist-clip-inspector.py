@@ -77,7 +77,7 @@ with sync_playwright() as pw:
     btn('Playlist Select tool').click()
     clip.click(position={'x':9,'y':5})
     p.keyboard.press('Meta+c')
-    btn('Mark loop bar 5').click()
+    btn('Seek to bar 5').press('Enter')
     p.keyboard.press('Meta+v')
     assert p.locator('.playlist-audio-clip').count()==2
     with p.expect_download() as downloaded:

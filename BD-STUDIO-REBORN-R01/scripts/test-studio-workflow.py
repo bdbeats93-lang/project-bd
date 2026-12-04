@@ -1,4 +1,4 @@
-"""Verify manual project saving, replacement labels, and Vocal Studio snap in Chromium."""
+"""Verify manual project saving, replacement labels, and Vocal Treatment access in Chromium."""
 import json
 from os import environ
 from io import BytesIO
@@ -46,27 +46,19 @@ with sync_playwright() as pw:
     page.keyboard.press('Meta+Shift+z')
     expect(btn('Ember Felt step 1')).to_have_attribute('aria-pressed','true')
 
-    menu('VIEW','Vocal Studio')
-    btn('Legacy vocal editor').click()
-    vocal=page.get_by_role('dialog',name='Legacy vocal editor',exact=True).locator('.vocal-studio')
-    vocal.locator('input[accept="audio/*"]').set_input_files(audio)
-    wave=vocal.locator('.wave-clip')
+    menu('VIEW','Playlist')
+    page.get_by_label('Choose audio files for Playlist').set_input_files(audio)
+    wave=page.locator('.playlist-audio-clip')
     wave.wait_for()
-    snap=vocal.get_by_label('Vocal Studio snap')
-    snap.select_option('bar')
-    def drag_px(item,dx):
-        bounds=item.bounding_box()
-        x,y=bounds['x']+8,bounds['y']+bounds['height']/2
-        page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+dx,y,steps=8);page.mouse.up()
-    drag_px(wave,68)
-    expect(vocal.locator('.clip-inspector input').first).to_have_value('4')
-    snap.select_option('off')
-    drag_px(wave,31)
-    start=float(vocal.locator('.clip-inspector input').first.input_value())
-    assert 6.1<start<6.3,start
+    start=float(wave.get_attribute('data-clip-start'))
+    assert start==0,start
+    menu('VIEW','Vocal Studio')
+    expect(btn('Legacy vocal editor')).to_have_count(0)
+    take=page.get_by_role('combobox',name='Choose Playlist take')
+    take.select_option(index=1)
+    expect(page.get_by_role('img',name='Waveform of Dark Air')).to_be_visible()
     if environ.get('BD_VOCAL_SCREEN'):
         page.screenshot(path=environ['BD_VOCAL_SCREEN'])
-    page.get_by_role('dialog',name='Legacy vocal editor',exact=True).get_by_role('button',name='Close window',exact=True).click()
     menu('FILE','Save')
     page.wait_for_function('window.savedOK===true')
     outcome=page.evaluate('({p:window.savedProject,n:window.pickerName,a:window.pickerActivated})')
@@ -84,4 +76,4 @@ with sync_playwright() as pw:
     assert json.loads(Path(downloaded.value.path()).read_bytes())['channels'][0]['name']=='Ember Felt'
     assert not errors,errors
     browser.close()
-    print('PASS Project picker activation, content, cancel and download fallback; Rack replacement name, steps, Mixer and undo; Vocal snap and free drag.')
+    print('PASS Project picker activation, content, cancel and download fallback; Rack replacement name, steps, Mixer and undo; Playlist import and direct Vocal Treatment access.')

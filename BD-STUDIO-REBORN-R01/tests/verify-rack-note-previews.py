@@ -30,7 +30,7 @@ with sync_playwright() as pw:
     drum=rack.get_by_role('button',name='Kik step 6',exact=True)
     drum.click()
     assert drum.get_attribute('aria-pressed')=='true' and marks.count()==2
-    rack_note.press('Space')
+    rack_note.press('Enter')
     assert sounds.input_value()=='kick'
     sounds.select_option('keys')
     editor.get_by_role('button',name='G5 step 2 · empty',exact=True).click()

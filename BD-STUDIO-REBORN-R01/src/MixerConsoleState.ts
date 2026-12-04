@@ -1,8 +1,19 @@
 import {customMixerIds} from './audio/MixerRoutes'
-import type {StripSettings} from './audio/Mixer'
+import {defaultStrip,type StripSettings} from './audio/Mixer'
 import type {Lane} from './audio/Automation'
 export type MixerChannelLabel={id:string;name:string}
 export const insertLabel=(index:number)=>index===0?'Master':'Insert '+String(index).padStart(2,'0')
+const newProjectMixerSources=['kick','clap','snare','hat','vocals','vocal-0','vocal-1','vocal-2','vocal-3','keys']
+const spareMixerBuses=Array.from({length:30-newProjectMixerSources.length},(_,i)=>'bus-default-'+(newProjectMixerSources.length+i+1))
+const spareMixerBusIds=new Set(spareMixerBuses)
+export const blankMixerOrder=()=>[...newProjectMixerSources,...spareMixerBuses]
+export const blankMixerMix=():Record<string,StripSettings>=>Object.fromEntries(spareMixerBuses.map(id=>[id,defaultStrip()]))
+/** Dormant default inserts are ready to use, but should not generate silent stem files. */
+export function usedMixerStemChannels(channels:readonly MixerChannelLabel[],mix:Readonly<Record<string,StripSettings>>,direct:readonly (string|undefined)[]){
+ const sources=new Set(direct)
+ for(const strip of Object.values(mix))for(const [id,amount] of Object.entries(strip?.routes??{}))if(amount>0)sources.add(id)
+ return channels.filter(c=>!spareMixerBusIds.has(c.id)||sources.has(c.id))
+}
 export function normalizeMixerOrder(value:unknown){
  if(!Array.isArray(value))return []
  return [...new Set(value.filter((id):id is string=>typeof id==='string'&&id.length>0&&id.length<=180&&id!=='master'&&id.trim()===id))].slice(0,160)

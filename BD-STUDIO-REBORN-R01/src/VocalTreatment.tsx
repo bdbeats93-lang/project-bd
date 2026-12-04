@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react'
+import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from 'react'
 import {AudioLines,ArrowLeft,Check,Headphones,Mic,RotateCcw,SlidersHorizontal,Sparkles,Square} from 'lucide-react'
 import {VocalTakeWave} from './VocalTakeWave'
 import {applyVocalWaveEdits,restoreVocalRegion,VOCAL_WAVE_EDIT_LIMIT,VOCAL_WAVE_MAX_SAMPLES,type VocalWaveEdit,type VocalWaveMetadata} from './audio/VocalWaveEdits'
@@ -12,13 +12,35 @@ import './vocal-treatment.css'
 type Props={
  clips:AudioClip[];selected?:string;tracks:string[];locked:boolean;playing:boolean;
  onSelect:(id:string)=>void;onReplace:(old:AudioClip,buffer?:AudioBuffer,wave?:VocalWaveMetadata,updateDuration?:boolean)=>boolean;
- beforeAudition:()=>boolean;onPlaylist:()=>void;onLegacy:()=>void
+ beforeAudition:()=>boolean;onPlaylist:()=>void
 }
 type Draft={clip:AudioClip;wave:VocalWaveMetadata}
 const noWaveEdits:VocalWaveEdit[]=[]
 type Profile={state:'idle'|'working'|'ready'|'none'|'unavailable';buffer?:AudioBuffer;peak?:number}
 type Audition='original'|'treated'
-type Session={serial:number;graph:VocalGraph;audio:AudioContext;dry:AudioBufferSourceNode;denoised?:AudioBufferSourceNode;start:number;from:number;len:number;mode:Audition}
+type Segment={node:AudioBufferSourceNode;fade:GainNode}
+type Session={serial:number;clipId:string;graph:VocalGraph;audio:AudioContext;dry:Segment;denoised?:Segment;retiring:Set<Segment>;
+ start:number;offset:number;from:number;len:number;mode:Audition}
+const wrap=(position:number,len:number)=>len>0?(position%len+len)%len:0
+const playingPosition=(s:Session,at=s.audio.currentTime)=>wrap(s.offset+Math.max(0,at-s.start),s.len)
+function startAuditionSegment(audio:AudioContext,buffer:AudioBuffer,destination:AudioNode,from:number,len:number,at:number,offset:number):Segment{
+ const node=audio.createBufferSource(),fade=audio.createGain()
+ node.buffer=buffer;node.loop=true;node.loopStart=from;node.loopEnd=from+len
+ node.connect(fade).connect(destination)
+ fade.gain.setValueAtTime(0,at);fade.gain.linearRampToValueAtTime(1,at+.005)
+ node.start(at,from+offset)
+ return {node,fade}
+}
+function endAuditionSegment(segment:Segment){
+ try{segment.node.stop()}catch{/* Already ended. */}
+ segment.node.disconnect();segment.fade.disconnect()
+}
+function retireAuditionSegment(s:Session,segment:Segment,at:number){
+ s.retiring.add(segment)
+ segment.fade.gain.cancelScheduledValues(at);segment.fade.gain.setTargetAtTime(0,at,.0012)
+ segment.node.onended=()=>{segment.node.disconnect();segment.fade.disconnect();s.retiring.delete(segment)}
+ try{segment.node.stop(at+.006)}catch{endAuditionSegment(segment);s.retiring.delete(segment)}
+}
 type DialProps={label:string;value:number;resetValue:number;min:number;max:number;step?:number;suffix?:string;disabled?:boolean;onChange:(n:number)=>void}
 function Dial({label,value,resetValue,min,max,step=1,suffix='',disabled,onChange}:DialProps){
  const angle=(value-min)/(max-min)*270
@@ -27,19 +49,19 @@ function Dial({label,value,resetValue,min,max,step=1,suffix='',disabled,onChange
    onValue={onChange} title="Drag to turn · Shift for fine adjustment"/>
  </span><span>{label}</span><output>{value}{suffix}</output></label>
 }
-function Meter({session,compression}:{session:Session|null;compression:boolean}){
+function Meter({session,position,compression}:{session:Session|null;position:number;compression:boolean}){
  const path=useRef<SVGPathElement>(null),level=useRef<SVGRectElement>(null),levelText=useRef<HTMLElement>(null),reduction=useRef<HTMLElement>(null),clock=useRef<HTMLElement>(null)
  useEffect(()=>{
   let frame=0
   const frequency=new Uint8Array(512),time=new Float32Array(1024)
   const draw=()=>{
    const s=session
-   let data='M0 64H276',peak=0,gr=0,position=0
+   let data='M0 64H276',peak=0,gr=0,elapsed=0
    if(s){
     s.graph.analyser.getByteFrequencyData(frequency);s.graph.analyser.getFloatTimeDomainData(time)
     for(const n of time)peak=Math.max(peak,Math.abs(n))
     gr=s.mode==='treated'&&compression?s.graph.reduction():0
-    position=Math.max(0,s.audio.currentTime-s.start)
+    elapsed=Math.max(0,s.audio.currentTime-s.start)
     data='M0 64'
     for(let i=0;i<100;i++){
      const bin=Math.max(1,Math.min(511,Math.floor(Math.exp(i/99*Math.log(512)))))
@@ -52,12 +74,12 @@ function Meter({session,compression}:{session:Session|null;compression:boolean})
    path.current?.setAttribute('d',data);level.current?.setAttribute('width',String(Math.max(0,Math.min(276,(peakDb+60)/60*276))))
    if(levelText.current)levelText.current.textContent=peak>1e-6?peakDb.toFixed(1)+' dBFS':'−∞ dBFS'
    if(reduction.current)reduction.current.textContent=gr.toFixed(1)+' dB'
-   if(clock.current){clock.current.textContent=position.toFixed(2)+' s';clock.current.dataset.session=String(s?.serial??0);clock.current.dataset.elapsed=position.toFixed(3)}
+   if(clock.current){clock.current.textContent=(s?playingPosition(s):position).toFixed(3)+' s';clock.current.dataset.session=String(s?.serial??0);clock.current.dataset.elapsed=elapsed.toFixed(3)}
    if(s)frame=requestAnimationFrame(draw)
   }
   draw()
   return()=>cancelAnimationFrame(frame)
- },[session,compression])
+ },[session,position,compression])
  return <div className="treatment-monitor" aria-label="Measured audition spectrum and level">
   <header><span>VOICE SPECTRUM</span><small>{session?'● LIVE':'○ IDLE'}</small></header>
   <svg viewBox="0 0 276 72" preserveAspectRatio="none" aria-hidden="true">
@@ -91,7 +113,7 @@ function Curve({settings:s,kind}:{settings:LiveTreatmentSettings;kind:'filter'|'
  </svg>
 }
 
-export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,onReplace,beforeAudition,onPlaylist,onLegacy}:Props){
+export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,onReplace,beforeAudition,onPlaylist}:Props){
  const clip=clips.find(c=>c.id===selected)
  const original=clip?.originalVocalBuffer??clip?.buffer
  const [draftHistory,setDraftHistory]=useState<Draft[]>([])
@@ -108,6 +130,10 @@ export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,on
  useEffect(()=>{setDraftHistory([])},[clip])
  const [settings,setSettings]=useState<LiveTreatmentSettings>(liveTreatmentDefaults),[profile,setProfile]=useState<Profile>({state:'idle'})
  const [status,setStatus]=useState(''),[busy,setBusy]=useState(false),[session,setSession]=useState<Session|null>(null)
+ const [position,setPosition]=useState(0),resumeAt=useRef(0)
+ const remember=(seconds:number)=>{resumeAt.current=seconds;setPosition(seconds)}
+ const auditionPosition=useCallback(()=>session?playingPosition(session):resumeAt.current,[session])
+ useEffect(()=>{resumeAt.current=0;setPosition(0)},[clip?.id])
  const ctx=useRef<AudioContext>(),run=useRef<Session|null>(null),sequence=useRef(0),life=useRef(0)
  const current=useRef({settings,profile,clip,locked,dry,from,len,peak:0})
  const editWave=(kind:VocalWaveEdit['kind'],range:{start:number;end:number})=>{
@@ -116,6 +142,10 @@ export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,on
   if(frames-removed<Math.max(1,Math.round(sampleRate*.01)))return
   const operation={kind,start:fromFrame+range.start,end:fromFrame+range.end,tail:fromFrame+frames}
   stop()
+  if(removed){
+   const f=Math.round(resumeAt.current*sampleRate),mapped=f>=range.end?f-removed:f>range.start?range.start:f
+   remember(mapped/sampleRate)
+  }
   const originalFrames=Math.max(frames,Math.min(original.length-fromFrame,Math.round(originalLen*sampleRate)))
   setDraftHistory(old=>[...old,{clip,wave:{
    edits:[...edits,operation],regionStart:fromFrame,originalFrames,appliedFrames:frames-removed
@@ -135,8 +165,9 @@ export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,on
  const stop=(notify=true)=>{
   sequence.current++;const s=run.current;run.current=null
   if(s){
-   for(const node of [s.dry,s.denoised])if(node){try{node.stop()}catch{/* Already ended. */}node.disconnect()}
-   s.graph.dispose()
+   if(notify&&s.clipId===current.current.clip?.id)remember(playingPosition(s))
+   for(const part of [s.dry,s.denoised,...s.retiring])if(part)endAuditionSegment(part)
+   s.retiring.clear();s.graph.dispose()
   }
   if(notify)setSession(null)
  }
@@ -167,19 +198,33 @@ export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,on
  const update=(s:Session)=>{
   const state=current.current
   if(s.mode==='treated'&&state.profile.buffer&&!s.denoised){
-   const b=s.audio.createBufferSource(),at=Math.max(s.start,s.audio.currentTime+.012)
-   b.buffer=state.profile.buffer;b.loop=true;b.loopStart=s.from;b.loopEnd=s.from+s.len;b.connect(s.graph.profile)
-   b.start(at,s.from+(at-s.start)%s.len);s.denoised=b
+   const at=Math.max(s.start,s.audio.currentTime+.012)
+   s.denoised=startAuditionSegment(s.audio,state.profile.buffer,s.graph.profile,s.from,s.len,at,playingPosition(s,at))
   }
   s.graph.update(state.settings,{dry:state.peak,profile:state.profile.peak??state.peak},!!s.denoised,s.mode==='treated')
  }
  useEffect(()=>{if(run.current)update(run.current)},[settings,profile])
+ const seek=(seconds:number)=>{
+  if(locked||busy||!Number.isFinite(seconds))return
+  const active=run.current
+  const next=Math.max(0,Math.min(active?.len??len,seconds))
+  remember(next)
+  if(!active)return
+  const buffer=active.dry.node.buffer
+  if(!buffer)return
+  const at=Math.max(active.audio.currentTime+.012,active.start),offset=wrap(next,active.len)
+  retireAuditionSegment(active,active.dry,at)
+  if(active.denoised){retireAuditionSegment(active,active.denoised,at);active.denoised=undefined}
+  active.start=at;active.offset=offset
+  active.dry=startAuditionSegment(active.audio,buffer,active.graph.dry,active.from,active.len,at,offset)
+  update(active);setSession({...active})
+ }
  const play=async(mode:Audition)=>{
   if(!clip||!dry||!original||!len||locked)return
   const buffer=mode==='original'?original:dry,span=mode==='original'?Math.min(original.duration-from,originalLen):len
   if(span<=0)return
   const active=run.current
-  if(active&&active.dry.buffer===buffer&&active.len===span){active.mode=mode;update(active);setSession({...active});return}
+  if(active&&active.dry.node.buffer===buffer&&active.len===span){active.mode=mode;update(active);setSession({...active});return}
   if(active)stop()
   if(!beforeAudition())return
   const token=++sequence.current
@@ -188,10 +233,10 @@ export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,on
    await audio.resume()
    const graph=await makeVocalLiveGraph(audio,buffer.numberOfChannels)
    if(token!==sequence.current||current.current.locked){graph.dispose();return}
-   const src=audio.createBufferSource(),start=audio.currentTime+.025
-   src.buffer=buffer;src.loop=true;src.loopStart=from;src.loopEnd=from+span;src.connect(graph.dry)
-   const s:Session={serial:token,graph,audio,dry:src,start,from,len:span,mode}
-   run.current=s;update(s);src.start(start,from);setSession({...s})
+   const start=audio.currentTime+.025,offset=wrap(Math.min(resumeAt.current,span),span)
+   const part=startAuditionSegment(audio,buffer,graph.dry,from,span,start,offset)
+   const s:Session={serial:token,clipId:clip.id,graph,audio,dry:part,retiring:new Set(),start,offset,from,len:span,mode}
+   run.current=s;update(s);setSession({...s})
   }catch{if(token===sequence.current)setStatus('Live audition could not start in this browser.')}
  }
  const replace=async()=>{
@@ -210,7 +255,7 @@ export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,on
  return <section className="vocal-studio vocal-treatment" aria-label="Vocal treatment">
   <header className="treatment-header"><div><p>BD AUDIO LAB · SOLO WORKSPACE</p><h2><Mic size={16}/> Vocal Treatment</h2></div>
    <div><button type="button" onClick={onPlaylist}><ArrowLeft size={12}/> Playlist</button></div></header>
-  <div className="treatment-target"><label>PLAYLIST TAKE<select aria-label="Choose Playlist take" value={clip?.id??''} onChange={e=>{setStatus('');onSelect(e.currentTarget.value)}}>
+  <div className="treatment-target"><label>PLAYLIST TAKE<select aria-label="Choose Playlist take" value={clip?.id??''} onChange={e=>{stop();remember(0);setStatus('');onSelect(e.currentTarget.value)}}>
    <option value="">Choose one audio clip…</option>
    {clips.map(c=><option key={c.id} value={c.id}>{c.name} · {tracks[c.track]??'Lane '+(c.track+1)} · beat {+(c.start+1).toFixed(2)}{c.originalVocalBuffer?' · Treated':''}</option>)}
   </select></label><small>One take · start and Mixer routing stay fixed; Delete can shorten it.</small></div>
@@ -221,13 +266,14 @@ export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,on
      frames={session?.mode==='original'?Math.min(original!.length-fromFrame,Math.round(originalLen*sampleRate)):frames}
      name={clip.name} edited={!!edits.length} original={session?.mode==='original'}
      locked={locked||busy||!canEditSource||session?.mode==='original'} atEditLimit={edits.length>=VOCAL_WAVE_EDIT_LIMIT}
+     position={position} auditionPosition={session?auditionPosition:undefined} onSeek={seek} seekLocked={locked||busy}
      canUndo={!!pendingDraft} onEdit={editWave} onUndo={undoWave}/>
-    <Meter session={session} compression={settings.compress}/>
+    <Meter session={session} position={position} compression={settings.compress}/>
    </div>
    <div className="treatment-audition" aria-label="Solo audition">
     <button type="button" aria-pressed={session?.mode==='original'} onClick={()=>void play('original')} disabled={locked||busy}><Headphones size={13}/> Audition Original</button>
     <button type="button" aria-pressed={session?.mode==='treated'} onClick={()=>void play('treated')} disabled={locked||busy}><Headphones size={13}/> Audition Treated</button>
-    <button type="button" onClick={()=>stop()} disabled={!session}><Square size={11}/> Stop audition</button><small>Original stays untouched · Treated includes waveform edits · before Playlist stretch and Mixer FX</small>
+    <button type="button" onClick={()=>stop()} disabled={!session} title="Pause audition and keep the playhead position"><Square size={11}/> Stop audition</button><small>Original stays untouched · Treated includes waveform edits · before Playlist stretch and Mixer FX</small>
    </div>
    <div className="treatment-controls">
     <section>
@@ -268,6 +314,6 @@ export function VocalTreatment({clips,selected,tracks,locked,playing,onSelect,on
     {clip.originalVocalBuffer&&<button type="button" disabled={locked||busy} onClick={()=>{stop();if(onReplace(clip))setStatus('Original audio restored in the same Playlist clip.')}}><RotateCcw size={12}/> Restore original</button>}
    </div>
   </>}
-  <footer className="treatment-footer"><span role="status">{status||'Changes are audible during treated audition. Your original recording is retained.'}</span><button type="button" onClick={onLegacy}>Legacy vocal editor</button></footer>
+  <footer className="treatment-footer"><span role="status">{status||'Changes are audible during treated audition. Your original recording is retained.'}</span></footer>
  </section>
 }

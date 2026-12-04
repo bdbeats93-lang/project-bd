@@ -86,7 +86,7 @@ with sync_playwright() as p:
  page.evaluate('slowReadStarted=false')
  page.get_by_role('button',name='Preview Slow · Samples').click()
  page.wait_for_function('slowReadStarted')
- stop.press('Space')
+ stop.press('Enter')
  page.evaluate('releaseSlow()')
  page.wait_for_timeout(250)
  assert not page.evaluate("auditionLog.some(([e,d])=>e==='start'&&Math.abs(d-5)<.001)")
