@@ -1,3 +1,4 @@
+import {liveTreatmentDefaults,renderVocalLiveGraph} from '../src/audio/VocalLiveGraph'
 import {defaultTreatment,vocalTreatment,type TreatmentSettings} from '../src/audio/VocalTreatment'
 import {AudioEngine} from '../src/audio/AudioEngine'
 
@@ -31,5 +32,21 @@ try{
  }
  const orig=await render(sample),wet=await render(noise.channels[0])
  check(rms(wet,.05,.22)<rms(orig,.05,.22)*.45,'Actual routed WAV must include the noise reduction')
- fixture.textContent='PASS: spectral reduction, voiced retention, compression, normalization, ceiling, original PCM and routed WAV';fixture.dataset.status='pass'
+ const sr=44100
+ const source=new AudioBuffer({length:sr,numberOfChannels:1,sampleRate:sr})
+ for(let i=0;i<sr;i++)source.getChannelData(0)[i]=.18*Math.sin(i*2*Math.PI*62/sr)+.13*Math.sin(i*2*Math.PI*3200/sr)+.31*Math.sin(i*2*Math.PI*6500/sr)
+ const bin=(wave:Float32Array,freq:number)=>{
+  let real=0,imag=0,n=0
+  for(let i=sr*.2;i<sr*.8;i++){const p=i*2*Math.PI*freq/sr;real+=wave[i]*Math.cos(p);imag+=wave[i]*Math.sin(p);n++}
+  return 2*Math.hypot(real,imag)/n
+ }
+ const neutral={...liveTreatmentDefaults,clean:false,noise:0,compress:false,normalize:false,ceiling:0,highPass:0,presence:0,deess:0}
+ const apply=async(patch:Partial<typeof neutral>)=>(await renderVocalLiveGraph(source,undefined,{...neutral,...patch},{dry:.62,profile:.62})).getChannelData(0)
+ const fxDry=await apply({}),hp=await apply({highPass:200}),presence=await apply({presence:7}),ess=await apply({deess:14,deessFrequency:6500})
+ check(bin(hp,62)<bin(fxDry,62)*.19,'Live graph high-pass should remove the low tone')
+ check(bin(presence,3200)>bin(fxDry,3200)*1.9,'Live graph presence gain should raise the focused band')
+ check(bin(ess,6500)<bin(fxDry,6500)*.62&&bin(ess,62)>bin(fxDry,62)*.95,'Live graph de-esser should control the high band only')
+ const ceiling=await apply({ceiling:-18})
+ check(ceiling.every(v=>Number.isFinite(v)&&Math.abs(v)<.12625),'Live graph final sample-peak limiter must enforce the ceiling')
+ fixture.textContent='PASS: spectral reduction, voiced retention, compression, normalization, ceiling, original PCM, routed WAV; shared live/print high-pass, presence, de-essing and ceiling';fixture.dataset.status='pass'
 }catch(error){fixture.textContent='FAIL: '+error;fixture.dataset.status='fail'}

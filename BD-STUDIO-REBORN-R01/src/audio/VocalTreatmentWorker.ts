@@ -1,8 +1,10 @@
-import {vocalTreatment,type TreatmentRequest} from './VocalTreatment'
+import {noiseReduce,type TreatmentRequest} from './VocalTreatment'
 
 self.onmessage=(event:MessageEvent<TreatmentRequest>)=>{
  try{
-  const result=vocalTreatment(event.data)
-  self.postMessage(result,{transfer:result.channels.map(ch=>ch.buffer)})
+  const {channels,sampleRate,start,end}=event.data
+  const valid=noiseReduce(channels,sampleRate,start,end,100)
+  if(valid)self.postMessage({channels},{transfer:channels.map(ch=>ch.buffer)})
+  else self.postMessage({noProfile:true})
  }catch(error){self.postMessage({error:error instanceof Error?error.message:'Could not process this vocal.'})}
 }

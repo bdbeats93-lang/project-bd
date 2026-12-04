@@ -49,21 +49,31 @@ with sync_playwright() as pw:
     assert chooser.input_value()=='to-treat'
     assert treatment.locator('.vocal-grid').count()==0
     assert treatment.get_by_role('img',name='Waveform of Lead Take',exact=True).locator('path').count()>30
+    assert treatment.get_by_role('button',name='Record in Playlist',exact=True).count()==0
     btn('Audition Original').click()
     p.wait_for_function("document.querySelector('.treatment-audition button').getAttribute('aria-pressed')==='true'")
-    btn('Stop audition').click()
-    treatment.get_by_role('slider',name='Compressor threshold',exact=True).press('ArrowLeft')
-    treatment.get_by_role('slider',name='Output ceiling',exact=True).press('ArrowLeft')
-    btn('Prepare treatment').click()
-    treatment.get_by_text('Ready to compare and replace.',exact=False).wait_for()
     btn('Audition Treated').click()
     p.wait_for_function("document.querySelectorAll('.treatment-audition button')[1].getAttribute('aria-pressed')==='true'")
-    btn('Stop audition').click()
+    p.wait_for_function("parseFloat(document.querySelector('[data-live-peak]').textContent)>-16",timeout=6000)
+    clock=treatment.locator('[aria-label="Audition elapsed"]')
+    identity=clock.get_attribute('data-session')
+    at=float(clock.get_attribute('data-elapsed'))
+    ceiling=treatment.get_by_role('slider',name='Output ceiling',exact=True)
+    ceiling.press('Home')
+    p.wait_for_function("""()=>{
+     const peak=parseFloat(document.querySelector('[data-live-peak]').textContent)
+     return peak>-21&&peak<=-17.85
+    }""")
+    assert clock.get_attribute('data-session')==identity and float(clock.get_attribute('data-elapsed'))>at
+    presence=treatment.get_by_role('slider',name='Presence EQ',exact=True)
+    box=presence.bounding_box();x=box['x']+box['width']/2;y=box['y']+box['height']/2
+    p.mouse.move(x,y);p.mouse.down();p.mouse.move(x,y-38,steps=6);p.mouse.up()
+    assert float(presence.input_value())>0 and clock.get_attribute('data-session')==identity
+    assert treatment.get_by_role('img',name='Compression transfer model',exact=True).count()==1
     if os.getenv('BD_TEST_SCREENSHOT'):p.screenshot(path=os.environ['BD_TEST_SCREENSHOT'])
     chooser.select_option('untouched')
-    assert btn('Replace in Playlist').is_disabled()
+    assert btn('Stop audition').is_disabled()
     chooser.select_option('to-treat')
-    btn('Prepare treatment').click()
     btn('Replace in Playlist').click()
     btn('Restore original').wait_for()
     treatment.get_by_role('button',name='Playlist',exact=True).click()
@@ -89,6 +99,6 @@ with sync_playwright() as pw:
     btn('Restore original').click()
     restored=save()['audioClips'][1]
     assert restored['buffer']==raw and restored.get('originalVocalBuffer') is None
-    btn('Record in Playlist').click()
+    treatment.get_by_role('button',name='Playlist',exact=True).click()
     p.locator('.playlist-recorder').first.wait_for()
-    print('PASS: solo original/treated, exact replacement of second same-named take, metadata/routing unchanged, selection race, undo, save/reopen/restore, Playlist recording.')
+    print('PASS: live original/treated, audible changes without restart, exact replacement, unchanged position/routing, undo, save/reopen/restore, recording only in Playlist.')

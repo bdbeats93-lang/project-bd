@@ -1,3 +1,4 @@
+import {infernoPackDefinitions} from './audio/InfernoPack'
 import {VstInventory,sampleInstrumentFor,type VstSampleInstrument} from './VstInventory'
 import {lazy,Suspense,useState,type DragEvent,type ReactNode} from 'react'
 import {Boxes, Folder, Play, Square, Bookmark, AudioLines, Layers3} from 'lucide-react'
@@ -10,8 +11,10 @@ import './browser-collection.css'
 export type ExternalLibrarySound={id:string;name:string;group:string;description?:string;bpm?:number;key?:string;bars?:number;loadFile:()=>Promise<File>}
 const BrowserFactoryEffects=lazy(()=>import('./FactoryEffectPresets').then(m=>({default:m.BrowserFactoryEffects})))
 const voiceFx:FXKind[]=['tune','noiseGate','deesser','vocalDouble']
-const mixerFx=(Object.keys(fxNames) as FXKind[]).filter(kind=>!voiceFx.includes(kind))
-type PluginFolder='BD Pro'|'Mixer BD'|'VST Lite'|'Presets'
+const infernoPackFx=(Object.keys(fxNames) as FXKind[]).filter(kind=>kind==='tune'||kind.startsWith('inferno'))
+const infernoGroup=(kind:FXKind)=>kind==='tune'?'Pitch':infernoPackDefinitions[kind]?.group??(kind.toLowerCase().includes('spatial')?'Space':'Tone')
+const mixerFx=(Object.keys(fxNames) as FXKind[]).filter(kind=>!voiceFx.includes(kind)&&!infernoPackFx.includes(kind))
+type PluginFolder='INFERNO Pack'|'BD Pro'|'Mixer BD'|'VST Lite'|'Presets'
 type CollectionSound=Omit<ExternalLibrarySound,'loadFile'>&{loadFile?:()=>Promise<File>}
 const factory:CollectionSound[]=soundBank.map(sound=>{
  if('hit'in sound)return {...sound,group:'Signature Drums'}
@@ -63,6 +66,10 @@ export function BrowserCollection({search,targets,onInsert,onPreset,onExternal,o
   <div className="library-plugin-bank"><button type="button" className="browser-item" aria-expanded={plugins||!!query} onClick={()=>setPlugins(v=>!v)}><Boxes size={14}/> Plugins</button>
    {(plugins||!!query)&&<div className="preset-list">
     <label className="library-plugin-target">Insert into <select aria-label="Plugin destination" value={selected} onChange={e=>setTarget(e.target.value)}>{targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+    {folder('INFERNO Pack',<><small>{infernoPackFx.length} native effects · live inserts</small>{['Pitch','Tone','Dynamics','Stereo','Motion','Space'].map(section=>{
+     const entries=catalog(infernoPackFx.filter(kind=>infernoGroup(kind)===section),'INFERNO Pack')
+     return entries.length?<div key={section} className="inferno-browser-group"><strong>{section}</strong>{entries}</div>:null
+    })}</>,infernoPackFx.some(k=>searchMatch(fxNames[k])))}
     {folder('BD Pro',catalog(voiceFx,'BD Pro'),voiceFx.some(k=>searchMatch(fxNames[k])))}
     {folder('Mixer BD',<>{catalog(mixerFx,'Mixer BD')}{window.bdVst&&<button type="button" className="browser-item library-plugin-item" onClick={onExternalFX}><AudioLines size={11}/> External clip FX</button>}</>,mixerFx.some(k=>searchMatch(fxNames[k])))}
     {folder('VST Lite',<>

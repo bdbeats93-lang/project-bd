@@ -1,3 +1,8 @@
+import {isInfernoPackKind,type InfernoPackKind} from './audio/InfernoPack'
+import {InfernoPackFX} from './InfernoPackFX'
+import {InfernoSpatialFX} from './InfernoSpatialFX'
+import {InfernoEqFX} from './InfernoEqFX'
+import {isInfernoEq,type InfernoEqKind} from './audio/InfernoEq'
 import {VocalDoubleFX} from './VocalDoubleFX'
 import {FxRotary} from './FxRotary'
 import {slotAddress} from './audio/Automation'
@@ -10,7 +15,7 @@ import {EQPanel} from './EQPanel'
 import {delaySeconds,slotEQ,type FXSlot,type FXKind} from './audio/Mixer'
 import './signature-r13.css'
 
-const themes:Record<Exclude<FXKind,VocalCleanupKind|'vocalDouble'>,[string,string,string]>={
+const themes:Record<Exclude<FXKind,VocalCleanupKind|'vocalDouble'|InfernoPackKind|'infernoSpatial'|InfernoEqKind>,[string,string,string]>={
  tune:['INFERNO','#ff894d','PITCH CORRECTION'],compressor:['TITAN','#ff7b77','DYNAMICS COMPRESSOR'],
  limiter:['GUARDIAN','#e9bc62','PEAK LIMITER'],reverb:['ETERNITY','#bd9cff','STEREO REVERB'],
  delay:['CHRONOS','#67e3f7','FEEDBACK DELAY'],eq:['SPECTRUM','#75e6a8','PARAMETRIC EQUALIZER'],
@@ -34,6 +39,9 @@ function Emblem({kind}:{kind:FXKind}){
 }
 
 export function SignatureFX(props:PluginProps){
+ if(isInfernoPackKind(props.slot.kind))return <InfernoPackFX {...props} kind={props.slot.kind}/>
+ if(props.slot.kind==='infernoSpatial')return <InfernoSpatialFX {...props}/>
+ if(isInfernoEq(props.slot.kind))return <InfernoEqFX {...props} kind={props.slot.kind}/>
  if(props.slot.kind==='tune')return <InfernoFX {...props}/>
  if(props.slot.kind==='drive')return <BeatFX {...props}/>
  if(props.slot.kind==='vocalDouble')return <VocalDoubleFX {...props}/>

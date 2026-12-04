@@ -1,3 +1,4 @@
+import {infernoSpatialTail} from './InfernoSpatial';
 import {notePitchWindow,resolveNoteGlides,type NotePitchEnvelope} from './NoteGlide'
 import {defaultClipMixerDestination,effectiveClipMixerDestination,playlistMixerDestination} from './ClipMixerDestination'
 import {MASTER_PITCH_LATENCY,createMasterPitch,masterSemitones,type MasterPitchStatus} from './MasterPitch'
@@ -299,8 +300,11 @@ export class AudioEngine {
    }
   }
   spectrum(id:string){return (id==='master'?this.masterBus:this.buses.get(id))?.spectrum()||[]}
+  slotSignal(id:string,index:number){return (id==='master'?this.masterBus:this.buses.get(id))?.readSlotSignal(index)}
+  releaseSlotSignal(id:string,index:number){(id==='master'?this.masterBus:this.buses.get(id))?.releaseSlotSignal(index)}
   slotReduction(id:string,index:number){return (id==='master'?this.masterBus:this.buses.get(id))?.slotReduction(index)??0}
   slotPitch(id:string,index:number){return (id==='master'?this.masterBus:this.buses.get(id))?.slotPitch(index)??null}
+  slotInfernoEq(id:string,index:number){return (id==='master'?this.masterBus:this.buses.get(id))?.slotInfernoEq(index)??null}
   tempo(){return this.bpm}
   masterWaveform(){return this.masterBus?.waveform()??[]}
   private voiceWaveforms=new WeakMap<AnalyserNode,Float32Array<ArrayBuffer>>()
@@ -659,7 +663,9 @@ export class AudioEngine {
   }
   async renderWav(rate=44100,tail=3,stem?:string){
     const interval=60/this.bpm/4,total=this.song?this.audioLength()*16:this.patternLength({channels:this.channels,notes:this.notes});
-    const frames=Math.ceil((total*interval+tail)*rate),pitch=stem?0:this.pitchValue,latency=pitch?MASTER_PITCH_LATENCY:0
+    const spatialTail=Math.max(0,...Object.entries(this.mix).filter(([id])=>!stem||id===stem||id==='master').flatMap(([,strip])=>
+     (strip.slots??[]).map(slot=>slot?.enabled&&slot.kind==='infernoSpatial'?infernoSpatialTail(slot.infernoSpatial,this.bpm):0)))
+    const frames=Math.ceil((total*interval+(tail===0?0:Math.max(tail,spatialTail)))*rate),pitch=stem?0:this.pitchValue,latency=pitch?MASTER_PITCH_LATENCY:0
     const ctx=new OfflineAudioContext(2,frames+latency,rate),e=new AudioEngine();
     let output:AudioNode=ctx.destination
     if(pitch){

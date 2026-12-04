@@ -1,4 +1,4 @@
-// YIN-style difference tracker on a decimated mono guide; stereo, period-synchronous dual-tap resynthesis.
+// Pitch tracking on a decimated stereo-aware guide; linked, period-synchronous stereo resynthesis.
 // A fixed alignment delay lets unvoiced consonants crossfade to unprocessed audio without a timing jump.
 class InfernoProcessor extends AudioWorkletProcessor {
  static get parameterDescriptors(){
@@ -6,51 +6,100 @@ class InfernoProcessor extends AudioWorkletProcessor {
  }
  constructor(options){
   super()
-  this.factor=sampleRate>92000?8:4
+  this.factor=sampleRate>92000?4:2
   this.rate=sampleRate/this.factor
   this.size=16384
   this.rings=[new Float32Array(this.size),new Float32Array(this.size)]
-  this.analysis=new Float32Array(4096)
-  this.window=Math.round(this.rate*.018)
-  this.curve=new Float32Array(Math.ceil(this.rate/48)+3)
-  this.latency=Math.ceil(sampleRate*.024)
-  this.phase=.5;this.write=0;this.samples=0;this.j=0;this.acc=0
+  this.guideLeft=new Float32Array(4096);this.guideRight=new Float32Array(4096)
+  this.analysisHop=Math.max(1,Math.round(this.rate*.010))
+  this.window=Math.round(this.rate*.026)
+  this.curve=new Float32Array(Math.ceil(this.rate/40)+4)
+  this.guide=new Float32Array(this.window+this.curve.length+2)
+  // Worst-case tap lead is one 40 Hz period. Leave room at the low end
+  // so even the forward read points always address a written sample.
+  this.latency=Math.ceil(sampleRate*.032)
+  this.phase=.5;this.write=0;this.samples=0;this.j=0;this.accL=0;this.accR=0
   this.wet=0;this.shift=0;this.goal=0;this.period=sampleRate/200;this.nextPeriod=this.period;this.valid=false
-  this.center=null;this.target=null;this.held=0;this.frame=0;this.lost=0;this.dc=0
+  this.center=null;this.target=null;this.held=0;this.frame=0;this.lost=0;this.dcL=0;this.dcR=0;this.previousLag=0;this.confidence=0
   this.settings=options.processorOptions??{key:0,scale:'major',notes:2741,amount:50,retune:40,humanize:40,vibrato:65,flex:8,reference:440,fine:0,range:'wide'}
   this.port.onmessage=({data})=>{this.settings=data}
  }
  analyze(){
-  const s=this.settings,a=this.analysis, mask=a.length-1, span=this.window
-  const [low,high]=s.range==='low'?[50,420]:s.range==='high'?[120,1100]:[55,1000]
+  const s=this.settings,lft=this.guideLeft,rgt=this.guideRight,mask=lft.length-1,span=this.window
+  const [low,high]=s.range==='low'?[40,440]:s.range==='high'?[105,1600]:[42,1450]
   const min=Math.max(2,Math.floor(this.rate/high)),max=Math.min(this.curve.length-2,Math.ceil(this.rate/low))
-  const end=this.j-max-1,start=end-span
-  let energy=0,position=0,confidence=0
-  for(let i=0;i<span;i++){const x=a[(start+i)&mask];energy+=x*x}
-  if(energy/span>0.0000025){
+  // Analyze around the delayed audio's position, not the current input head.
+  const start=this.j-max-2-span
+  let lEnergy=0,rEnergy=0,midEnergy=0
+  for(let i=0;i<span+max;i+=2){
+   const p=(start+i)&mask,l=lft[p],r=rgt[p],m=(l+r)*.5
+   lEnergy+=l*l;rEnergy+=r*r;midEnergy+=m*m
+  }
+  const dominant=Math.max(lEnergy,rEnergy)
+  // A duplicated or centered vocal uses mid; anti-phase stereo or a heavily
+  // imbalanced double uses the stronger channel instead of canceling the guide.
+  const guide=midEnergy>=dominant*.24?0:lEnergy>=rEnergy?1:2
+  let position=0,confidence=0
+  if(dominant/Math.ceil((span+max)/2)>2.0e-7){
+   // Prepare once per hop so the hot YIN loop does contiguous reads,
+   // independent of stereo guide choice and ring-buffer wraparound.
+   const mono=this.guide
+   for(let i=0;i<span+max+2;i++){
+    const at=(start+i)&mask
+    mono[i]=guide===1?lft[at]:guide===2?rgt[at]:(lft[at]+rgt[at])*.5
+   }
    let cumulative=0
    for(let lag=1;lag<=max+1;lag++){
     let sum=0
-    for(let i=0;i<span;i+=2){const p=start+i,x=a[p&mask]-a[(p+lag)&mask];sum+=x*x}
-    cumulative+=sum;this.curve[lag]=cumulative>1e-12?sum*lag/cumulative:1
+    for(let i=0;i<span;i+=2){
+     const d=mono[i]-mono[i+lag]
+     sum+=d*d
+    }
+    cumulative+=sum;this.curve[lag]=cumulative>1e-14?sum*lag/cumulative:1
    }
-   let best=0
+   let first=0,best=0
    for(let lag=min;lag<=max;lag++){
     const c=this.curve[lag]
     if(c<=this.curve[lag-1]&&c<this.curve[lag+1]){
      if(!best||c<this.curve[best])best=lag
-     if(c<.15){best=lag;break}
+     if(!first&&c<.16)first=lag
     }
    }
-   if(best&&this.curve[best]<.23){
-    const l=this.curve[best-1],m=this.curve[best],r=this.curve[best+1],den=l-2*m+r
-    position=best+(Math.abs(den)>1e-8?Math.max(-.5,Math.min(.5,.5*(l-r)/den)):0)
+   let pick=first||best
+   if(pick){
+    // Repeated periods of a pure note are not alternative fundamentals. Only
+    // prefer a longer candidate if it substantially explains the waveform
+    // better, or remains close to a genuinely tracked recent period.
+    for(let lag=Math.ceil(pick*1.9);lag<=Math.min(max,Math.floor(pick*3.1));lag++){
+     const c=this.curve[lag]
+     if(!(c<=this.curve[lag-1]&&c<this.curve[lag+1]))continue
+     const multiple=lag/pick
+     if(Math.abs(multiple-Math.round(multiple))>.10)continue
+     const previous=this.previousLag>0&&Math.abs(lag-this.previousLag)/this.previousLag<.09
+     if(this.curve[pick]-c>.065||(previous&&this.curve[pick]-c>.013)){pick=lag;break}
+    }
+   }
+   // If a clearly periodic waveform is above the selected ceiling, do not
+   // treat its later repetitions as an in-range octave.
+   if(pick)for(let lag=2;lag<min;lag++){
+    const c=this.curve[lag]
+    const left=this.curve[lag-1],right=this.curve[lag+1]
+    if(c<=left&&c<right){
+     const den=left-2*c+right
+     const offset=den>1e-8?.5*(left-right)/den:0
+     const refined=c-.5*den*offset*offset
+     if(lag+offset<this.rate/high-.25&&refined<.11&&refined-this.curve[pick]<.095){pick=0;break}
+    }
+   }
+   if(pick&&this.curve[pick]<(this.previousLag ? .23 : .19)){
+    const l=this.curve[pick-1],m=this.curve[pick],r=this.curve[pick+1],den=l-2*m+r
+    position=pick+(Math.abs(den)>1e-8?Math.max(-.5,Math.min(.5,.5*(l-r)/den)):0)
     confidence=1-m
    }
   }
   let readout=null
   if(position){
-   this.lost=0
+   this.lost=0;this.previousLag=position;this.confidence=confidence
    this.nextPeriod=position*this.factor
    const midi=69+12*Math.log2(this.rate/position/s.reference)
    const jump=this.center===null||Math.abs(this.center-midi)>.82
@@ -66,12 +115,15 @@ class InfernoProcessor extends AudioWorkletProcessor {
    if(note!==null){
     const deviation=note+s.fine/100-(midi+(this.center-midi)*s.vibrato/100)
     const flex=s.flex/100
-    const relaxed=1-s.humanize/100*.78*Math.min(1,this.held/38)
+    const relaxed=1-s.humanize/100*.78*Math.min(1,this.held/45)
     this.goal=Math.sign(deviation)*Math.max(0,Math.abs(deviation)-flex)*s.amount/100*relaxed
     this.valid=s.amount>0
     readout={input:midi,target:note+s.fine/100,correction:this.shift,confidence,position:this.samples/sampleRate}
    }else{this.goal=0;this.valid=false}
-  }else if(++this.lost>=2){this.goal=0;this.valid=false;this.center=null;this.target=null;this.held=0}
+  }else{
+   this.valid=false
+   if(++this.lost>=2){this.goal=0;this.center=null;this.target=null;this.held=0;this.previousLag=0}
+  }
   if(this.frame++%2===0)this.port.postMessage(readout)
  }
  process(inputs,outputs,parameters){
@@ -81,17 +133,19 @@ class InfernoProcessor extends AudioWorkletProcessor {
   if(!out?.length)return true
   const left=source?.[0],right=source?.[1]??left,mask=this.size-1
   const alpha=1-Math.exp(-1/(sampleRate*(2+this.settings.retune)/1000))
-  const wetAlpha=1-Math.exp(-1/(sampleRate*.008))
+  const wetAlpha=1-Math.exp(-1/(sampleRate*.008)),dcAlpha=sampleRate>92000?.0011:.0022
   for(let i=0;i<out[0].length;i++){
-   const l=left?.[i]??0,r=right?.[i]??0
+   const rawL=left?.[i]??0,rawR=right?.[i]??0
+   const l=Number.isFinite(rawL)?rawL:0,r=Number.isFinite(rawR)?rawR:0
    this.rings[0][this.write]=l;this.rings[1][this.write]=r
-   const mix=(l+r)*.5
-   this.dc+=.003*(mix-this.dc);this.acc+=mix-this.dc
+   this.dcL+=dcAlpha*(l-this.dcL);this.dcR+=dcAlpha*(r-this.dcR)
+   this.accL+=l-this.dcL;this.accR+=r-this.dcR
    this.samples++
    if(this.samples%this.factor===0){
-    this.analysis[this.j++&(this.analysis.length-1)]=this.acc/this.factor
-    this.acc=0
-    if(this.j>this.window+this.curve.length&&this.j%Math.round(this.rate*.012)===0)this.analyze()
+    const at=this.j++&(this.guideLeft.length-1)
+    this.guideLeft[at]=this.accL/this.factor;this.guideRight[at]=this.accR/this.factor
+    this.accL=0;this.accR=0
+    if(this.j>this.window+this.curve.length+2&&this.j%this.analysisHop===0)this.analyze()
    }
    this.shift+=alpha*(this.goal-this.shift)
    this.period+=.004*(this.nextPeriod-this.period)
@@ -99,7 +153,7 @@ class InfernoProcessor extends AudioWorkletProcessor {
    this.phase+= (1-2**(this.shift/12))/span
    this.phase-=Math.floor(this.phase)
    const p=this.phase,q=(p+.5)%1,w=.5-.5*Math.cos(p*2*Math.PI)
-   const desired=this.valid?Math.min(1,Math.abs(this.shift)*60):0
+   const desired=this.valid?Math.min(1,Math.abs(this.shift)*60)*Math.min(1,(this.confidence-.71)*6):0
    this.wet+=wetAlpha*(desired-this.wet)
    const base=this.write-this.latency
    const x=base-(p-.5)*span,y=base-(q-.5)*span,j=Math.floor(x),k=Math.floor(y),u=x-j,v=y-k

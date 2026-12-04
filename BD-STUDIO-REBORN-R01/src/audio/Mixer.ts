@@ -1,17 +1,21 @@
+import {createInfernoPack,isInfernoPackKind,infernoPackNames,packValues,type InfernoPackKind} from './InfernoPack';
+import {attachInsertSignal,type InsertSignal} from './InsertSignal';
+import {createInfernoSpatial,type InfernoSpatialSettings} from './InfernoSpatial';
+import {createInfernoEq,isInfernoEq,type InfernoEqKind,type InfernoEqReadout} from './InfernoEq';
 import type {MixerRoutes} from './MixerRoutes';
 import {createVocalDouble,type VocalDoubleSettings} from './VocalDouble';
 import {cleanupSettings,createVocalCleanup,isVocalCleanup,type VocalCleanupKind,type VocalCleanupSettings} from './VocalCleanup';
 import {createBeatDrive,type BeatDriveOptions} from './BeatDrive';
 import {createLiveTune, scaleMask, type TuneReadout, type TuneSettings} from './LiveTune';
-export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune'|'vocalDouble'|VocalCleanupKind;
-export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;tune?:Partial<TuneSettings>;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[];beatDrive?:BeatDriveOptions;vocalCleanup?:Partial<VocalCleanupSettings>;vocalDouble?:Partial<VocalDoubleSettings>};
+export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune'|'vocalDouble'|VocalCleanupKind|InfernoPackKind|'infernoSpatial'|InfernoEqKind;
+export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;tune?:Partial<TuneSettings>;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[];infernoBands?:EQBand[];beatDrive?:BeatDriveOptions;vocalCleanup?:Partial<VocalCleanupSettings>;vocalDouble?:Partial<VocalDoubleSettings>;infernoPack?:Record<string,number>;infernoSpatial?:Partial<InfernoSpatialSettings>};
 const within=(value:number|undefined,fallback:number,min:number,max:number)=>Number.isFinite(value)?Math.min(max,Math.max(min,value!)):fallback
 export function tuneSettings(slot:FXSlot):TuneSettings{
  const t=slot.tune??{},key=Math.round(within(slot.key,0,0,11))
  const scale=t.scale&&['major','minor','harmonic','dorian','pentMajor','pentMinor','chromatic','custom'].includes(t.scale)?t.scale:slot.minor?'minor':'major'
  return {key,scale,notes:scale==='custom'?Math.round(within(t.notes,0,0,4095)):scaleMask(scale,key),amount:within(slot.amount,50,0,100),retune:within(t.retune,slot.speed==null?40:Math.round(100-slot.speed),0,300),humanize:within(t.humanize,40,0,100),vibrato:within(t.vibrato,65,0,100),flex:within(t.flex,8,0,65),reference:within(t.reference,440,415,466),fine:within(t.fine,0,-50,50),range:t.range==='low'||t.range==='high'?t.range:'wide'}
 }
-export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'VOLCANO · Beat Saturator',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO',noiseGate:'SILENCE · Noise Expander',deesser:'SIBILANCE · De-Esser',vocalDouble:'HALO · Stereo Doubler'};
+export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'VOLCANO · Beat Saturator',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO',noiseGate:'SILENCE · Noise Expander',deesser:'SIBILANCE · De-Esser',vocalDouble:'HALO · Stereo Doubler',...infernoPackNames,infernoSpatial:'INFERNO · Throw + Space',infernoEq:'INFERNO · EMBER EQ',infernoGraphic:'INFERNO · CINDER GRAPHIC'};
 export type EQBand={type:BiquadFilterType;frequency:number;gain:number;q:number;enabled:boolean}
 export const defaultEQ=():EQBand[]=>[80,250,1000,4000,12000].map(frequency=>({type:'peaking',frequency,gain:0,q:1,enabled:true}))
 // Keep the high-shelf sound of projects saved before Signature Series R13.
@@ -37,8 +41,17 @@ export type StripSettings = { busName?:string; routes?:MixerRoutes; slots?:(FXSl
 export const defaultStrip = ():StripSettings => ({eq:defaultEQ(),level:100,pan:0,mute:false,solo:false,low:0,mid:0,high:0,compressor:false,reverb:0,delay:0,limiter:false})
 export class MixerBus {
  private slotNodes:AudioNode[]=[]
- private slotProcessors = new Map<number, {apply:(s:FXSlot,bpm:number)=>void; reduction?:()=>number; pitch?:()=>TuneReadout|null}>()
+ private slotProcessors = new Map<number, {apply:(s:FXSlot,bpm:number)=>void; reduction?:()=>number; pitch?:()=>TuneReadout|null; dispose?:()=>void;infernoEq?:()=>InfernoEqReadout|null}>()
  private slotSignature=''
+ private slotSignal=new Map<number,{before:AudioNode;after:AudioNode}>()
+ private watches=new Map<number,{before:ReturnType<typeof attachInsertSignal>;after:ReturnType<typeof attachInsertSignal>}>()
+ releaseSlotSignal(index:number){const tap=this.watches.get(index);if(tap){tap.before.stop();tap.after.stop();this.watches.delete(index)}}
+ readSlotSignal(index:number):InsertSignal|undefined{
+  const path=this.slotSignal.get(index);if(!path)return
+  let tap=this.watches.get(index)
+  if(!tap){tap={before:attachInsertSignal(this.ctx,path.before),after:attachInsertSignal(this.ctx,path.after)};this.watches.set(index,tap)}
+  return {before:tap.before.read(),after:tap.after.read()}
+ }
  private slotAutomation=new Map<string,(v:number,t:number)=>void>()
  private scheduled=new Map<AudioParam,number>()
  private schedule(p:AudioParam|undefined,v:number,t:number){if(!p||!Number.isFinite(v))return;if(!this.scheduled.has(p))this.scheduled.set(p,p.value);p.setTargetAtTime(Math.max(p.minValue,Math.min(p.maxValue,v)),t,.014)}
@@ -47,28 +60,42 @@ export class MixerBus {
  private slotInput:GainNode
  slotReduction(index:number){return this.slotProcessors.get(index)?.reduction?.()??0}
  slotPitch(index:number){return this.slotProcessors.get(index)?.pitch?.()??null}
+ slotInfernoEq(index:number){return this.slotProcessors.get(index)?.infernoEq?.()??null}
  private updateSlots(slots:(FXSlot|null)[],bpm:number){
   const signature=JSON.stringify(slots.map(s=>s?.enabled?s.kind:null))
   if(signature!==this.slotSignature){
+   for(const index of this.watches.keys())this.releaseSlotSignal(index)
+   this.slotSignal.clear()
    this.input.disconnect()
+   for(const processor of this.slotProcessors.values())processor.dispose?.()
    for(const node of this.slotNodes){node.disconnect();if(typeof AudioWorkletNode!=='undefined'&&node instanceof AudioWorkletNode)node.port.close()}
    this.slotNodes=[];this.slotProcessors.clear();this.slotAutomation.clear()
    let tail:AudioNode=this.input
    const ctx=this.ctx
    const add=(node:AudioNode)=>{this.slotNodes.push(node);tail.connect(node);tail=node}
-   const register=(index:number,apply:(s:FXSlot,bpm:number)=>void,readouts:{reduction?:()=>number;pitch?:()=>TuneReadout|null}={})=>this.slotProcessors.set(index,{apply,...readouts})
+   const register=(index:number,apply:(s:FXSlot,bpm:number)=>void,readouts:{reduction?:()=>number;pitch?:()=>TuneReadout|null;dispose?:()=>void;infernoEq?:()=>InfernoEqReadout|null}={})=>this.slotProcessors.set(index,{apply,...readouts})
    slots.forEach((s,index)=>{
-    if(!s?.enabled)return
+    const upstream=tail
+    if(!s?.enabled){this.slotSignal.set(index,{before:upstream,after:upstream});return}
     const parameter=(key:string,p:AudioParam|undefined,map:(v:number)=>number=(v=>v))=>this.slotAutomation.set(`slot:${index}:${s.kind}:${key}`,(v,t)=>this.schedule(p,map(v),t))
     const blend=(key:string,wet:AudioParam,dry:AudioParam)=>{
      parameter(key,wet,v=>v/100);const first=this.slotAutomation.get(`slot:${index}:${s.kind}:${key}`)!
      this.slotAutomation.set(`slot:${index}:${s.kind}:${key}`,(v,t)=>{first(v,t);this.schedule(dry,1-v/100,t)})
     }
 
-    if(s.kind==='tune'){
+    if(isInfernoPackKind(s.kind)){
+     const kind=s.kind,plugin=createInfernoPack(ctx,kind);if(!plugin)return
+     tail.connect(plugin.input);tail=plugin.out;this.slotNodes.push(...plugin.nodes)
+     register(index,(p,tempo)=>plugin.update(packValues(kind,p.infernoPack),tempo),{dispose:plugin.dispose})
+    }else if(s.kind==='tune'){
      const tuner=createLiveTune(ctx,tuneSettings(s));if(!tuner)return;add(tuner.node)
      register(index,p=>tuner.update(tuneSettings(p)),{pitch:tuner.readout})
      for(const key of ['amount','retune','humanize','vibrato','flex','reference','fine'])parameter(key,tuner.node.parameters.get(key))
+
+    }else if(s.kind==='infernoSpatial'){
+     const spatial=createInfernoSpatial(ctx)
+     tail.connect(spatial.input);tail=spatial.out;this.slotNodes.push(...spatial.nodes)
+     register(index,(p,tempo)=>spatial.update(p.infernoSpatial,tempo),{dispose:spatial.dispose})
 
     }else if(isVocalCleanup(s.kind)){
      const kind=s.kind,cleanup=createVocalCleanup(ctx,kind,cleanupSettings(kind,s.vocalCleanup))
@@ -76,6 +103,17 @@ export class MixerBus {
      add(cleanup.node)
      register(index,p=>cleanup.update(cleanupSettings(kind,p.vocalCleanup)),{reduction:cleanup.reduction})
      for(const key of ['threshold','range','ratio','attack','release','frequency','width'] as const)parameter(key,cleanup.parameter(key))
+
+    }else if(isInfernoEq(s.kind)){
+     const eq=createInfernoEq(ctx,s.kind)
+     tail.connect(eq.input);tail=eq.out;this.slotNodes.push(...eq.nodes)
+     register(index,p=>eq.update(p.infernoBands),{infernoEq:eq.readout})
+     eq.filters.forEach((_,i)=>{for(const key of ['frequency','gain','q'] as const){
+      this.slotAutomation.set(`slot:${index}:${s.kind}:band-${i}-${key}`,(value,time)=>{
+       const setting=eq.control(i,key,value)
+       if(setting)this.schedule(setting.param,setting.value,time)
+      })
+     }})
 
     }else if(s.kind==='eq'){
      const nodes=defaultEQ().map(()=>ctx.createBiquadFilter());nodes.forEach(add)
@@ -167,6 +205,7 @@ export class MixerBus {
      }
      tail=sum
     }
+    this.slotSignal.set(index,{before:upstream,after:tail})
    })
    tail.connect(this.slotInput)
    this.slotSignature=signature

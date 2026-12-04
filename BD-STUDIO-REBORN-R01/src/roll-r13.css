@@ -77,3 +77,6 @@
 .r13-piano .piano-expression-modes button[aria-pressed=true]{color:#eaffc9;background:#3d5b39;border-color:#789c6b}
 .r13-piano .piano-velocity-time.balance::after{content:'';position:absolute;top:50%;width:100%;border-top:1px solid #789591;pointer-events:none}
 .r13-piano .piano-velocity-time.balance .piano-velocity-bar{bottom:auto;top:var(--pan-top);height:max(2px,var(--pan-amount))}
+/* Each row has an explicit pixel height; offscreen rows can skip layout/painting. */
+.r13-piano .piano-row[data-key-color]{content-visibility:auto}
+.r13-piano .piano-scroll{overflow-anchor:none}

@@ -1,3 +1,4 @@
+import {MIDI_MIN_PITCH,MIDI_MAX_PITCH,midiNoteName} from './audio/PianoPitch'
 import type {NoteGlideMode} from './audio/NoteGlide'
 import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import {X} from 'lucide-react'
@@ -9,8 +10,7 @@ export const noteColors=[
  {name:'Mint',hex:'#8ce2b4',hue:146},{name:'Sky',hex:'#86cdf3',hue:201},{name:'Orchid',hex:'#cca4eb',hue:279},
  {name:'Amber',hex:'#efcd7a',hue:43},{name:'Rose',hex:'#f39ca6',hue:348},{name:'Coral',hex:'#f0ad93',hue:16},
 ] as const
-const pitchClasses=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
-const formatPitch=(pitch:number)=>pitchClasses[pitch%12]+(Math.floor(pitch/12)-1)
+const formatPitch=midiNoteName
 type Values={pitch:number;step:number;length:number;velocity:number;volume:number;pan:number;color:number;muted:boolean;glide:NoteGlideMode|undefined}
 const read=(note:Note):Values=>({pitch:note.pitch,step:note.step,length:note.length,velocity:note.velocity,
  volume:Number.isFinite(note.volume)?note.volume!:100,pan:Number.isFinite(note.pan)?note.pan!:0,
@@ -20,7 +20,7 @@ export function PianoNoteProperties({note,steps,close,apply}:{note:Note;steps:nu
  const [value,setValue]=useState(()=>read(note)),[error,setError]=useState('')
  useEffect(()=>{const el=ref.current;if(!el)return;el.showModal();return()=>{if(el.open)el.close()}},[])
  function update<K extends keyof Values>(key:K,next:Values[K]){setValue(old=>({...old,[key]:next}));setError('')}
- const knobs=[['Pan','pan',-100,100,'%','#65c7ef'],['Velocity','velocity',1,100,'%','#56ff9c'],['Volume','volume',0,100,'%','#f0c470'],['Pitch','pitch',48,83,'','#fe858b']] as const
+ const knobs=[['Pan','pan',-100,100,'%','#65c7ef'],['Velocity','velocity',1,100,'%','#56ff9c'],['Volume','volume',0,100,'%','#f0c470'],['Pitch','pitch',MIDI_MIN_PITCH,MIDI_MAX_PITCH,'','#fe858b']] as const
  const invalid=!Number.isFinite(value.step)||!Number.isFinite(value.length)||value.step<0||value.length<1/64||value.step+value.length>steps+1e-8
  return <dialog ref={ref} className="piano-note-properties" aria-label="Note properties" onCancel={e=>{e.preventDefault();close()}}>
   <header><h2>Note properties <strong>· {formatPitch(value.pitch)}</strong></h2><button type="button" aria-label="Close note properties" onClick={close}><X size={16}/></button></header>

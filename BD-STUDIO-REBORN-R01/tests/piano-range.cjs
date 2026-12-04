@@ -1,0 +1,68 @@
+// Run with Vite: BD_BROWSER_BASE=http://localhost:5173 node tests/piano-range.cjs
+const assert=require('node:assert/strict')
+const fs=require('node:fs/promises')
+const {chromium}=require(process.env.BD_PLAYWRIGHT_MODULE||'playwright')
+;(async()=>{
+ const b=await chromium.launch({executablePath:process.env.BD_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']})
+ try{
+ const p=await b.newPage({viewport:{width:1658,height:974},acceptDownloads:true});p.setDefaultTimeout(11000);p.on('dialog',d=>d.accept())
+ await p.addInitScript(()=>Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:undefined}))
+ await p.goto(process.env.BD_BROWSER_BASE||'http://localhost:5173/')
+ await p.locator('dialog.bd-startup-intro').waitFor({state:'hidden'})
+ const btn=(name)=>p.getByRole('button',{name,exact:true})
+ const menu=async(name,item)=>{await btn(name).click();await p.locator('#studio-menu').getByRole('button',{name:item,exact:true}).click()}
+ await menu('VIEW','Piano Roll')
+ const roll=p.locator('.r13-piano'),scroll=roll.locator('.piano-scroll')
+ assert.equal(await roll.locator('.piano-row[data-key-color]').count(),128)
+ const initial=await scroll.evaluate(el=>el.scrollTop)
+ assert.equal(initial,44*20)
+ const octave=roll.getByLabel('Jump to Piano Roll octave')
+ const cell=(pitch,step)=>roll.locator(`[data-piano-pitch="${pitch}"][data-piano-step="${step}"]`)
+ await octave.selectOption('127')
+ await cell(127,0).click()
+ await p.keyboard.press('Alt+ArrowUp')
+ assert.equal(await roll.locator('.piano-note-region[data-note-pitch="127"]').count(),1)
+ await roll.locator('.piano-note-region[data-note-pitch="127"]').dblclick({position:{x:12,y:8}})
+ const dialog=p.getByRole('dialog',{name:'Note properties',exact:true});await dialog.waitFor()
+ const pitch=dialog.getByLabel('Note pitch')
+ assert.equal(await pitch.getAttribute('min'),'0');assert.equal(await pitch.getAttribute('max'),'127')
+ await p.keyboard.press('Escape')
+ await octave.selectOption('0')
+ await cell(0,4).click()
+ assert.equal(await roll.locator('.piano-note-region[data-note-pitch="0"]').count(),1)
+ await p.keyboard.press('ArrowDown')
+ assert.equal(await p.locator(':focus').getAttribute('data-piano-pitch'),'0')
+ if(process.env.BD_PIANO_RANGE_SCREENSHOT)await roll.locator('.piano-scroll').screenshot({path:process.env.BD_PIANO_RANGE_SCREENSHOT})
+ await btn('Center keys').click()
+ assert.equal(await scroll.evaluate(el=>el.scrollTop),initial)
+ const [save]=await Promise.all([p.waitForEvent('download'),menu('FILE','Save')])
+ const data=JSON.parse(await fs.readFile(await save.path(),'utf8'))
+ assert.deepEqual(data.notes.map(n=>n.pitch).sort((a,b)=>a-b),[0,127])
+ await p.locator('input[accept=".json"]').setInputFiles({name:'range.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+ await p.waitForFunction(()=>document.querySelectorAll('.piano-note-region').length===2)
+ const midi=await p.evaluate(async()=>{
+  const {encodeMidi}=await import('/src/audio/Midi.ts')
+  return Array.from(encodeMidi([{pitch:0,step:1,length:2,velocity:85},{pitch:127,step:6,length:3,velocity:85}],124))
+ })
+ await p.locator('input[accept=".mid,.midi"]').setInputFiles({name:'range.mid',mimeType:'audio/midi',buffer:Buffer.from(midi)})
+ await p.waitForFunction(()=>document.querySelector('.piano-note-region[data-note-pitch="127"]')?.getAttribute('data-note-position')==='6')
+ assert.equal(await roll.locator('.piano-note-region[data-note-pitch="0"]').getAttribute('data-note-position'),'1')
+ const pcm=await p.evaluate(async()=>{
+  const {AudioEngine}=await import('/src/audio/AudioEngine.ts')
+  const e=new AudioEngine()
+  const rate=48000
+  e.setBpm(120)
+  e.setInstrument({instrument:'BD SYNTH',wave:'sine',attack:.004,decay:.045,sustain:.7,release:.012,cutoff:16000,drive:0})
+  e.setNotes([{pitch:0,step:0,length:8,velocity:90},{pitch:127,step:8,length:7,velocity:90}])
+  const wave=(await e.renderWav(rate,0)).getChannelData(0)
+  const freq=(start,end)=>{
+   const hits=[]
+   for(let i=start*rate|0;i<end*rate;i++)if(wave[i-1]<0&&wave[i]>=0)hits.push(i-wave[i]/(wave[i]-wave[i-1]))
+   return (hits.length-1)*rate/(hits.at(-1)-hits[0])
+  }
+  return [freq(.15,.80),freq(1.20,1.75)]
+ })
+ assert.ok(Math.abs(pcm[0]-8.176)<.03&&Math.abs(pcm[1]-12543.85)<3,JSON.stringify(pcm))
+ console.log('PASS 128 Piano Roll rows, default register retained, octave jumps, labels and properties, endpoint drawing/cursors, save and standard MIDI import, rendered endpoint frequencies',pcm)
+ }finally{await b.close()}
+})().catch(err=>{console.error(err);process.exit(1)})

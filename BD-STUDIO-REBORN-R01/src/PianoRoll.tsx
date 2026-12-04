@@ -1,3 +1,4 @@
+import {MIDI_MIN_PITCH,MIDI_MAX_PITCH,MIDI_PITCH_COUNT,PIANO_DEFAULT_TOP,MIDI_PITCH_CLASSES,MIDI_OCTAVE_STARTS,midiNoteName} from './audio/PianoPitch'
 import type {NoteGlideMode} from './audio/NoteGlide'
 import './roll-r13.css'
 import {Group,Ungroup,ClipboardPaste,Copy,MousePointer2,Pencil,RotateCcw,RotateCw,Scissors,SquareDashed,Trash2,VolumeX} from 'lucide-react'
@@ -5,7 +6,7 @@ import {PianoNoteProperties,noteColors} from './PianoNoteProperties'
 import {PianoVelocity,type NoteParameter} from './PianoVelocity'
 import {pointerGesture} from './PointerGesture'
 import {timelineWidth,useTimelinePinch} from './TimelinePinch'
-import {useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
 
 export type Note={pitch:number;step:number;length:number;velocity:number;channelId?:string;muted?:boolean;volume?:number;pan?:number;groupId?:string;color?:number;glide?:NoteGlideMode}
 type EditTool='Draw'|'Select'|'Slice'|'Mute'|'Erase'
@@ -14,13 +15,13 @@ const snapOptions=[['Off',0],['1/4',4],['1/8',2],['1/16',1],['1/16T',2/3],['1/32
 const minimumNote=1/64
 const maxZoom=50
 type Motion='move'|'start'|'end'
-const noteNames=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
+const noteNames:readonly string[]=MIDI_PITCH_CLASSES
 const scaleChoices=['Chromatic',...noteNames.flatMap(n=>[n+' Major',n+' Minor'])]
-const pitches=Array.from({length:36},(_,i)=>83-i)
+const pitches=Array.from({length:MIDI_PITCH_COUNT},(_,i)=>MIDI_MAX_PITCH-i)
 const keyWidth=58
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 const keyOf=(n:Note)=>`${n.channelId??''}:${n.pitch}:${n.step}`
-const noteName=(p:number)=>noteNames[p%12]+(Math.floor(p/12)-1)
+const noteName=midiNoteName
 // Note data only, not the OS clipboard. It survives docking and switching instruments.
 let copiedNotes:Omit<Note,'channelId'>[]=[]
 const modeIcons={Draw:Pencil,Select:MousePointer2,Slice:Scissors,Mute:VolumeX}
@@ -31,9 +32,21 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
 }){
  const [zoom,setZoom]=useState(25),[height,setHeight]=useState(20)
  const scrollRef=useRef<HTMLDivElement>(null)
+ const prevHeight=useRef(0)
+ useLayoutEffect(()=>{
+  const scroller=scrollRef.current;if(!scroller)return
+  const previous=prevHeight.current
+  scroller.scrollTop=previous?scroller.scrollTop*height/previous:(MIDI_MAX_PITCH-PIANO_DEFAULT_TOP)*height
+  prevHeight.current=height
+ },[height])
+ const jumpToPitch=(pitch:number)=>{
+  const scroller=scrollRef.current;if(!scroller)return
+  scroller.scrollTop=Math.max(0,(MIDI_MAX_PITCH-pitch)*height)
+  setCursor(old=>({...old,pitch}))
+ }
  useTimelinePinch({scroll:scrollRef,zoom,setZoom,min:12,max:maxZoom,hit:'.piano-grid',dataGrid:'.piano-grid',keyWidth})
  const [length,setLength]=useState(2),[velocity,setVelocity]=useState(80),[scale,setScale]=useState('Chromatic'),[chord,setChord]=useState('Single')
- const [tool,setTool]=useState<EditTool>('Draw'),[selection,setSelection]=useState<string[]>([]),[cursor,setCursor]=useState({pitch:83,step:0})
+ const [tool,setTool]=useState<EditTool>('Draw'),[selection,setSelection]=useState<string[]>([]),[cursor,setCursor]=useState({pitch:PIANO_DEFAULT_TOP,step:0})
  const [snap,setSnap]=useState(1),[liveSelection,setLiveSelection]=useState<string[]>()
  const liveSelectionRef=useRef<string[]>()
  const [editStatus,setEditStatus]=useState('')
@@ -113,7 +126,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
  const nudgeNote=(note:Note,pitchDelta:number,stepDelta:number)=>{
   const current=latest.current,linked=new Set(groupKeys(note,current)),members=current.filter(n=>linked.has(keyOf(n)))
   const dx=clamp(stepDelta,-Math.min(...members.map(n=>n.step)),steps-Math.max(...members.map(n=>n.step+n.length)))
-  const dy=clamp(pitchDelta,48-Math.min(...members.map(n=>n.pitch)),83-Math.max(...members.map(n=>n.pitch)))
+  const dy=clamp(pitchDelta,MIDI_MIN_PITCH-Math.min(...members.map(n=>n.pitch)),MIDI_MAX_PITCH-Math.max(...members.map(n=>n.pitch)))
   if(!dx&&!dy)return false
   const next=members.map(n=>({...n,pitch:n.pitch+dy,step:+(n.step+dx).toFixed(7)}))
   if(next.some(n=>current.some(other=>!linked.has(keyOf(other))&&overlaps(other,n))))return false
@@ -157,7 +170,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   if(tool==='Select')setCursor({pitch:p,step:i})
   if(tool!=='Draw'||!allowed(p)){if(tool==='Select'&&!multi)setSelection([]);return}
   const intervals=chord==='Major'?[0,4,7]:chord==='Minor'?[0,3,7]:chord==='Major 7'?[0,4,7,11]:chord==='Minor 7'?[0,3,7,10]:[0]
-  const added=intervals.map(k=>({pitch:p+k,step:i,length:Math.min(length,steps-i),velocity,...(channelId?{channelId}:{})})).filter(n=>n.pitch<=83&&!notes.some(o=>overlaps(o,n)))
+  const added=intervals.map(k=>({pitch:p+k,step:i,length:Math.min(length,steps-i),velocity,...(channelId?{channelId}:{})})).filter(n=>n.pitch<=MIDI_MAX_PITCH&&!notes.some(o=>overlaps(o,n)))
   if(!added.length)return
   setCursor({pitch:p,step:i});onChange([...notes,...added]);setSelection(added.map(keyOf));preview(p)
  }
@@ -187,7 +200,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
    const snapTo=(x:number)=>free?+x.toFixed(7):snapAt(x)
    let moved:Note[]
    if(motion==='move'){
-    const x=clamp(snapTo(head+dx)-head,-minStart,Math.max(0,steps-maxEnd)),y=clamp(Math.round(dy),48-minPitch,83-maxPitch)
+    const x=clamp(snapTo(head+dx)-head,-minStart,Math.max(0,steps-maxEnd)),y=clamp(Math.round(dy),MIDI_MIN_PITCH-minPitch,MIDI_MAX_PITCH-maxPitch)
     moved=group.map(n=>({...n,step:+(n.step+x).toFixed(7),pitch:n.pitch+y}))
    }else if(motion==='start'){const next=clamp(snapTo(head+dx),0,tail-durationMin);moved=[{...original,step:next,length:tail-next}]}
    else moved=[{...original,length:clamp(snapTo(tail+dx)-head,durationMin,steps-head)}]
@@ -218,7 +231,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
     if(!ghosts[0].parentNode){grid.append(...ghosts);origin.classList.add('drag-origin')}
     moved.forEach((note,i)=>{
      const ghost=ghosts[i];ghost.classList.toggle('blocked',!valid)
-     ghost.style.transform=`translate3d(${keyWidth+note.step*column}px,${(84-note.pitch)*height+2}px,0)`
+     ghost.style.transform=`translate3d(${keyWidth+note.step*column}px,${(MIDI_MAX_PITCH+1-note.pitch)*height+2}px,0)`
      ghost.style.width=`${note.length*column}px`;ghost.style.height=`${height-4}px`
     })
    },
@@ -240,7 +253,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   if(column<=0){blockClick.current=false;return}
   const point=(clientX:number,clientY:number)=>{
    const bounds=grid.getBoundingClientRect()
-   return {x:clamp(clientX-bounds.left-keyWidth,0,column*steps),y:clamp(clientY-bounds.top-height,0,36*height)}
+   return {x:clamp(clientX-bounds.left-keyWidth,0,column*steps),y:clamp(clientY-bounds.top-height,0,MIDI_PITCH_COUNT*height)}
   }
   const first=point(e.clientX,e.clientY),multi=e.shiftKey||e.metaKey||e.ctrlKey
   const marquee=document.createElement('span')
@@ -251,7 +264,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   }
   const intersect=(r:ReturnType<typeof box>)=>{
    const hit=latest.current.filter(n=>n.step*column<r.right&&(n.step+n.length)*column>r.left&&
-     (83-n.pitch)*height<r.bottom&&(84-n.pitch)*height>r.top).map(keyOf)
+     (MIDI_MAX_PITCH-n.pitch)*height<r.bottom&&(MIDI_MAX_PITCH+1-n.pitch)*height>r.top).map(keyOf)
    return expandGroups(multi?[...selection,...hit]:hit)
   }
   cancelGesture.current=pointerGesture(e.nativeEvent,(event,moved)=>{
@@ -333,6 +346,11 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
    <label>Zoom X <input aria-label="Piano horizontal zoom" type="range" min="12" max={maxZoom} value={zoom} aria-valuetext={zoom*4+'%'} onChange={e=>setZoom(+e.target.value)}/><output>{zoom*4}%</output></label>
    <label>Y <input aria-label="Piano vertical zoom" type="range" min="12" max="40" aria-valuetext={height*5+'%'} value={height} onChange={e=>setHeight(+e.target.value)}/><output>{height*5}%</output></label>
    <button onClick={()=>{setZoom(25);setHeight(20)}}>Reset zoom</button>
+   <label>Go to <select aria-label="Jump to Piano Roll octave" value="" onChange={e=>{if(e.target.value!=='')jumpToPitch(+e.target.value)}}>
+    <option value="">Octave</option>{MIDI_OCTAVE_STARTS.slice().reverse().map(p=><option key={p} value={p}>{noteName(p)}</option>)}
+    <option value={MIDI_MAX_PITCH}>{noteName(MIDI_MAX_PITCH)} · highest</option>
+   </select></label>
+   <button type="button" onClick={()=>jumpToPitch(PIANO_DEFAULT_TOP)} title="Jump to the starting register">Center keys</button>
    <label>Length <select value={length} onChange={e=>setLength(+e.target.value)}>{[1,2,4,8,16].map(n=><option key={n}>{n}</option>)}</select></label>
    <label>Velocity <input aria-label="New note velocity" type="range" min="1" max="100" value={velocity} onChange={e=>setVelocity(+e.target.value)}/>{velocity}</label>
    <select aria-label="Note scale" value={scale} onChange={e=>setScale(e.target.value)}>{scaleChoices.map(s=><option key={s}>{s}</option>)}</select>
@@ -340,7 +358,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
    <button onClick={()=>{onChange([]);setSelection([])}}>Clear notes</button>
   </div>
   <div className="piano-scroll" ref={scrollRef}><div className="piano-grid" style={{width:timelineWidth(zoom,25,steps*zoom,keyWidth),minWidth:0}} onContextMenu={e=>{if((e.target as HTMLElement).closest('.note-on,.piano-note-region'))e.preventDefault()}}>
-   <div className="piano-row piano-ruler" style={{gridTemplateColumns:`${keyWidth}px repeat(${steps},minmax(${zoom}px,1fr))`,height}}><span>KEY</span>{Array.from({length:steps},(_,i)=><button key={i} type="button" aria-label={'Set paste step '+(i+1)} title={'Paste destination · step '+(i+1)} aria-current={Math.floor(cursor.step)===i?'step':undefined} className={i%4===0?'beat-start':undefined} onClick={()=>{setCursor(old=>({...old,step:i}));setEditStatus('')}}>{i+1}</button>)}</div>
+   <div className="piano-row piano-ruler" style={{gridTemplateColumns:`${keyWidth}px repeat(${steps},minmax(${zoom}px,1fr))`,height}}><span title="Full MIDI range: C−1 to G9">KEY</span>{Array.from({length:steps},(_,i)=><button key={i} type="button" aria-label={'Set paste step '+(i+1)} title={'Paste destination · step '+(i+1)} aria-current={Math.floor(cursor.step)===i?'step':undefined} className={i%4===0?'beat-start':undefined} onClick={()=>{setCursor(old=>({...old,step:i}));setEditStatus('')}}>{i+1}</button>)}</div>
    {pitches.map(p=><div className="piano-row" style={{gridTemplateColumns:`${keyWidth}px repeat(${steps},minmax(${zoom}px,1fr))`,height}} key={p} data-key-color={noteNames[p%12].includes('#')?'black':'white'}>
     <button className={noteNames[p%12].includes('#')?'black-key':'white-key'} aria-label={`Preview ${noteName(p)}`} onClick={()=>preview(p)}>{noteName(p)}</button>
     {Array.from({length:steps},(_,i)=>{
@@ -348,7 +366,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
      const selected=!!n&&displaySelection.includes(keyOf(n))
      return <button key={i} type="button" title={`${noteName(p)} · step ${i+1}${n?' · velocity '+n.velocity+(n.muted?' · muted':''):''}`} aria-label={`${noteName(p)} step ${i+1}${n?` · ${n.muted?'muted note':'note'}`:' · empty'}`} aria-pressed={!!n}
       data-piano-pitch={p} data-piano-step={i} tabIndex={p===cursor.pitch&&i===Math.floor(clamp(cursor.step,0,lastStep()))?0:-1} onFocus={()=>{setCursor({pitch:p,step:i});setEditStatus(s=>s.startsWith('Copied')?s:'')}}
-      onKeyDown={e=>{if(n&&e.key==='Enter'&&tool!=='Erase'){e.preventDefault();openProperties(n);return}const direction={ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(!direction)return;e.preventDefault();e.stopPropagation();if(n&&e.shiftKey&&direction[1]){const unit=snap||.25;change(n,{length:clamp(n.length+direction[1]*unit,Math.min(n.length,unit),steps-n.step)});return}const nextP=clamp(p+direction[0],48,83),nextS=clamp(i+direction[1],0,steps-1);if(n&&e.altKey&&!nudgeNote(n,direction[0],direction[1]*(snap||.25)))return;e.currentTarget.closest('.piano-grid')?.querySelector<HTMLElement>(`[data-piano-pitch="${nextP}"][data-piano-step="${nextS}"]`)?.focus()}}
+      onKeyDown={e=>{if(n&&e.key==='Enter'&&tool!=='Erase'){e.preventDefault();openProperties(n);return}const direction={ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(!direction)return;e.preventDefault();e.stopPropagation();if(n&&e.shiftKey&&direction[1]){const unit=snap||.25;change(n,{length:clamp(n.length+direction[1]*unit,Math.min(n.length,unit),steps-n.step)});return}const nextP=clamp(p+direction[0],MIDI_MIN_PITCH,MIDI_MAX_PITCH),nextS=clamp(i+direction[1],0,steps-1);if(n&&e.altKey&&!nudgeNote(n,direction[0],direction[1]*(snap||.25)))return;e.currentTarget.closest('.piano-grid')?.querySelector<HTMLElement>(`[data-piano-pitch="${nextP}"][data-piano-step="${nextS}"]`)?.focus()}}
       className={`note-cell ${n?'note-on':''} ${selected?'multi-selected':''} ${n?.muted?'note-muted':''} ${head?'note-start':''} ${end?'note-end':''} ${step===i?'note-playhead':''} ${allowed(p)?'':'off-scale'}`}
       onPointerDown={e=>{const target=hitNote(p,coordinates(e.currentTarget,e.clientX));if(target)startNoteGesture(e,target,i);else selectBox(e)}}
       onDoubleClick={e=>{if(n&&(tool==='Draw'||tool==='Select')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey)openProperties(n)}}

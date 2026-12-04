@@ -73,7 +73,6 @@ with sync_playwright() as pw:
     expect(vocal).to_be_visible()
     expect(vocal.get_by_role('combobox',name='Choose Playlist take')).to_have_value(rawclip['id'])
     vocal.get_by_role('slider',name='Output ceiling').fill('-6')
-    btn('Prepare treatment',vocal).click()
     expect(btn('Replace in Playlist',vocal)).to_be_enabled()
     if environ.get("BD_TEST_SCREENSHOT"): p.screenshot(path=environ["BD_TEST_SCREENSHOT"])
     btn('Replace in Playlist',vocal).click()

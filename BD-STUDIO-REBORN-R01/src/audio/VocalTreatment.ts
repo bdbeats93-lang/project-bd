@@ -26,7 +26,7 @@ function fft(real:Float64Array,imag:Float64Array,inverse=false){
  }
  if(inverse)for(let i=0;i<n;i++){real[i]/=n;imag[i]/=n}
 }
-function noiseReduce(channels:Float32Array<ArrayBuffer>[],sampleRate:number,start:number,end:number,amount:number){
+export function noiseReduce(channels:Float32Array<ArrayBuffer>[],sampleRate:number,start:number,end:number,amount:number){
  if(amount<=0)return false
  const size=sampleRate<32000?512:1024,hop=size/2,profileStride=hop*Math.max(1,Math.floor((end-start)/hop/700))
  const slices:{at:number;level:number}[]=[]
