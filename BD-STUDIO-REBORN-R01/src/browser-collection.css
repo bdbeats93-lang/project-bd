@@ -11,3 +11,4 @@
 .library-folder-tools{display:grid;grid-template-columns:1fr;gap:4px;margin-top:3px}
 .library-folder-tools .import-btn{margin:0}
 .signature-workspace .library-sound-credits{display:block;color:#a6e2bf;padding:6px 6px 5px 16px;font:10px system-ui;text-decoration:underline}
+.browser .library-draggable[aria-pressed=true]{color:#a8ffcb;background:#244737}

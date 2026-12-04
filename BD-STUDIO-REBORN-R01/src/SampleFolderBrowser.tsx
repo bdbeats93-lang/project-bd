@@ -1,5 +1,5 @@
 import {useMemo,useState,type DragEvent} from 'react'
-import {AudioWaveform, ChevronDown, ChevronRight, Folder, FolderOpen, Play} from 'lucide-react'
+import {AudioWaveform, ChevronDown, ChevronRight, Folder, FolderOpen, Play, Square} from 'lucide-react'
 import type {LibrarySample} from './audio/LocalSampleLibrary'
 import {sampleFolderTree,type SampleFolder} from './audio/SampleFolderTree'
 import './sample-folder-browser.css'
@@ -11,7 +11,7 @@ function readExpanded(){
   return new Map(Object.entries(saved).filter(([,v])=>typeof v==='boolean'))
  }catch{return new Map<string,boolean>()}
 }
-export function SampleFolderBrowser({samples,search,onPreview,onDrag,onDragEnd}:{samples:readonly LibrarySample[];search:string;onPreview:(sample:LibrarySample)=>void;onDrag:(event:DragEvent<HTMLElement>,sample:LibrarySample)=>void;onDragEnd:()=>void}){
+export function SampleFolderBrowser({samples,search,onPreview,onDrag,onDragEnd,previewPath}:{samples:readonly LibrarySample[];search:string;onPreview:(sample:LibrarySample)=>void;onDrag:(event:DragEvent<HTMLElement>,sample:LibrarySample)=>void;onDragEnd:()=>void;previewPath:string|null}){
  const [expanded,setExpanded]=useState(readExpanded)
  const query=search.trim()
  const folders=useMemo(()=>sampleFolderTree(samples,query),[samples,query])
@@ -31,8 +31,8 @@ export function SampleFolderBrowser({samples,search,onPreview,onDrag,onDragEnd}:
     <span>{folder.label}</span><small aria-hidden="true">{folder.count}</small>
    </button>
    {open&&<ul className="library-folder-tree">{folder.folders.map(f=>render(f,depth+1))}{folder.files.map(({sample,label,category})=><li key={sample.path}>
-    <button type="button" className="browser-item asset-item library-draggable library-folder-file" draggable title={sample.path} aria-label={`Preview ${label} · ${category}`} onDragStart={e=>onDrag(e,sample)} onDragEnd={onDragEnd} onClick={()=>onPreview(sample)}>
-     <AudioWaveform size={12}/><span><b>{label}</b><small className="library-folder-path">{category}</small></span><Play size={10}/>
+    <button type="button" className="browser-item asset-item library-draggable library-folder-file" draggable title={sample.path} aria-label={`${previewPath===sample.path?'Stop':'Preview'} ${label} · ${category}`} aria-pressed={previewPath===sample.path} onDragStart={e=>onDrag(e,sample)} onDragEnd={onDragEnd} onClick={()=>onPreview(sample)}>
+     <AudioWaveform size={12}/><span><b>{label}</b><small className="library-folder-path">{category}</small></span>{previewPath===sample.path?<Square size={10}/>:<Play size={10}/>}
     </button>
    </li>)}</ul>}
   </li>

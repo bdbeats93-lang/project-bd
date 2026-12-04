@@ -388,6 +388,41 @@ export class AudioEngine {
     const ctx = await this.initialize()
     return ctx.decodeAudioData(await file.arrayBuffer())
   }
+  // The library owns exactly one audition voice. It never uses the transport's
+  // audioSources set, so a change of sample cannot stop a clip or held note.
+  private auditionVersion=0
+  private auditionVoice?:{source:AudioBufferSourceNode;gain:GainNode}
+  stopLibraryPreview(){
+   this.auditionVersion++
+   const voice=this.auditionVoice;this.auditionVoice=undefined
+   if(!voice)return
+   // Disconnect immediately, even when the next file is slow to open/decode.
+   voice.source.onended=null
+   voice.source.disconnect();voice.gain.disconnect()
+   try{voice.source.stop()}catch{/* source already ended */}
+  }
+  async previewLibrarySample(load:()=>AudioBuffer|Promise<AudioBuffer>,end:()=>void,error:(error:unknown)=>void){
+   this.stopLibraryPreview()
+   const version=this.auditionVersion
+   try{
+    const ctx=await this.initialize()
+    if(version!==this.auditionVersion)return
+    const buffer=await load()
+    if(version!==this.auditionVersion||ctx!==this.context||!this.master)return
+    const source=ctx.createBufferSource(),gain=ctx.createGain()
+    gain.gain.value=.72
+    source.buffer=buffer;source.connect(gain);gain.connect(this.master)
+    this.auditionVoice={source,gain}
+    source.onended=()=>{
+     if(version!==this.auditionVersion)return
+     this.stopLibraryPreview();end()
+    }
+    source.start()
+   }catch(cause){
+    if(version!==this.auditionVersion)return
+    this.stopLibraryPreview();error(cause)
+   }
+  }
   async previewFile(file: File) {
     const ctx = await this.initialize(); const buffer = await ctx.decodeAudioData(await file.arrayBuffer())
     const source = ctx.createBufferSource(); source.buffer = buffer; source.connect(this.master!); source.start()
@@ -494,5 +529,5 @@ export class AudioEngine {
     }
     return ctx.startRendering();
   }
-  dispose() { this.releaseComputerNotes(); this.stop(); if(this.context instanceof AudioContext) void this.context.close(); this.context = null; this.master = null; this.buses.clear();this.rackStages.clear();this.masterBus=null;this.preparedAudio.clear() }
+  dispose() { this.stopLibraryPreview(); this.releaseComputerNotes(); this.stop(); if(this.context instanceof AudioContext) void this.context.close(); this.context = null; this.master = null; this.buses.clear();this.rackStages.clear();this.masterBus=null;this.preparedAudio.clear() }
 }

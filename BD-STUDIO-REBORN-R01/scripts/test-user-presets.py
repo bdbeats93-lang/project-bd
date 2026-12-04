@@ -45,8 +45,9 @@ with sync_playwright() as pw:
         }).encode()
     })
     expect(page.get_by_text('2 plug-in entries added to the local catalogue.')).to_be_visible()
-    page.get_by_text('AU · 1',exact=True).click()
-    expect(page.get_by_role('list',name='AU local inventory')).to_contain_text('Decent Sampler')
+    expect(page.get_by_role('region',name='Decent Sampler for web')).to_contain_text('Mac inventory: AU')
+    expect(page.get_by_role('region',name='OB-Xf for web')).to_contain_text('Mac inventory: VST3')
+    expect(page.get_by_role('list',name='VST3 local inventory')).to_have_count(0)
     assert page.evaluate("!localStorage.getItem('bd-studio-vst-inventory-v1').includes('ignored')")
     button('Plugins').click()
     mixer=page.locator('.pro-mixer:visible').first

@@ -10,3 +10,8 @@
 .playlist-maximized-mode .dock>.center-dock>.arrangement{flex:1;min-height:0}
 .playlist-marquee-hit{outline:2px solid #8affe1;outline-offset:-1px}
 .playlist-maximized-mode .workspace>.browser,.playlist-maximized-mode .workspace>.browser-divider{display:none!important}
+.timeline-ruler>.playlist-track-ruler{display:flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;padding:2px 6px}
+.timeline-ruler .playlist-track-add{display:inline-grid;place-items:center;flex:none;width:24px;height:20px;padding:0;border:1px solid #537d74;border-radius:4px;background:#17342e;color:#d9f9ee;cursor:pointer;font:700 14px/1 system-ui,sans-serif}
+.timeline-ruler .playlist-track-add:not(:disabled):hover{background:#235447;border-color:#81e7c4}
+.timeline-ruler .playlist-track-add:focus-visible{outline:2px solid #93ffdd;outline-offset:1px}
+.timeline-ruler .playlist-track-add:disabled{opacity:.42;cursor:default}
