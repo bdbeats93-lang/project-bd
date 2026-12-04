@@ -1,3 +1,4 @@
+import {factoryInstrumentBank} from './factory/InstrumentBanks'
 import {useEffect,useState,type CSSProperties} from 'react'
 import {AudioLines,ChevronRight,Disc3,Plus,Play} from 'lucide-react'
 import type {AudioEngine} from './audio/AudioEngine'
@@ -9,7 +10,7 @@ import {findTrapPatch,trapBank,type TrapPatch} from './audio/TrapBank'
 import './subforge.css'
 
 const collection=['All basses','Clean subs','Impact 808s','Textured bass'] as const
-const bassBank=trapBank.filter(p=>p.group==='808 & Sub')
+const bassBank=[...factoryInstrumentBank['BD 808 LAB'],...trapBank.filter(p=>p.group==='808 & Sub')]
 const group=(patch:TrapPatch)=>patch.subforge??(patch.id==='glass-sub'?'Clean subs':'Impact 808s')
 type Knob=keyof VoiceSettings
 const macroControls=[

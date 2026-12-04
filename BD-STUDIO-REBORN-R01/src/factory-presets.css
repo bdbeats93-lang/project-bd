@@ -1,0 +1,11 @@
+.bd-factory-presets{display:grid;gap:6px;min-width:0;margin-block:4px;padding:7px;border:1px solid #3b5853;border-radius:4px;background:linear-gradient(145deg,#172e32,#0e2025);color:#e0f6ed}
+.bd-factory-heading{display:flex;align-items:center;gap:6px;font:700 10px ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.05em}
+.bd-factory-heading svg,.bd-factory-status{color:#92e6b9}
+.bd-factory-heading small{margin-inline-start:auto}
+.bd-factory-presets small{color:#afcfc7;line-height:1.35;overflow-wrap:anywhere;font-size:10px}
+.bd-factory-row{display:flex;align-items:center;gap:5px;min-width:0}
+.bd-factory-row select{flex:1;min-width:0}
+.bd-factory-row button{white-space:nowrap;min-height:22px}
+.bd-browser-factory-chooser{display:grid;gap:4px;padding-block:4px;min-width:0}
+.bd-browser-factory-chooser>select{width:100%;min-width:0}
+.bd-factory-eq-summary{margin-block:5px;padding:4px 5px;border:1px solid #45655b;border-radius:4px;cursor:pointer;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.045em;color:#d7e9df}

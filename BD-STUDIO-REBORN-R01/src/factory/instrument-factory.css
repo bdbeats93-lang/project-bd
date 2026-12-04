@@ -1,0 +1,16 @@
+.bd-instrument-factory {
+ display:flex;align-items:center;gap:4px 7px;flex-wrap:wrap;padding:6px 7px;
+ background:var(--t-panel,#14262c);border-block:1px solid var(--t-edge,#344f55);
+ color:var(--t-copy,#e1f4ef);font:10px system-ui,sans-serif;
+}
+.bd-instrument-factory-mark {font:600 9px ui-monospace,monospace;letter-spacing:.06em;white-space:nowrap;color:var(--t-hot,#a8efd1)}
+.bd-instrument-factory-mark b {display:inline-block;margin-left:2px;padding:2px 3px;border-radius:3px;border:1px solid var(--t-edge,#3d6966);color:var(--t-hot,#a8efd1)}
+.bd-instrument-factory select {min-width:100px;max-width:100%;flex:1}
+.bd-instrument-factory :is(select,button) {
+ min-height:23px;border:1px solid var(--t-edge,#4f696c);border-radius:3px;
+ background:var(--t-bay,#102027);color:var(--t-copy,#def4ed);font:10px system-ui,sans-serif;
+}
+.bd-instrument-factory button:enabled {cursor:pointer}
+.bd-instrument-factory button:disabled {opacity:.55}
+.bd-instrument-factory :is(select,button):focus-visible {outline:1px solid var(--t-accent,#8aefbb);outline-offset:1px}
+.bd-instrument-factory small {flex-basis:100%;color:var(--t-copy,#b7cec9);opacity:.85}

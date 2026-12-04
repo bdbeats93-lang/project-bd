@@ -1,13 +1,14 @@
 import {VstInventory,sampleInstrumentFor,type VstSampleInstrument} from './VstInventory'
-import {useState,type DragEvent,type ReactNode} from 'react'
-import {Boxes, Folder, Play, Square, Bookmark, AudioLines} from 'lucide-react'
+import {lazy,Suspense,useState,type DragEvent,type ReactNode} from 'react'
+import {Boxes, Folder, Play, Square, Bookmark, AudioLines, Layers3} from 'lucide-react'
 import {presetType,useUserPresets,type UserPreset} from './UserPresets'
 import type {InstalledPlugin} from './ExternalVst'
-import {fxNames,type FXKind} from './audio/Mixer'
+import {fxNames,type FXKind,type FXSlot} from './audio/Mixer'
 import {soundBank} from './audio/SoundBank'
 import './browser-collection.css'
 
 export type ExternalLibrarySound={id:string;name:string;group:string;description?:string;bpm?:number;key?:string;bars?:number;loadFile:()=>Promise<File>}
+const BrowserFactoryEffects=lazy(()=>import('./FactoryEffectPresets').then(m=>({default:m.BrowserFactoryEffects})))
 const voiceFx:FXKind[]=['tune','noiseGate','deesser','vocalDouble']
 const mixerFx=(Object.keys(fxNames) as FXKind[]).filter(kind=>!voiceFx.includes(kind))
 type PluginFolder='BD Pro'|'Mixer BD'|'VST Lite'|'Presets'
@@ -16,9 +17,10 @@ const factory:CollectionSound[]=soundBank.map(sound=>{
  if('hit'in sound)return {...sound,group:'Signature Drums'}
  return {...sound,group:'lead'in sound?sound.genre:sound.genre+' Melodies'}
 })
-export function BrowserCollection({search,targets,onInsert,onPreset,onExternal,onExternalFX,canAddSample,onLoadVstSample,onDrag,onDragEnd,onPreview,previewId,externalSounds=[]}:{search:string;targets:{id:string;name:string}[];onInsert:(kind:FXKind,target:string)=>void;onPreset:(preset:UserPreset,target:string)=>void;onExternal:(item?:InstalledPlugin)=>void;onExternalFX:()=>void;canAddSample:boolean;onLoadVstSample:(name:VstSampleInstrument,file:File)=>Promise<void>;onDrag:(event:DragEvent<HTMLElement>,source:{name:string;bankId:string})=>void;onDragEnd:()=>void;onPreview:(sample:{name:string;bankId:string})=>void;previewId:string|null;externalSounds?:readonly ExternalLibrarySound[]}){
+export function BrowserCollection({search,targets,onInsert,onPreset,onExternal,onExternalFX,canAddSample,onLoadVstSample,onDrag,onDragEnd,onPreview,previewId,externalSounds=[]}:{search:string;targets:{id:string;name:string}[];onInsert:(kind:FXKind,target:string,preset?:FXSlot)=>boolean;onPreset:(preset:UserPreset,target:string)=>void;onExternal:(item?:InstalledPlugin)=>void;onExternalFX:()=>void;canAddSample:boolean;onLoadVstSample:(name:VstSampleInstrument,file:File)=>Promise<void>;onDrag:(event:DragEvent<HTMLElement>,source:{name:string;bankId:string})=>void;onDragEnd:()=>void;onPreview:(sample:{name:string;bankId:string})=>void;previewId:string|null;externalSounds?:readonly ExternalLibrarySound[]}){
  const [group,setGroup]=useState('Studio Vault · Melodies'),[target,setTarget]=useState('master'),[plugins,setPlugins]=useState(false),[archive,setArchive]=useState(false)
  const {items}=useUserPresets()
+ const [showFactory,setShowFactory]=useState(false)
  const [pluginFolder,setPluginFolder]=useState<PluginFolder|' '>(' ')
  const [installed,setInstalled]=useState<InstalledPlugin[]|null>(null),[scanning,setScanning]=useState(false),[scanError,setScanError]=useState('')
  const scan=async()=>{
@@ -71,7 +73,9 @@ export function BrowserCollection({search,targets,onInsert,onPreset,onExternal,o
       {scanError&&<small role="alert">{scanError}</small>}</>:<small>Native VST3 is available only in the desktop app. The web edition cannot scan or load plug-ins installed on your computer.</small>}
      <button type="button" className="browser-item library-plugin-item" onClick={()=>onExternal()}>External instruments</button>
     </>)}
-    {folder('Presets',<>{saved.length?saved.map(p=><button type="button" className="browser-item library-plugin-item" aria-label={`Load preset ${p.name}`} title={`${p.name} · ${presetType(p)}`} key={p.id} onClick={()=>onPreset(p,selected)}><Bookmark size={11}/><span className="library-preset-name">{p.name}<small>{presetType(p)}</small></span></button>):<small>No matching presets. Save one from Mixer, an effect or Instrument Rack. Presets stay in this browser.</small>}</>,saved.length>0)}
+    {folder('Presets',<><button type="button" className="browser-item library-plugin-item" aria-expanded={showFactory} onClick={()=>setShowFactory(v=>!v)}><Layers3 size={11}/> Factory effect presets</button>
+     {showFactory&&<Suspense fallback={<small>Loading factory presets…</small>}><BrowserFactoryEffects onInsert={slot=>onInsert(slot.kind,selected,slot)}/></Suspense>}
+     {saved.length?saved.map(p=><button type="button" className="browser-item library-plugin-item" aria-label={`Load preset ${p.name}`} title={`${p.name} · ${presetType(p)}`} key={p.id} onClick={()=>onPreset(p,selected)}><Bookmark size={11}/><span className="library-preset-name">{p.name}<small>{presetType(p)}</small></span></button>):<small>No matching presets. Save one from Mixer, an effect or Instrument Rack. Presets stay in this browser.</small>}</>,saved.length>0)}
    </div>}
   </div>
  </>

@@ -1,3 +1,4 @@
+import {findFactoryInstrument} from '../factory/InstrumentBanks'
 import {bassKnobs,bassValue,type BassKnob} from './Subforge'
 import type {VoiceSettings} from './Instruments'
 import {nightfallBank} from './Nightfall'
@@ -6,7 +7,7 @@ export type TrapLayer={wave:OscillatorType|'main';ratio:number;level:number;detu
 type PatchSettings=Omit<VoiceSettings,'presetId'>
 export const trapGroups=['Pianos & Keys','Electric Keys','Guitars & Plucks','Pads','Bells & Mallets','Melodic Synths','808 & Sub'] as const
 export type TrapGroup=typeof trapGroups[number]
-export type TrapPatch={id:string;name:string;group:TrapGroup;description:string;settings:PatchSettings;transpose?:number;subforge?:'Clean subs'|'Impact 808s'|'Textured bass';layers:TrapLayer[];collection?:'NIGHTFALL'}
+export type TrapPatch={id:string;name:string;group:TrapGroup;description:string;settings:PatchSettings;transpose?:number;subforge?:'Clean subs'|'Impact 808s'|'Textured bass';layers:TrapLayer[];collection?:'NIGHTFALL'|'SIGNATURE'}
 
 export const trapBank:TrapPatch[]=[
  {id:'ember-felt',name:'Ember Felt',group:'Pianos & Keys',description:'Soft felt-style attack with warm, falling overtones.',settings:{instrument:'BD KEYS',wave:'triangle',attack:.006,decay:.48,sustain:.16,release:.32,cutoff:4900,drive:.025},layers:[{wave:'main',ratio:1,level:.72},{wave:'sine',ratio:2,level:.23,decay:.37},{wave:'sine',ratio:3.006,level:.13,decay:.19},{wave:'sine',ratio:5.041,level:.08,decay:.09}]},
@@ -24,7 +25,7 @@ export const trapBank:TrapPatch[]=[
 
  ...nightfallBank,
 ]
-export const findTrapPatch=(id:unknown)=>typeof id==='string'?trapBank.find(p=>p.id===id):undefined
+export const findTrapPatch=(id:unknown)=>typeof id==='string'?findFactoryInstrument(id)??trapBank.find(p=>p.id===id):undefined
 
 export const voiceKnobs=[
  ['attack',.001,1,.001],['decay',.01,2,.01],['sustain',0,1,.01],

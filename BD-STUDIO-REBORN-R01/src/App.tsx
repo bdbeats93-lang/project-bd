@@ -967,7 +967,7 @@ function App() {
         return
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject() }
-      if (e.code === 'Space' && !target.closest('.piano-edit-modes button, .piano-ruler button, .clip-clipboard-tools button, .piano-expression-modes button, .playlist-track-add, .transport .stop-btn') && !target.isContentEditable && !target.closest('textarea,input:not([type=range]):not([type=checkbox]):not([type=button]),select')) { e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat)togglePlay() }
+      if (e.code === 'Space' && !target.closest('.piano-edit-modes button, .piano-ruler button, .clip-clipboard-tools button, .piano-expression-modes button, .bd-factory-presets button, .playlist-track-add, .transport .stop-btn') && !target.isContentEditable && !target.closest('textarea,input:not([type=range]):not([type=checkbox]):not([type=button]),select')) { e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat)togglePlay() }
       if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'&&target.closest('.rack-panel')&&!target.closest('input,textarea')) {e.preventDefault();setAllChannels(true)}
       if (e.key === 'Escape') {setFileMenu(null);setAllChannels(false);cancelGesture.current();finishSampleDrag()}
     }
@@ -1115,11 +1115,12 @@ function App() {
     const settings=mix[target]??defaultStrip()
     const slots=Array.from({length:10},(_,i)=>settings.slots?.[i]??null)
     const free=slots.findIndex(slot=>!slot)
-    if(free<0){showToast('All 10 insert slots are occupied.');return}
+    if(free<0){showToast('All 10 insert slots are occupied.');return false}
     slots[free]=preset?structuredClone(preset):{kind,enabled:true,amount:50}
     setMix(old=>({...old,[target]:{...(old[target]??defaultStrip()),slots}}))
     setLibraryInsert({id:target,index:free});setMixerOpen(true);setFloating(true)
     showToast(`Plugin added to ${pluginTargets.find(c=>c.id===target)?.name??'Mixer'} · slot ${free+1}.`)
+    return true
   }
   const rackLength=useRef(channels.length)
   rackLength.current=channels.length
