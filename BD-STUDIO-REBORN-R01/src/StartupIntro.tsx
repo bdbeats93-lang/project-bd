@@ -1,11 +1,11 @@
-import {useLayoutEffect,useRef,useState} from 'react'
+import {useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
 import './startup-intro.css'
 import {InfernoPreIntro} from './InfernoPreIntro'
 
-const PREINTRO_MS=2000, SIGNATURE_MS=2000
+const PREINTRO_MS=4000, SIGNATURE_MS=2000
 const OPENING_MS=PREINTRO_MS+SIGNATURE_MS
 // Play one file so Safari only has to authorize a single gesture, and the two cues cannot overlap.
-const INTRO_SOUND=import.meta.env.BASE_URL+'intro/bd-inferno-signature.mp3'
+const INTRO_SOUND=import.meta.env.BASE_URL+'intro/bd-trap-signature.mp3'
 export const replayStartupIntro=()=>window.dispatchEvent(new Event('bd-replay-startup-intro'))
 
 export function StartupIntro(){
@@ -33,7 +33,12 @@ export function StartupIntro(){
     if(run===generation&&dialog.open&&error instanceof DOMException&&error.name==='NotAllowedError'){wasBlocked=true;setShowSound(true)}
    })
   }
-  const enterSignature=()=>{if(dialog.open)dialog.dataset.stage='signature'}
+  const enterSignature=()=>{
+   if(!dialog.open)return
+   const progress=dialog.querySelector<HTMLProgressElement>(".bd-inferno-meter progress")
+   if(progress)progress.value=100
+   dialog.dataset.stage="signature"
+  }
   const start=(replay=false)=>{
    stop();setShowSound(false);wasBlocked=false
    if(dialog.open&&replay){
@@ -46,6 +51,7 @@ export function StartupIntro(){
     try{dialog.showModal()}catch{return}
    }
    started=performance.now()
+   dialog.dataset.startedAt=String(started)
    stageTimer=window.setTimeout(enterSignature,PREINTRO_MS)
    timer=window.setTimeout(dismiss,OPENING_MS)
    audio.currentTime=0
@@ -88,11 +94,10 @@ export function StartupIntro(){
    dismiss()
   }
  },[])
- return <dialog ref={layer} className="bd-startup-intro" aria-label="BD Studio opening">
+ return <dialog ref={layer} className="bd-startup-intro" style={{'--bd-preintro-time':`${PREINTRO_MS}ms`} as CSSProperties} aria-label="BD Studio opening">
   <audio ref={sound} src={INTRO_SOUND} preload="auto" aria-hidden="true"/>
   <div className="bd-intro-field" aria-hidden="true"/>
-  <div className="bd-preintro-wash" aria-hidden="true"/>
-  <InfernoPreIntro/>
+  <InfernoPreIntro duration={PREINTRO_MS}/>
   <div className="bd-intro-corner bd-intro-corner-left" aria-hidden="true"/>
   <div className="bd-intro-corner bd-intro-corner-right" aria-hidden="true"/>
   <div className="bd-intro-lockup">

@@ -1,31 +1,79 @@
-import type {CSSProperties} from 'react'
+import {useEffect,useRef} from 'react'
 import infernoSkull from './assets/inferno-skull.jpg'
+import {attachInferno} from './inferno-opening-gl'
 import './inferno-pre-intro.css'
 
-const sparks=Array.from({length:18},(_,i)=>({
- '--spark-x':`${9+(i*29)%82}%`,
- '--spark-y':`${45+(i*17)%47}%`,
- '--spark-drift':`${-78+(i*67)%156}px`,
- '--spark-rise':`${-56-(i*33)%124}px`,
- '--spark-delay':`${180+(i*71)%660}ms`,
- '--spark-speed':`${690+(i*47)%510}ms`,
- '--spark-size':`${2+(i%3)}px`,
-} as CSSProperties))
-
-export function InfernoPreIntro(){
- return <section className="bd-preintro" aria-label="BD INFERNO pre-intro">
-  <div className="bd-preintro-portrait">
-   <i className="bd-preintro-aura" aria-hidden="true"/>
-   <img src={infernoSkull} alt="" decoding="async" fetchPriority="high"/>
-   <svg viewBox="0 0 240 240" className="bd-preintro-wisps" aria-hidden="true">
-    <defs><linearGradient id="bd-preintro-flame" x1="0%" y1="100%" x2="0%" y2="0%">
-     <stop offset="0" stopColor="#f34012" stopOpacity=".84"/><stop offset=".55" stopColor="#ff9935" stopOpacity=".57"/><stop offset="1" stopColor="#ffebba" stopOpacity="0"/>
-    </linearGradient></defs>
-    <path d="M56 207 C43 174 38 172 49 139 C53 123 34 111 53 89 C47 115 62 121 63 139 C66 163 50 176 65 201Z"/>
-    <path d="M175 207 C187 188 203 174 192 155 C182 138 201 117 191 93 C211 114 198 139 205 156 C216 183 197 196 186 208Z"/>
-    <path d="M88 60 C96 44 107 51 115 25 C118 44 125 46 117 57 C113 68 111 69 102 75Z"/>
+export function InfernoPreIntro({duration}:{duration:number}){
+ const stage=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null)
+ const image=useRef<HTMLImageElement>(null), meter=useRef<HTMLProgressElement>(null)
+ useEffect(()=>{
+  const root=stage.current, surface=canvas.current, art=image.current, progress=meter.current
+  const dialog=root?.closest('dialog')
+  if(!root||!surface||!art||!dialog||!progress)return
+  const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
+  let renderer:ReturnType<typeof attachInferno>, frame=0,lastPaint=-Infinity,lastValue=-1, disposed=false
+  const active=()=>dialog.open&&dialog.dataset.stage==='inferno'&&!document.hidden
+  const animate=(now:number)=>{
+   frame=0
+   if(!active())return
+   const elapsed=Math.max(0, now-Number(dialog.dataset.startedAt??now))
+   const percent=Math.min(100,Math.floor(elapsed/duration*100))
+   if(lastValue!==percent){progress.value=percent;lastValue=percent}
+   if(!motion.matches&&renderer&&now-lastPaint>=32){
+    const drawn=renderer.draw(elapsed/1000)
+    if(drawn)root.dataset.gpu='on'
+    else delete root.dataset.gpu
+    lastPaint=now
+   }
+   if(elapsed<duration)frame=requestAnimationFrame(animate)
+  }
+  const restart=()=>{
+   if(!active()){cancelAnimationFrame(frame);frame=0;return}
+   lastPaint=-Infinity
+   if(!frame)frame=requestAnimationFrame(animate)
+  }
+  const setup=()=>{
+   if(disposed||motion.matches||renderer)return
+   renderer=attachInferno(surface,art)
+   restart()
+  }
+  const reduce=()=>{
+   if(motion.matches)delete root.dataset.gpu
+   else if(art.complete&&art.naturalWidth)setup()
+   restart()
+  }
+  const lost=()=>{delete root.dataset.gpu}
+  const observer=new MutationObserver(restart)
+  observer.observe(dialog,{attributes:true,attributeFilter:['open','data-stage','data-started-at']})
+  document.addEventListener('visibilitychange',restart)
+  surface.addEventListener('webglcontextlost',lost)
+  motion.addEventListener('change',reduce)
+  void art.decode().then(setup).catch(()=>{})
+  restart()
+  return ()=>{
+   disposed=true;cancelAnimationFrame(frame)
+   observer.disconnect();renderer?.release()
+   document.removeEventListener('visibilitychange',restart)
+   surface.removeEventListener('webglcontextlost',lost)
+   motion.removeEventListener('change',reduce)
+   delete root.dataset.gpu
+  }
+ },[duration])
+ return <section ref={stage} className="bd-preintro" aria-label="BD INFERNO pre-intro">
+  <div className="bd-inferno-set" aria-hidden="true">
+   <div className="bd-inferno-grid"/>
+   <svg className="bd-inferno-reticle" viewBox="0 0 360 360">
+    <circle cx="180" cy="180" r="151" strokeDasharray="2 7"/>
+    <circle cx="180" cy="180" r="138" strokeDasharray="48 12 6 8"/>
+    <path d="M27 180h22m262 0h22M180 27v22m0 262v22"/>
    </svg>
-   <div className="bd-preintro-sparks" aria-hidden="true">{sparks.map((style,i)=><i key={i} style={style}/>)}</div>
+   <div className="bd-preintro-portrait">
+    <img ref={image} src={infernoSkull} alt="" decoding="async"/>
+   </div>
+   <canvas ref={canvas} className="bd-inferno-canvas"/>
+  </div>
+  <div className="bd-inferno-meter">
+   <progress ref={meter} max="100" value="0" aria-label="Opening sequence progress"/>
   </div>
  </section>
 }

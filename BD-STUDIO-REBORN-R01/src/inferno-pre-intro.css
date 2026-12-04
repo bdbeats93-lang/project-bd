@@ -1,42 +1,49 @@
-/* Keep the signature field mounted underneath the firelight so there is no blank frame. */
-.bd-preintro-wash {
- position:absolute;z-index:-1;inset:0;opacity:0;pointer-events:none;
- background:radial-gradient(ellipse at center,#441509 0%,#1b0c0bed 38%,#08070bee 78%);
-}
-.bd-startup-intro[data-stage=inferno] .bd-preintro-wash {
- animation:bd-pre-wash-out 720ms cubic-bezier(.42,0,.25,1) 1.28s both;
-}
-.bd-startup-intro:not([data-stage=signature]) :is(.bd-intro-corner,.bd-intro-lockup) {display:none}
-.bd-preintro {display:none}
+/* The emerald studio field remains underneath throughout the opening. */
+.bd-startup-intro:not([data-stage=signature]) :is(.bd-intro-corner,.bd-intro-lockup){display:none}
+.bd-preintro{display:none}
 .bd-startup-intro[data-stage=inferno] .bd-preintro {
  display:grid;place-items:center;position:absolute;inset:0;pointer-events:none;
- animation:bd-pre-icon-out 365ms ease-in 1.635s both;
 }
-.bd-preintro-portrait {position:relative;width:min(61vw,52vh,366px);aspect-ratio:1;isolation:isolate}
+.bd-inferno-set{
+ position:absolute;inset:0;display:grid;place-items:center;isolation:isolate;overflow:hidden;
+ background:
+ radial-gradient(ellipse at 18% 83%,#fc481a88,transparent 35%),
+ radial-gradient(ellipse at 81% 75%,#ea391b95,transparent 39%),
+ radial-gradient(ellipse at 50% 52%,#6b2819,#160d16 55%,#090911);
+ animation:bd-inferno-dissolve 720ms cubic-bezier(.42,0,.25,1) calc(var(--bd-preintro-time) - 720ms) both;
+}
+.bd-inferno-grid {
+ position:absolute;inset:45% -40% -50%;transform:perspective(420px) rotateX(56deg);
+ background:repeating-linear-gradient(90deg,transparent 0 67px,#41e1dc38 68px 69px),repeating-linear-gradient(0deg,transparent 0 56px,#41e1dc30 57px 58px);
+ mask-image:radial-gradient(ellipse,#000 20%,transparent 73%);
+}
+.bd-inferno-reticle {
+ position:absolute;top:44%;left:50%;width:min(72vw,71vh,540px);aspect-ratio:1;
+ transform:translate(-50%,-50%);fill:none;stroke:#50efe691;stroke-width:.7;
+ filter:drop-shadow(0 0 6px #49ffed82);
+}
+.bd-preintro-portrait{
+ position:absolute;top:44%;left:50%;width:min(84vw,82vh,725px);aspect-ratio:1;
+ transform:translate(-50%,-50%);mix-blend-mode:screen;
+ mask-image:radial-gradient(closest-side,#000 66%,#000b 82%,transparent 100%);
+}
 .bd-preintro-portrait img {
- display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:screen;
- mask-image:radial-gradient(closest-side,#000 73%,#000a 91%,transparent 100%);
- animation:bd-pre-ignite 1.8s cubic-bezier(.15,.83,.3,1) both;
+ display:block;width:100%;height:100%;object-fit:contain;
+ animation:bd-poster-ignite 640ms ease-out both;
 }
-.bd-preintro-aura {
- position:absolute;inset:0;background:radial-gradient(circle,#db572a8f,transparent 70%);z-index:-1;
- animation:bd-pre-aura 1.76s ease-out both;
+.bd-inferno-canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.bd-preintro[data-gpu=on] .bd-inferno-canvas{opacity:1}
+.bd-inferno-meter {
+ position:absolute;bottom:clamp(74px,14vh,136px);width:min(58vw,370px);padding:4px;
+ border:1px solid #d179458a;border-radius:4px;background:#110d16b8;
+ box-shadow:0 0 21px #ff5b252b,inset 0 0 16px #f0672520;
 }
-.bd-preintro-wisps {
- position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;
- fill:url(#bd-preintro-flame);filter:blur(1px);mix-blend-mode:screen;
- animation:bd-pre-wisps 1.4s ease-out 160ms both;
+.bd-inferno-meter progress {
+ display:block;width:100%;height:5px;border:0;border-radius:1px;appearance:none;background:#22161c;overflow:hidden;
 }
-.bd-preintro-wisps path {transform-box:fill-box;transform-origin:center bottom;animation:bd-pre-flame 390ms ease-in-out infinite alternate}
-.bd-preintro-wisps path:nth-child(2) {animation-duration:280ms;animation-direction:alternate-reverse}
-.bd-preintro-wisps path:nth-child(3) {animation-duration:310ms}
-.bd-preintro-sparks{position:absolute;inset:0;pointer-events:none}
-.bd-preintro-sparks i {
- position:absolute;left:var(--spark-x);top:var(--spark-y);width:var(--spark-size);height:var(--spark-size);border-radius:50%;
- background:#ffbe72;box-shadow:0 0 8px #f95a21;opacity:0;
- animation:bd-pre-spark var(--spark-speed) ease-out var(--spark-delay) both;
-}
-/* Keep Skip and sound accessible without showing text on the icon-only opening. */
+.bd-inferno-meter progress::-webkit-progress-bar{background:#22161c}
+.bd-inferno-meter progress::-webkit-progress-value{background:linear-gradient(90deg,#d9441f,#ffa035 70%,#ffe4ae);box-shadow:0 0 8px #fa8429}
+.bd-inferno-meter progress::-moz-progress-bar{background:linear-gradient(90deg,#d9441f,#ffa035 70%,#ffe4ae);box-shadow:0 0 8px #fa8429}
 .bd-startup-intro[data-stage=inferno] .bd-intro-skip {
  display:grid;place-items:center;width:34px;height:29px;padding:0;
  border-color:#99705b99;color:#e8c1a8;background:#171214a3;
@@ -46,31 +53,8 @@
 .bd-startup-intro[data-stage=inferno] .bd-intro-control-icon {
  display:block;margin-left:0;font:500 19px/1 Arial,sans-serif;
 }
-@keyframes bd-pre-ignite {
- 0% {transform:scale(.91);filter:brightness(.2) saturate(.5);opacity:.28}
- 19% {transform:scale(1.025);filter:brightness(1.31) saturate(1.2);opacity:1}
- 46%,100% {transform:scale(1);filter:brightness(1.04) saturate(1.04);opacity:1}
-}
-@keyframes bd-pre-aura {
- 0%,9% {opacity:.05;transform:scale(.7)}
- 26% {opacity:.72;transform:scale(1.18)}
- 75%,100% {opacity:.29;transform:scale(1.12)}
-}
-@keyframes bd-pre-wisps {
- 0% {opacity:0;transform:scale(.98)}
- 22% {opacity:.9;transform:scale(1.04)}
- 76%,100% {opacity:.29;transform:scale(1.03)}
-}
-@keyframes bd-pre-flame {from {transform:skewX(-7deg) scaleY(.83)}to {transform:skewX(7deg) scaleY(1.12)}}
-@keyframes bd-pre-spark {
- 0% {opacity:0;transform:translate(0,0) scale(.5)}
- 18% {opacity:.9}
- 100% {opacity:0;transform:translate(var(--spark-drift),var(--spark-rise)) scale(.15)}
-}
-@keyframes bd-pre-wash-out {from {opacity:1}to {opacity:0}}
-@keyframes bd-pre-icon-out {from {opacity:1}to {opacity:0;transform:scale(.975)}}
+@keyframes bd-inferno-dissolve {from{opacity:1}to{opacity:0}}
+@keyframes bd-poster-ignite {from{opacity:.3;transform:scale(.91)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){
- .bd-startup-intro[data-stage=inferno] .bd-preintro-wash{animation:none;opacity:1}
- .bd-startup-intro[data-stage=inferno] :is(.bd-preintro,.bd-preintro-portrait img,.bd-preintro-aura,.bd-preintro-wisps,.bd-preintro-wisps path,.bd-preintro-sparks i){animation:none}
- .bd-preintro-aura{opacity:.42}
+ .bd-startup-intro[data-stage=inferno] :is(.bd-inferno-set,.bd-preintro-portrait img){animation:none}
 }
