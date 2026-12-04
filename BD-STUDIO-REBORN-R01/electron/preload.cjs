@@ -7,3 +7,6 @@ contextBridge.exposeInMainWorld('bdVst', {
   renderInstrument: (id, request) => ipcRenderer.invoke('bd:vst:instrument', id, request),
   render: (id, request) => ipcRenderer.invoke('bd:vst:render', id, request)
 })
+contextBridge.exposeInMainWorld('bdProjectFiles', {
+  save: (name, project) => ipcRenderer.invoke('bd:project:save', name, project)
+})

@@ -1,0 +1,12 @@
+.playlist-marquee{z-index:1400;position:fixed;pointer-events:none;border:1px solid #8affe1;background:#58e9b533;box-shadow:0 0 8px #2ce3a644}
+.playlist-track-heading[data-selected=true]{outline:1px solid #6be4b7;outline-offset:-1px;background:#1f4941!important}
+.playlist-track-pick{background:transparent;color:inherit;border:0;cursor:pointer;flex:0 0 auto;padding:0 2px;font:inherit}
+.playlist-track-pick:focus-visible{outline:2px solid #78f3c6}
+.playlist-header-actions{display:inline-flex!important;align-items:center;gap:6px;flex-shrink:0}
+.playlist-header-actions button{white-space:nowrap;cursor:pointer;color:#d9f9ee;border:1px solid #537d74;border-radius:4px;background:#17342e;font:inherit;padding:2px 6px}
+.playlist-zoom-value{color:#bbf6df;min-width:3.1em;font:600 10px ui-monospace,monospace;text-align:right}
+.playlist-maximized-mode .workspace>.sidebar,.playlist-maximized-mode .workspace>.browser-split,.playlist-maximized-mode .dock .splitter,.playlist-maximized-mode .dock .rack-panel,.playlist-maximized-mode .dock .vertical-split,.playlist-maximized-mode .dock .mixer-dock{display:none!important}
+.playlist-maximized-mode .dock>.center-dock{flex:1;min-width:0}
+.playlist-maximized-mode .dock>.center-dock>.arrangement{flex:1;min-height:0}
+.playlist-marquee-hit{outline:2px solid #8affe1;outline-offset:-1px}
+.playlist-maximized-mode .workspace>.browser,.playlist-maximized-mode .workspace>.browser-divider{display:none!important}

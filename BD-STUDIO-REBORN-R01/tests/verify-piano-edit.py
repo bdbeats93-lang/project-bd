@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     page.keyboard.press('Meta+z');assert len(positions())==2
     page.keyboard.press('Meta+Shift+z');assert len(positions())==4
     btn('Select all notes').click()
-    btn('Delete selected notes').click()
+    page.keyboard.press('Delete')
     assert not positions()
     page.wait_for_timeout(250)
     btn('Undo edit').click();assert len(positions())==4

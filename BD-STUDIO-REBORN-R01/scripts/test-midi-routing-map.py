@@ -6,6 +6,8 @@ import json
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=environ.get('BD_CHROMIUM'),args=['--no-sandbox','--disable-dev-shm-usage'])
     page=browser.new_page(viewport={'width':1658,'height':974},accept_downloads=True)
+    # Headless browser: exercise the download fallback instead of the OS dialog.
+    page.add_init_script("Object.defineProperty(window,'showSaveFilePicker',{value:undefined})")
     page.set_default_timeout(10000)
     errors=[]
     page.on('pageerror',lambda error:errors.append(str(error)))

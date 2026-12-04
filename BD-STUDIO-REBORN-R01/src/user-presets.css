@@ -1,0 +1,18 @@
+.bd-preset-controls{display:grid;gap:4px;padding:5px;border:1px solid #3e554f;border-radius:4px;background:color-mix(in srgb,#102027 88%,#35564a);min-width:0;color:#d4ede4;margin-block:3px}
+.bd-preset-heading{display:flex;align-items:center;gap:5px;font:700 9px ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.055em}
+.bd-preset-row{display:flex;align-items:center;gap:4px;min-width:0}
+.bd-preset-row>select,.bd-preset-row>input{flex:1;min-width:0;box-sizing:border-box}
+.bd-preset-controls button{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;min-height:20px;flex-shrink:0}
+.bd-preset-controls small{font-size:10px;overflow-wrap:anywhere}
+.library-plugin-bank .library-plugin-folder{margin-block:2px;color:#c4e7d8}
+.library-plugin-subfolder{border-left:1px solid #47685d;margin-left:10px;padding-left:4px}
+.library-plugin-subfolder>small,.library-plugin-bank small.library-plugin-description{display:block;color:#a6c8ba;font:9px/1.35 ui-monospace,Menlo,monospace;padding:3px 4px;overflow-wrap:anywhere}
+.library-preset-name small{display:block;overflow:hidden;text-overflow:ellipsis;color:#9eb9b1;font-size:9px}
+.library-plugin-bank .library-plugin-item>svg{flex-shrink:0}
+.library-vst-inventory{min-width:0}
+.library-vst-inventory small{display:block;padding:3px 4px;font-size:9px;color:#a6c8ba}
+.library-vst-list{font-size:10px;padding:3px 5px}
+.library-vst-list ul{list-style:none;padding:0 0 0 8px;margin:2px 0}
+.library-vst-list li{display:flex;align-items:center;gap:4px;padding-block:2px}
+.library-vst-list li svg{flex-shrink:0}
+.library-vst-list li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

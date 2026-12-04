@@ -155,6 +155,30 @@ const tests:Record<string,()=>Promise<void>>={
   assert(settings?.bassEcho===.27&&settings.bassVibrato===18&&settings.bassTune===7&&settings.bassResonance===1.9,'Saved Rack voice should restore bass macros')
   assert(trapBank.filter(p=>p.subforge&&!p.collection).length===4,'Four pluggable SUBFORGE voices expected')
  },
+ 'Piano note volume and pan are independent of velocity and apply in Song WAV stems':async()=>{
+  const mono=new AudioBuffer({length:rate,numberOfChannels:1,sampleRate:rate})
+  mono.getChannelData(0).set(Float32Array.from({length:rate},(_,i)=>.3*Math.sin(i*2*Math.PI*180/rate)))
+  const channels=[
+   {id:'sample-note',name:'Sample',sample:mono,volume:100,muted:false,steps:Array(16).fill(false)},
+   {id:'synth-note',name:'Synth',instrumentPresetId:'ember-felt',volume:100,muted:false,steps:Array(16).fill(false)}
+  ]
+  const render=async(id:string,volume?:number,pan?:number,velocity=80)=>{
+   const engine=new AudioEngine()
+   const notes=[{pitch:60,step:0,length:8,velocity,volume,pan,...(id==='keys'?{}:{channelId:id})}]
+   engine.setArrangement(true,[{id:'piano-expr',notes,channels}],[{track:0,bar:0,pattern:'piano-expr'}])
+   const wav=await engine.renderWav(rate,0,id)
+   return [rms(wav.getChannelData(0),.09,.45),rms(wav.getChannelData(1),.09,.45)]
+  }
+  for(const id of ['sample-note','synth-note','keys']){
+   const base=await render(id),center=await render(id,100,0),cut=await render(id,50,0)
+   assert(base[0]>.008&&Math.abs(center[0]-base[0])<.00001&&Math.abs(center[1]-base[1])<.00001,id+' must preserve old center/default volume')
+   assert(Math.abs(cut[0]/base[0]-.5)<.055,id+' note volume should actually halve its waveform RMS')
+   const left=await render(id,100,-100),right=await render(id,100,100)
+   assert(left[0]>.01&&left[1]<.00001&&right[1]>.01&&right[0]<.00001,id+' per-note hard pan should isolate the opposite stereo channel')
+   const quiet=await render(id,100,0,40),silent=await render(id,0,0)
+   assert(Math.abs(quiet[0]/base[0]-.5)<.055&&silent[0]<.00001,id+' must retain velocity and zero volume')
+  }
+ },
  'Two Rack synth presets layer in same pattern and route to separate WAV stems':async()=>{
   const engine=new AudioEngine()
   const patterns=[{id:'piano-bass',notes:[{pitch:60,step:0,length:6,velocity:90,channelId:'atlas-piano'},{pitch:48,step:0,length:6,velocity:90,channelId:'atlas-bass'}],channels:[

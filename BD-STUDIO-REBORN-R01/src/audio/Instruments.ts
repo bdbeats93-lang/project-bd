@@ -4,9 +4,11 @@ export type Instrument = 'BD SYNTH'|'BD KEYS'|'BD 808 LAB'|'BD SAMPLER'
 export type VoiceSettings={instrument:Instrument;wave:OscillatorType;attack:number;decay:number;sustain:number;release:number;cutoff:number;drive:number;presetId?:string;bassVibrato?:number;bassGate?:number;bassRoom?:number;bassEcho?:number;bassTune?:number;bassResonance?:number}
 export const defaultVoice:VoiceSettings={instrument:'BD KEYS',wave:'triangle',attack:.008,decay:.25,sustain:.45,release:.18,cutoff:6500,drive:0}
 /** A fixed duration is used by sequencer/MIDI preview; null sustains until release. */
-export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:number,duration:number|null,velocity:number,time:number,sample?:AudioBuffer):(() => void)|undefined {
+export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:number,duration:number|null,velocity:number,time:number,sample?:AudioBuffer,pan=0):(() => void)|undefined {
  if(s.instrument==='BD SAMPLER'&&!sample)return;
- const amp=ctx.createGain(),filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=s.cutoff;filter.connect(amp);
+ const amp=ctx.createGain(),filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=s.cutoff;
+ const panner=pan?ctx.createStereoPanner():undefined
+ if(panner){panner.pan.value=pan;filter.connect(panner).connect(amp)}else filter.connect(amp);
  const peak=Math.max(.0001,velocity/100*.24),a=duration===null?s.attack:Math.min(duration*.5,s.attack),d=duration===null?s.decay:Math.min(s.decay,Math.max(0,duration-a)),sustain=peak*s.sustain;
  amp.gain.setValueAtTime(.0001,time);amp.gain.linearRampToValueAtTime(peak,time+a);amp.gain.linearRampToValueAtTime(sustain,time+a+d);
  if(duration!==null){amp.gain.setValueAtTime(sustain,time+duration);amp.gain.linearRampToValueAtTime(0,time+duration+s.release)}
@@ -14,7 +16,7 @@ export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:n
  const sources: AudioScheduledSourceNode[]=[];
  const patch=findTrapPatch(s.presetId),auxiliary:AudioNode[]=[];
  let ended=false,released=false;
- const cleanup=()=>{ended=true;for(const src of sources)src.disconnect();for(const node of auxiliary)node.disconnect();amp.disconnect();filter.disconnect();if(input!==filter)input.disconnect()};
+ const cleanup=()=>{ended=true;for(const src of sources)src.disconnect();for(const node of auxiliary)node.disconnect();amp.disconnect();filter.disconnect();panner?.disconnect();if(input!==filter)input.disconnect()};
  if(s.instrument==='BD SAMPLER'){
    const src=ctx.createBufferSource();src.buffer=sample!;src.playbackRate.value=2**((pitch-60)/12);src.connect(input);sources.push(src)
  }else if(patch&&patch.settings.instrument===s.instrument){

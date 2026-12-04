@@ -1,6 +1,6 @@
-import type {FolderSample} from './LocalSampleLibrary'
+import {sampleName,type LibrarySample} from './LocalSampleLibrary'
 
-export type SampleLeaf={sample:FolderSample;label:string;category:string}
+export type SampleLeaf={sample:LibrarySample;label:string;category:string}
 export type SampleFolder={path:string;label:string;folders:SampleFolder[];files:SampleLeaf[];count:number}
 
 const byName=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'})
@@ -13,7 +13,7 @@ export function tidySampleLabel(name:string,folder=false){
  return clean.replace(/\b[A-Z]{4,}\b/g,part=>['MIDI','WAVS'].includes(part)?part:part[0]+part.slice(1).toLowerCase())
 }
 const fold=(s:string)=>s.normalize('NFKD').replace(/\p{Mark}+/gu,'').toLowerCase()
-export function sampleFolderTree(samples:readonly FolderSample[],query=''):SampleFolder[]{
+export function sampleFolderTree(samples:readonly LibrarySample[],query=''):SampleFolder[]{
  type Working=Omit<SampleFolder,'folders'>&{children:Map<string,Working>}
  const root={children:new Map<string,Working>()}
  const terms=fold(query.trim()).split(/\s+/).filter(Boolean)
@@ -23,7 +23,7 @@ export function sampleFolderTree(samples:readonly FolderSample[],query=''):Sampl
   const names=parents.map(p=>tidySampleLabel(p,true)||'Ungrouped samples')
   const parentLabel=names.at(-1)??'Samples'
   const category=names.slice(names.length>1?1:0).join(' / ')||parentLabel
-  const original=sample.file.name
+  const original=sampleName(sample)
   const body=tidySampleLabel(original.replace(/\.[^.]+$/,''))||original
   const label=/^\d+$/.test(body)?`${parentLabel} ${body}`:body
   const searchable=fold([sample.path,label,...names].join(' '))

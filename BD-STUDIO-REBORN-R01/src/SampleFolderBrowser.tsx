@@ -1,6 +1,6 @@
 import {useMemo,useState,type DragEvent} from 'react'
 import {AudioWaveform, ChevronDown, ChevronRight, Folder, FolderOpen, Play} from 'lucide-react'
-import type {FolderSample} from './audio/LocalSampleLibrary'
+import type {LibrarySample} from './audio/LocalSampleLibrary'
 import {sampleFolderTree,type SampleFolder} from './audio/SampleFolderTree'
 import './sample-folder-browser.css'
 
@@ -11,7 +11,7 @@ function readExpanded(){
   return new Map(Object.entries(saved).filter(([,v])=>typeof v==='boolean'))
  }catch{return new Map<string,boolean>()}
 }
-export function SampleFolderBrowser({samples,search,onPreview,onDrag,onDragEnd}:{samples:readonly FolderSample[];search:string;onPreview:(sample:FolderSample)=>void;onDrag:(event:DragEvent<HTMLElement>,sample:FolderSample)=>void;onDragEnd:()=>void}){
+export function SampleFolderBrowser({samples,search,onPreview,onDrag,onDragEnd}:{samples:readonly LibrarySample[];search:string;onPreview:(sample:LibrarySample)=>void;onDrag:(event:DragEvent<HTMLElement>,sample:LibrarySample)=>void;onDragEnd:()=>void}){
  const [expanded,setExpanded]=useState(readExpanded)
  const query=search.trim()
  const folders=useMemo(()=>sampleFolderTree(samples,query),[samples,query])

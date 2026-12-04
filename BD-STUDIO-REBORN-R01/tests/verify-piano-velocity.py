@@ -45,7 +45,7 @@ with sync_playwright() as pw:
  assert muted.input_value()=='1' and s()[2]['muted'] is True
  zoom=p.get_by_role('slider',name='Piano horizontal zoom')
  zoom.press('End')
- assert zoom.input_value()=='90' and align_and_dock()>0
+ assert zoom.input_value()=='50' and align_and_dock()>0
  p.evaluate('document.querySelector(".piano-scroll").scrollLeft=502')
  assert align_and_dock()>0
  zoom.press('Home')

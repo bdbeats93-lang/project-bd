@@ -7,6 +7,8 @@ url=environ.get('BD_TEST_URL','http://127.0.0.1:5173/')
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=environ.get('BD_CHROMIUM'),args=['--no-sandbox','--disable-dev-shm-usage'])
  p=b.new_page(viewport={'width':1500,'height':1000},accept_downloads=True)
+ # Headless browser: exercise the download fallback instead of the OS dialog.
+ p.add_init_script("Object.defineProperty(window,'showSaveFilePicker',{value:undefined})")
  p.set_default_timeout(10000)
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  def button(name):return p.get_by_role('button',name=name,exact=True)

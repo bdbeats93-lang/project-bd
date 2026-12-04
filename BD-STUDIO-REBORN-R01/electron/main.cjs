@@ -2,6 +2,7 @@ const { app, BrowserWindow, dialog, ipcMain, protocol, net, shell } = require('e
 const path = require('node:path')
 const officialInstrumentUrls = new Set(require('../src/external-instruments.json').map(plugin=>plugin.url))
 const { attachVstHost } = require('./vst-render.cjs')
+const { attachProjectSave } = require('./project-save.cjs')
 
 const {SCHEME, APP_URL, registerLocalApp} = require('./app-protocol.cjs')
 const dev = process.argv.includes('--dev')
@@ -25,6 +26,7 @@ const createWindow = () => {
   })
   win.webContents.on('will-navigate', event => event.preventDefault())
   attachVstHost({ win, ipcMain, dialog, dev })
+  attachProjectSave({ win, ipcMain, dialog, dev })
   if (dev) win.loadURL('http://127.0.0.1:5173')
   else win.loadURL(APP_URL)
 }

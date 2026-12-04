@@ -9,6 +9,7 @@ type Props={
  onClose:()=>void
  onMidi:()=>void
  onImport:()=>void
+ initialCandidate?:InstalledPlugin
  canAddSample:boolean
  onSample:(name:string,buffer:AudioBuffer)=>void
  onRendered:(name:string,buffer:AudioBuffer,track:number,bar:number)=>void
@@ -17,7 +18,7 @@ type Props={
  tracks:readonly string[]
 }
 
-export function ExternalInstruments({onClose,onMidi,onImport,onRendered,onSample,canAddSample,notes,bpm,tracks}:Props) {
+export function ExternalInstruments({onClose,onMidi,onImport,onRendered,onSample,initialCandidate,canAddSample,notes,bpm,tracks}:Props) {
  const dialog=useRef<HTMLDialogElement>(null)
  const [plugin,setPlugin]=useState<PluginSelection|null>(null)
  const [track,setTrack]=useState(7),[bar,setBar]=useState(0),[tail,setTail]=useState(1.5)
@@ -84,6 +85,7 @@ export function ExternalInstruments({onClose,onMidi,onImport,onRendered,onSample
      </li>)}</ul>:<p role="status">No VST3 bundles found in the default folders. Try the manual picker below.</p>)}
     </div>}
     <div className="external-actions">
+     {initialCandidate&&!plugin&&<button type="button" onClick={()=>void pick(initialCandidate.id)} disabled={busy}>Choose {initialCandidate.name}</button>}
      <button type="button" onClick={()=>void pick()} disabled={busy}>{plugin?'Change VST3 instrument':'Choose VST3 instrument'}</button>
      {plugin&&<small>{plugin.name}</small>}
     </div>

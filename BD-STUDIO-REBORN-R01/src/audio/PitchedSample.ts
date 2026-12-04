@@ -15,7 +15,7 @@ export function samplePlaybackRate(pitch:number,root=60){
 }
 
 /** Sound starts at the configured sample offset. A one-shot ends at its natural end or the note end, whichever comes first. */
-function startPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number|null,velocity:number,time:number){
+function startPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number|null,velocity:number,time:number,pan=0){
  if(channel.muted||duration!==null&&(!Number.isFinite(duration)||duration<=0)||!buffer.length)return null
  const rate=samplePlaybackRate(pitch,channel.sampleRootPitch)
  const step=1/buffer.sampleRate
@@ -37,9 +37,11 @@ function startPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:Aud
   amp.gain.setValueAtTime(level,at+span-release)
   amp.gain.linearRampToValueAtTime(0,at+span)
  }
- source.connect(amp).connect(output)
+ source.connect(amp)
+ const panner=pan?context.createStereoPanner():undefined
+ if(panner){panner.pan.value=pan;amp.connect(panner).connect(output)}else amp.connect(output)
  let ended=false,released=false
- source.onended=()=>{ended=true;source.disconnect();amp.disconnect()}
+ source.onended=()=>{ended=true;source.disconnect();amp.disconnect();panner?.disconnect()}
  source.start(at,start);if(Number.isFinite(span))source.stop(at+span)
  return {source,release:()=>{
   if(ended||released)return;released=true
@@ -52,8 +54,8 @@ function startPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:Aud
   source.stop(stopAt)
  }}
 }
-export function playPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number,velocity:number,time:number){
- return startPitchedSample(context,output,buffer,channel,pitch,duration,velocity,time)?.source??null
+export function playPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number,velocity:number,time:number,pan=0){
+ return startPitchedSample(context,output,buffer,channel,pitch,duration,velocity,time,pan)?.source??null
 }
 export function holdPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,velocity:number,time:number){
  return startPitchedSample(context,output,buffer,channel,pitch,null,velocity,time)

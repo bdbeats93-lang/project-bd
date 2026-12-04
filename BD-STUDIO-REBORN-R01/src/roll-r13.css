@@ -69,3 +69,11 @@
 .r13-piano .piano-ruler>button.beat-start{color:#dae6df;border-left:1px solid #57615c}
 .r13-piano .piano-ruler>button[aria-current="step"]{box-shadow:inset 0 -2px #aee4a7;color:#e3ffc6}
 .r13-piano .piano-ruler>button:focus-visible{outline:1px solid #d5f7c7;outline-offset:-2px}
+.r13-piano.piano-eraser .piano-note-region,.r13-piano.piano-eraser .note-cell{cursor:not-allowed}
+.r13-piano.piano-eraser .piano-note-region:hover{outline:2px solid #ff9a87;outline-offset:-2px;filter:brightness(.85)}
+.r13-piano .piano-velocity-label{gap:3px}
+.r13-piano .piano-expression-modes{display:flex;flex-direction:column;align-items:stretch;width:calc(100% - 8px);gap:1px}
+.r13-piano .piano-expression-modes button{min-height:12px;padding:0 2px;font:700 8px/1 ui-monospace,Menlo,monospace;border-radius:2px;background:#1a2a27;color:#b5cbc1;border:1px solid #36574b}
+.r13-piano .piano-expression-modes button[aria-pressed=true]{color:#eaffc9;background:#3d5b39;border-color:#789c6b}
+.r13-piano .piano-velocity-time.balance::after{content:'';position:absolute;top:50%;width:100%;border-top:1px solid #789591;pointer-events:none}
+.r13-piano .piano-velocity-time.balance .piano-velocity-bar{bottom:auto;top:var(--pan-top);height:max(2px,var(--pan-amount))}

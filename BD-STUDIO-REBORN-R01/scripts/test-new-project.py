@@ -15,6 +15,8 @@ sample=pcm.getvalue()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=environ.get('BD_CHROMIUM'),args=['--no-sandbox','--disable-dev-shm-usage'])
  p=b.new_page(viewport={'width':1440,'height':1000},accept_downloads=True)
+ # Headless browser: exercise the download fallback instead of the OS dialog.
+ p.add_init_script("Object.defineProperty(window,'showSaveFilePicker',{value:undefined})")
  p.set_default_timeout(6000)
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto(url)

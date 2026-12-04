@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState,type KeyboardEvent, type MouseEvent} from 'react'
 import {ChevronRight,Ellipsis,Music2,AudioLines,Disc3,Mic,Piano,Drum,Radio} from 'lucide-react'
+import {findTrapPatch} from './audio/TrapBank'
+import {factoryVoiceName} from './audio/FactorySamples'
 import {canRouteMidi} from './audio/MidiRoutes'
 import type {DrumChannel} from './audio/AudioEngine'
 import './channel-rack-menu.css'
@@ -15,13 +17,21 @@ const columns: ReadonlyArray<ReadonlyArray<ReadonlyArray<[RackMenuAction,string]
  [[['cut','Cut steps and notes'],['copy','Copy steps and notes'],['paste','Paste steps and notes']],[['fill2','Fill each 2 steps'],['fill4','Fill each 4 steps'],['fill8','Fill each 8 steps'],['fill-custom','Advanced fill…']],[['left','Rotate left'],['right','Rotate right']],[['midi-in','Receive notes from…'],['midi-out','Transmit notes to…']]]
 ]
 
+function instrumentName(channel:DrumChannel){
+ return channel.sample ? channel.sampleName||'Custom sample' :
+  findTrapPatch(channel.instrumentPresetId)?.name||channel.factorySoundName||factoryVoiceName(channel.name)||'Synth channel'
+}
+export function rackInstrumentLabel(channel:DrumChannel){
+ const sound=instrumentName(channel)
+ return sound===channel.name?channel.name:`${channel.name} · ${sound}`
+}
 export function RackChannelLabel({channel,onMenu,onSelect}:{channel:DrumChannel;onMenu:(e:MouseEvent<HTMLElement>|KeyboardEvent<HTMLElement>)=>void;onSelect:()=>void}){
  const icon=channel.rackIcon??'none'
  const Icon=Object.prototype.hasOwnProperty.call(rackIcons,icon)?rackIcons[icon]:null
  const color=/^#[0-9a-f]{6}$/i.test(channel.rackColor??'')?channel.rackColor:undefined
- return <><button type="button" className="channel-name rack-channel-label" style={{borderInlineStartColor:color}} title={channel.sampleName?`${channel.name} · ${channel.sampleName}`:channel.name}
+ return <><button type="button" className="channel-name rack-channel-label" style={{borderInlineStartColor:color}} title={rackInstrumentLabel(channel)}
      onClick={e=>{e.stopPropagation();onSelect()}} onContextMenu={onMenu} onKeyDown={e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')onMenu(e)}}>
-     <b>{Icon&&<Icon aria-hidden="true" size={11}/>}<span>{channel.name}</span></b><small data-assigned={Boolean(channel.sampleName)} title={channel.sampleName}>{channel.sample ? (channel.sampleName||'CUSTOM SAMPLE') : channel.instrumentPresetId?'TRAP ATLAS SYNTH':'SYNTH CHANNEL'}</small>
+     <b>{Icon&&<Icon aria-hidden="true" size={11}/>}<span>{channel.name}</span></b><small data-assigned={Boolean(channel.sampleName)} title={rackInstrumentLabel(channel)}>{instrumentName(channel)}</small>
    </button><button type="button" className="rack-channel-menu-trigger" title="Channel options" aria-label={`Channel options: ${channel.name}`} aria-haspopup="dialog" onClick={onMenu}><Ellipsis size={13}/></button></>
 }
 

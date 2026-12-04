@@ -1,0 +1,4 @@
+.vocal-tools .vocal-snap{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.vocal-snap svg{color:#81dcb8}
+.vocal-snap select{max-width:90px}
+.vocal-grid .vocal-insert-marker{position:absolute;inset-block:0;width:1px;z-index:4;background:#adf8d4;box-shadow:0 0 6px #77f6ba8c;pointer-events:none}

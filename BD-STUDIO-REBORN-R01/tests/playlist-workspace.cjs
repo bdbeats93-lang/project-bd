@@ -1,0 +1,92 @@
+// Run with Vite: BD_BROWSER_BASE=http://localhost:5173 node tests/playlist-workspace.cjs
+const {chromium}=require(process.env.BD_PLAYWRIGHT_MODULE || 'playwright')
+const assert=require('node:assert/strict')
+const fs=require('node:fs/promises')
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.BD_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']})
+ try{
+ const p=await browser.newPage({viewport:{width:1658,height:974},acceptDownloads:true});p.setDefaultTimeout(9500);p.on('dialog',d=>d.accept())
+ await p.addInitScript(()=>Object.defineProperty(window,'showSaveFilePicker',{value:undefined}))
+ await p.goto(process.env.BD_BROWSER_BASE||'http://localhost:5173/')
+ await p.locator('dialog.bd-startup-intro').waitFor({state:'hidden'})
+ const btn=(name)=>p.getByRole('button',{name,exact:true})
+ const menu=async(name,item)=>{await btn(name).click();await p.locator('#studio-menu').getByRole('button',{name:item,exact:true}).click()}
+ await menu('VIEW','Playlist')
+ const width=(await p.locator('.arrangement').boundingBox()).width
+ await btn('Maximize Playlist').click()
+ const enlarged=(await p.locator('.arrangement').boundingBox()).width
+ assert.ok(enlarged>width+120,`${width}:${enlarged}`)
+ await btn('Restore Playlist').click()
+ await p.waitForFunction(w=>Math.abs(document.querySelector('.arrangement').getBoundingClientRect().width-w)<3,width)
+ await btn('200%').click()
+ assert.equal(await p.getByRole('slider',{name:'Playlist zoom',exact:true}).getAttribute('aria-valuetext'),'200%')
+ assert.equal(await p.getByRole('slider',{name:'Playlist vertical zoom',exact:true}).getAttribute('aria-valuetext'),'200%')
+ await p.locator('.playlist-zoom-controls').getByRole('button',{name:'Reset',exact:true}).click()
+ const cell=(track,bar)=>p.locator(`.arr-cell[data-track="${track}"][data-bar="${bar}"]`)
+ await cell(0,0).click()
+ await cell(1,1).evaluate(async el=>{
+  const ds=new DataTransfer(),wav='/sound-library/octalmusic-house-core/octal-snap-snare.wav'
+  ds.items.add(new File([await (await fetch(wav)).arrayBuffer()],'Pulse.wav',{type:'audio/wav'}))
+  const r=el.getBoundingClientRect()
+  for(const type of ['dragover','drop'])el.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,clientX:r.left+r.width/2,dataTransfer:ds}))
+ })
+ const pattern=p.locator('.playlist-pattern-clip'),audio=p.locator('.playlist-audio-clip')
+ await audio.first().waitFor()
+ const patternBox=await pattern.boundingBox(),audioBox=await audio.boundingBox(),blank=await cell(0,3).boundingBox()
+ await btn('Playlist Select tool').click()
+ await p.mouse.move(blank.x+5,blank.y+3);await p.mouse.down()
+ await p.mouse.move(patternBox.x+4,audioBox.y+audioBox.height-3,{steps:10})
+ await p.locator('.playlist-marquee').waitFor()
+ assert.equal(await p.locator('.playlist-marquee-hit').count(),2)
+ if(process.env.BD_PLAYLIST_SCREENSHOT)await p.screenshot({path:process.env.BD_PLAYLIST_SCREENSHOT})
+ await p.mouse.up()
+ assert.equal(await p.locator('.playlist-pattern-clip.selected,.playlist-audio-clip.selected').count(),2)
+ const origStart=[Number(await pattern.getAttribute('data-clip-start')),Number(await audio.getAttribute('data-clip-start'))]
+ const pbox=await pattern.boundingBox(),dest=await cell(1,2).boundingBox(),rawShift=dest.width*1.35/4
+ await p.mouse.move(pbox.x+7,pbox.y+5);await p.mouse.down()
+ await p.mouse.move(pbox.x+7+rawShift,dest.y+7,{steps:9})
+ await p.waitForFunction(()=>document.querySelectorAll('.playlist-drag-preview').length===2)
+ await p.mouse.up()
+ const shifted=[Number(await pattern.getAttribute('data-clip-start')),Number(await audio.getAttribute('data-clip-start'))]
+ assert.ok(Math.abs(shifted[0]-origStart[0]-1.35)<.08,JSON.stringify({origStart,shifted,rawShift}))
+ assert.ok(Math.abs(shifted[0]-origStart[0]-(shifted[1]-origStart[1]))<1e-8)
+ assert.equal(await p.locator('[data-playlist-track="1"] .playlist-pattern-clip').count(),1)
+ assert.equal(await p.locator('[data-playlist-track="2"] .playlist-audio-clip').count(),1)
+ await btn('Select Playlist track 3').click()
+ await p.keyboard.press('Shift+ArrowUp')
+ assert.equal(await p.locator('[data-playlist-track="1"] .playlist-audio-clip').count(),1)
+ assert.equal(await p.locator('[data-playlist-track="2"] .playlist-pattern-clip').count(),1)
+ await btn('Add Playlist track').click()
+ assert.equal(await p.locator('[data-playlist-row]').count(),9)
+ await p.keyboard.press('Meta+z');assert.equal(await p.locator('[data-playlist-row]').count(),8)
+ await p.keyboard.press('Meta+Shift+z');assert.equal(await p.locator('[data-playlist-row]').count(),9)
+ await btn('Playlist Select tool').click()
+ await cell(8,0).click()
+ const saveProject=async()=>{
+  const [file]=await Promise.all([p.waitForEvent('download'),menu('FILE','Save')])
+  return JSON.parse(await fs.readFile(await file.path(),'utf8'))
+ }
+ const openProject=async project=>p.locator('input[accept=".json"]').setInputFiles({name:'playlist.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
+ const data=await saveProject()
+ assert.equal(data.playlistTrackNames.length,9)
+ assert.ok(data.clips.some(c=>c.track===8))
+ await p.reload()
+ await openProject(data)
+ await p.waitForFunction(()=>document.querySelectorAll('[data-playlist-row]').length===9)
+ assert.equal(await p.locator('[data-playlist-track="8"] .playlist-pattern-clip').count(),1)
+ const defaults=await p.evaluate(async()=>{const {defaultStrip}=await import('/src/audio/Mixer.ts');return defaultStrip()})
+ data.mix={'playlist-1':{...defaults,pan:-31},'playlist-2':{...defaults,pan:67},'vocal-0':{...defaults,pan:10}}
+ data.lanes=[{target:'playlist-1',parameter:'pan',min:-100,max:100,points:[{step:0,value:31}]}]
+ const routedSource=data.audioClips.find(c=>c.track===1)
+ data.audioClips=[...data.audioClips,{...routedSource,id:'vocal-layer-fixture',name:'Vocal FX route fixture',vocalSource:0}]
+ await openProject(data)
+ await p.getByText('Vocal FX route fixture',{exact:true}).waitFor({state:'attached'})
+ await btn('Select Playlist track 2').click()
+ await p.keyboard.press('Shift+ArrowDown')
+ const swapped=await saveProject()
+ assert.equal(swapped.mix['playlist-2'].pan,-31);assert.equal(swapped.mix['playlist-1'].pan,67);assert.equal(swapped.mix['vocal-0'].pan,10)
+ assert.equal(swapped.lanes[0].target,'playlist-2')
+ assert.equal(swapped.audioClips.find(c=>c.id==='vocal-layer-fixture').vocalSource,0)
+ console.log('PASS maximize/restore width, X/Y 200%, live marquee, free smooth mixed group movement, track Shift+Up, track add undo/redo and project reopening', {width,enlarged,origStart,shifted})
+ }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exit(1)})

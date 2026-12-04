@@ -345,14 +345,18 @@ export class AudioEngine {
   }
   private playTrackedNote(note:Note,channel:DrumChannel|undefined,duration:number,time:number,musicalStep?:number,stem?:string,channels:readonly DrumChannel[]=this.channels,pattern:string|null=null){
    if(note.muted||duration<=0)return
+   const volume=typeof note.volume==='number'&&Number.isFinite(note.volume)?Math.max(0,Math.min(100,note.volume))/100:1
+   const pan=typeof note.pan==='number'&&Number.isFinite(note.pan)?Math.max(-100,Math.min(100,note.pan))/100:0
+   if(!volume)return
+   const velocity=note.velocity*volume
    if(note.channelId){
     if(!channel||channel.muted)return
     for(const target of [channel,...midiReceivers(channels,channel.id)]){
-     if(!stem||target.id===stem)this.playChannelNote(target,note.pitch,duration,note.velocity,time,musicalStep,pattern)
+     if(!stem||target.id===stem)this.playChannelNote(target,note.pitch,duration,velocity,time,musicalStep,pattern,pan)
     }
     return
    }
-   if(!stem||stem==='keys')this.playNote(note.pitch,duration,note.velocity,time,musicalStep)
+   if(!stem||stem==='keys')this.playNote(note.pitch,duration,velocity,time,musicalStep,pan)
   }
   private playPatternStep(step:number,time:number,interval:number,stem?:string){
    for(const channel of this.channels)if(channel.steps[step])this.playRoutedStep(channel,this.channels,time,undefined,step,stem)
@@ -389,22 +393,22 @@ export class AudioEngine {
     const source = ctx.createBufferSource(); source.buffer = buffer; source.connect(this.master!); source.start()
   }
   async previewChannel(channel: DrumChannel) { await this.initialize(); this.trigger(channel, this.context!.currentTime + 0.01) }
-  private playNote(pitch: number, duration: number, velocity: number, time: number, musicalStep?:number) {
+  private playNote(pitch: number, duration: number, velocity: number, time: number, musicalStep?:number,pan=0) {
     if (!this.context || !this.master) return
-    voice(this.context,this.bus("keys"),musicalStep===undefined?this.instrument:this.instrumentAt(musicalStep),pitch,duration,velocity,time,this.instrumentSample)
+    voice(this.context,this.bus("keys"),musicalStep===undefined?this.instrument:this.instrumentAt(musicalStep),pitch,duration,velocity,time,this.instrumentSample,pan)
   }
   async preparePitchedSamples(channels:DrumChannel[]){
    await Promise.all(channels.filter(c=>c.sample||!findTrapPatch(c.instrumentPresetId)).map(preparePitchedSample))
   }
-  playChannelNote(channel:DrumChannel,pitch:number,duration:number,velocity:number,time:number,songStep?:number,pattern:string|null=null){
+  playChannelNote(channel:DrumChannel,pitch:number,duration:number,velocity:number,time:number,songStep?:number,pattern:string|null=null,pan=0){
    if(!this.context||!this.master||channel.muted)return
    const patch=channel.sample?undefined:channelTrapVoice(channel.instrumentPresetId,channel.instrumentVoice)
    if(patch){
-    voice(this.context,this.rackInput(channel,pattern),songStep===undefined?patch:this.instrumentAt(songStep,channel.id,patch),pitch,duration,velocity,time)
+    voice(this.context,this.rackInput(channel,pattern),songStep===undefined?patch:this.instrumentAt(songStep,channel.id,patch),pitch,duration,velocity,time,undefined,pan)
     return
    }
    const buffer=pitchedSampleBuffer(channel);if(!buffer)return
-   const source=playPitchedSample(this.context,this.rackInput(channel,pattern),buffer,{...channel,volume:100},pitch,duration,velocity,time)
+   const source=playPitchedSample(this.context,this.rackInput(channel,pattern),buffer,{...channel,volume:100},pitch,duration,velocity,time,pan)
    if(!source)return
    this.audioSources.add(source)
    source.addEventListener('ended',()=>this.audioSources.delete(source),{once:true})

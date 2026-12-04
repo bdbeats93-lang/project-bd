@@ -66,7 +66,7 @@ function StandardFX({slot,onChange,engine,channel,index}:PluginProps){
  const meter=dynamics?clamp(-live.reduction/30,0,1):live.peak
  return <section className={`signature-r13 sig13-${slot.kind}`} aria-label={`${name} plugin`} style={{'--sig13':color} as CSSProperties}>
   <header className="sig13-head"><div className="sig13-brand"><small>BD AUDIO LAB <span> / </span> SIGNATURE SERIES</small><h2>{name}</h2><p>{description}</p></div><div className="sig13-state"><span>INSERT {String(index+1).padStart(2,'0')} · {channel.toUpperCase()}</span><button aria-pressed={slot.enabled} onClick={()=>patch({enabled:!slot.enabled})}><i/>{slot.enabled?'ACTIVE':'BYPASS'}</button></div></header>
-  {slot.kind==='eq'?<div className="sig13-eq"><EQPanel engine={engine} id={channel} bands={slotEQ(slot)} onChange={bands=>patch({bands})} /></div>:<>
+  {slot.kind==='eq'?<div className="sig13-eq"><EQPanel showPresets={false} engine={engine} id={channel} bands={slotEQ(slot)} onChange={bands=>patch({bands})} /></div>:<>
    <div className="sig13-main">
     <div className="sig13-art"><Emblem kind={slot.kind}/><small>BD / {name}</small></div>
     <div className="sig13-display">

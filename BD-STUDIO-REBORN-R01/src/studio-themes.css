@@ -1,0 +1,158 @@
+/* Palette hooks attach to the app only; no project data or layout is affected. */
+.signature-workspace[data-studio-theme=emerald], .studio-theme-card[data-theme-card=emerald]{
+ --t-base:#081115;--t-bay:#111e25;--t-panel:#1c2b34;--t-cap:#32434d;--t-edge:#445963;
+ --t-grid:#101e26;--t-grid-alt:#15282e;--t-accent:#71efaa;--t-hot:#a9f7da;--t-low:#258567;--t-copy:#e2ede9;
+}
+.signature-workspace[data-studio-theme=inferno], .studio-theme-card[data-theme-card=inferno]{
+ --t-base:#090809;--t-bay:#120d10;--t-panel:#21161a;--t-cap:#382421;--t-edge:#694637;
+ --t-grid:#190f13;--t-grid-alt:#241619;--t-accent:#ffa154;--t-hot:#ffd3a0;--t-low:#b94425;--t-copy:#f4e4dc;
+}
+.signature-workspace[data-studio-theme=midnight], .studio-theme-card[data-theme-card=midnight]{
+ --t-base:#07121d;--t-bay:#0d1e31;--t-panel:#152c43;--t-cap:#254962;--t-edge:#467295;
+ --t-grid:#111f39;--t-grid-alt:#142940;--t-accent:#76deff;--t-hot:#c2f2ff;--t-low:#2a81cb;--t-copy:#deebfb;
+}
+.signature-workspace[data-studio-theme=nebula], .studio-theme-card[data-theme-card=nebula]{
+ --t-base:#110d1b;--t-bay:#1b142a;--t-panel:#2a203d;--t-cap:#463455;--t-edge:#725e91;
+ --t-grid:#1e172c;--t-grid-alt:#251d34;--t-accent:#d0a6ff;--t-hot:#efdcff;--t-low:#9260c4;--t-copy:#f3e8fa;
+}
+.signature-workspace[data-studio-theme=aperture], .studio-theme-card[data-theme-card=aperture]{
+ --t-base:#15110c;--t-bay:#201910;--t-panel:#32281d;--t-cap:#4c3b28;--t-edge:#79634a;
+ --t-grid:#201912;--t-grid-alt:#2b2218;--t-accent:#f7ce77;--t-hot:#ffecbc;--t-low:#a77b32;--t-copy:#f3e9d8;
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]){
+ --green:var(--t-accent);--green2:var(--t-low);--studio-base:var(--t-base);--studio-panel:var(--t-panel);--studio-edge:var(--t-edge);--studio-led:var(--t-accent);
+ background:var(--t-base);color:var(--t-copy);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.topbar,.transport,.project-strip,.module-tabs,.browser){
+ background:linear-gradient(180deg,var(--t-cap),var(--t-bay) 62%,var(--t-base))!important;border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.statusbar,.browser-footer,.float-launch,.reborn-grid,.mixer-dock,.searchbox){
+ background:var(--t-base);border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.reborn-grid>div,.dock .panel,.browser-head,.channel-workspace,.mixer-inner,.master-monitor,.floating-window,.file-dropdown){
+ background:linear-gradient(145deg,var(--t-panel),var(--t-bay) 62%);border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.panel-title,.track>div:first-child,.vocal-toolbar,.instrument-toolbar,.arr-tools,.playlist-editing,.playlist-import,.playlist-recorder,.rack-toolbar,.piano-tools,.mixer-head){
+ background:linear-gradient(var(--t-cap),var(--t-panel))!important;color:var(--t-copy);border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.browser-section,.transport-workspace-actions,.brand,.rebuild-split,.dock .panel){
+ border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.module-tabs button,.toolbar button,.transport-workspace-actions button,.mix-strip,.mixer-strip,.vocal-track,.channel-number,.playlist-bar,.timeline-ruler span,.piano-ruler>span,.piano-scroll,.insert-rack,.inspector,.instrument-panel,.vocal-studio){
+ background:var(--t-panel);border-color:var(--t-edge);color:var(--t-copy);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.reborn-grid,.dock) .channel-row{
+ background:var(--t-bay)!important;border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.reborn-grid,.dock) .channel-row:nth-child(even){
+ background:var(--t-panel)!important;
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.reborn-grid,.dock) .channel-row.chosen{
+ background:color-mix(in srgb,var(--t-low) 31%,var(--t-bay))!important;
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.channel-name,.channel-label-cell,.channel-controls-label,.section-label,.module-tabs,.timeline-ruler){
+ color:var(--t-copy);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .track-grid{
+ background:var(--t-grid);border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .track-grid .arr-cell:not(.arr-clip){
+ background:repeating-linear-gradient(90deg,transparent 0 calc(100% / var(--playlist-ticks,4) - 1px),color-mix(in srgb,var(--t-edge) 55%,transparent) calc(100% / var(--playlist-ticks,4) - 1px) calc(100% / var(--playlist-ticks,4))),var(--t-grid);border-color:var(--t-panel);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .track:nth-of-type(even) .track-grid .arr-cell:not(.arr-clip){
+ background-color:var(--t-grid-alt);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .track-grid .arr-cell:not(.arr-clip):hover{
+ background-color:var(--t-cap);box-shadow:inset 0 0 0 1px var(--t-accent);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .track-grid .arr-cell.looping:not(.arr-clip),
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .timeline-ruler .playlist-bar.looping{
+ background-color:color-mix(in srgb,var(--t-low) 38%,var(--t-bay));box-shadow:inset 0 -2px var(--t-accent);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .r13-piano .piano-row .note-cell:not(.note-on){
+ background:var(--t-grid);border-color:color-mix(in srgb,var(--t-edge) 65%,var(--t-base));
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .r13-piano .piano-row[data-key-color=white] .note-cell:not(.note-on){background:var(--t-grid-alt)}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .step-grid button:not(.on){
+ background:linear-gradient(var(--t-cap),var(--t-panel))!important;border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .step-grid button.on{
+ background:linear-gradient(var(--t-hot),var(--t-low))!important;border-color:var(--t-accent);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.module-tabs button[aria-pressed=true],.module-tabs button.active,.mode-switch button.active,.transport-group button:first-child,.primary-btn){
+ color:var(--t-hot)!important;border-color:var(--t-accent)!important;background:linear-gradient(color-mix(in srgb,var(--t-low) 35%,var(--t-panel)),var(--t-bay))!important;
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(input[type=range], input[type=checkbox]){accent-color:var(--t-accent)}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) input[type=range]::-webkit-slider-thumb{background:var(--t-accent)!important}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) input[type=range]::-moz-range-thumb{background:var(--t-accent)!important}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.browser-item svg,.signature-clock,.root-clock,.transport-workspace-actions button[aria-pressed=true],.project-title svg,.master-knob-panel strong,.dock .primary-btn){
+ color:var(--t-accent);border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .signature-clock{background:var(--t-base)}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .signature-clock>span{color:var(--t-hot);text-shadow:0 0 8px var(--t-low)}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.master-dial,.mixer-strip-dial){border-color:var(--t-accent)}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .brand-mark{
+ background:linear-gradient(var(--t-hot),var(--t-accent) 42%,var(--t-low) 75%,var(--t-accent));background-clip:text;filter:drop-shadow(0 2px 3px var(--t-low));
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .sound-pack-plate{
+ background:radial-gradient(ellipse at 50% 25%,var(--t-cap),var(--t-bay) 66%,var(--t-base));border-color:var(--t-edge);color:var(--t-hot);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .sound-pack-plate svg{filter:drop-shadow(0 0 7px var(--t-low))}
+.signature-workspace[data-studio-theme=inferno] .browser .sound-pack-plate{
+ background:linear-gradient(#13070533,#140905 75%),url('./assets/inferno-skull.jpg') center 32%/cover;background-blend-mode:normal;box-shadow:inset 0 0 15px #090404,0 2px 5px #0009;text-shadow:0 1px 5px #000;
+}
+.signature-workspace[data-studio-theme=inferno] .sound-pack-plate :is(span,small){color:#f5c5a5}
+.signature-workspace[data-studio-theme=inferno] .sound-pack-plate svg{opacity:0}
+.studio-theme-dialog{
+ box-sizing:border-box;width:min(760px,96vw);max-height:min(90vh,760px);overflow:auto;padding:0;
+ background:var(--t-bay,#111e25);border:1px solid var(--t-edge,#43545d);border-radius:8px;
+ color:var(--t-copy,#e2ede9);box-shadow:0 18px 70px #000b;font-family:Arial,Helvetica,sans-serif;
+}
+.studio-theme-dialog::backdrop{background:#04060870}
+.studio-theme-dialog header{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:12px;padding:17px 19px;border-bottom:1px solid var(--t-edge);background:linear-gradient(var(--t-cap),var(--t-panel))}
+.studio-theme-dialog header>svg{color:var(--t-accent)}
+.studio-theme-dialog h2{margin:0;font-size:16px;letter-spacing:.04em}
+.studio-theme-dialog header p{margin:4px 0 0;color:var(--t-copy);opacity:.83;font-size:12px}
+.studio-theme-close{display:grid;place-items:center;cursor:pointer;padding:7px;border:1px solid var(--t-edge);border-radius:4px;background:var(--t-bay);color:var(--t-copy)}
+.studio-theme-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 18px}
+.studio-theme-card{
+ display:flex;flex-direction:column;min-width:0;text-align:left;overflow:hidden;padding:0;cursor:pointer;color:var(--t-copy);border:1px solid var(--t-edge);
+ border-radius:5px;background:var(--t-panel);box-shadow:0 2px 4px #0005;font-family:inherit;
+}
+.studio-theme-card:hover,.studio-theme-card:focus-visible{outline:2px solid var(--t-accent);outline-offset:1px}
+.studio-theme-card[aria-pressed=true]{border-color:var(--t-hot);box-shadow:0 0 0 1px var(--t-accent)}
+.studio-theme-mini{isolation:isolate;position:relative;display:grid;grid-template-columns:24% 1fr 25%;grid-template-rows:14px 1fr;gap:4px;height:72px;width:100%;padding:7px;box-sizing:border-box;background:linear-gradient(155deg,var(--t-cap),var(--t-base) 58%);border-bottom:1px solid var(--t-edge)}
+.studio-theme-mini span{display:block;border:1px solid var(--t-edge);border-radius:2px;background-color:var(--t-grid);position:relative}
+.studio-theme-mini .studio-theme-mini-top{grid-column:1/-1;background:repeating-linear-gradient(90deg,var(--t-cap) 0 9px,var(--t-panel) 9px 13px)}
+.studio-theme-mini-rail{background-image:repeating-linear-gradient(0deg,transparent 0 4px,var(--t-cap) 4px 5px)}
+.studio-theme-mini-wave{
+ background-image:linear-gradient(0deg,transparent 47%,var(--t-accent) 48% 51%,transparent 52%),repeating-linear-gradient(90deg,transparent 0 9px,var(--t-edge) 9px 10px);
+}
+.studio-theme-mini .studio-theme-mini-faders{display:flex;justify-content:space-evenly;align-items:end;padding:4px 2px}
+.studio-theme-mini-faders i{display:block;width:2px;height:84%;background:var(--t-accent);box-shadow:0 0 5px var(--t-low)}
+.studio-theme-mini-faders i:nth-child(even){height:57%}
+.studio-theme-mini img{position:absolute;width:60%;height:100%;right:0;object-fit:cover;object-position:center 35%;z-index:2;mask-image:linear-gradient(90deg,transparent,#000 22%);opacity:.92}
+.studio-theme-card-caption{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px;width:100%;box-sizing:border-box;padding:9px}
+.studio-theme-card-caption b{grid-column:1;font-size:12px}
+.studio-theme-card-caption small{grid-column:1/-1;font-size:10px;line-height:1.35;color:var(--t-copy);opacity:.8}
+.studio-theme-card-caption svg{grid-column:2;grid-row:1;color:var(--t-accent)}
+.studio-theme-dialog footer{border-top:1px solid var(--t-edge);padding:11px 18px;font-size:10px;color:var(--t-copy);opacity:.88}
+@media(max-width:620px){.studio-theme-cards{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:12px}}
+@media(min-width:950px){
+ .signature-workspace[data-studio-theme=inferno] .topbar{position:relative}
+ .signature-workspace[data-studio-theme=inferno] .topbar::after{
+  position:absolute;content:'';inset:0 clamp(230px,19vw,286px) 0 auto;width:125px;pointer-events:none;
+  background:url('./assets/inferno-skull.jpg') center 53%/55px no-repeat,radial-gradient(ellipse,#b03a175e,transparent 71%);
+  mask-image:linear-gradient(90deg,transparent 5%,#000 37% 63%,transparent 95%);
+ }
+}
+
+/* Activity states use each skin’s tint; record and overload keep their own colors. */
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) :is(.playlist-editing,.piano-edit-modes,.instrument-tabs) button[aria-pressed=true],
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .instrument-tabs button.active{
+ color:var(--t-hot);border-color:var(--t-edge);background:linear-gradient(color-mix(in srgb,var(--t-low) 42%,var(--t-panel)),var(--t-bay));
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .transport-scope{
+ background:repeating-linear-gradient(90deg,transparent 0 7px,color-mix(in srgb,var(--t-edge) 57%,transparent) 7px 8px),repeating-linear-gradient(0deg,var(--t-base) 0 7px,var(--t-bay) 7px 8px);border-color:var(--t-edge);
+}
+.signature-workspace[data-studio-theme]:not([data-studio-theme=emerald]) .transport-scope polyline{stroke:var(--t-accent);filter:drop-shadow(0 0 3px var(--t-accent))}
