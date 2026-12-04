@@ -90,8 +90,9 @@ export function StartupIntro(){
  },[])
  return <dialog ref={layer} className="bd-startup-intro" aria-label="BD Studio opening">
   <audio ref={sound} src={INTRO_SOUND} preload="auto" aria-hidden="true"/>
-  <InfernoPreIntro/>
   <div className="bd-intro-field" aria-hidden="true"/>
+  <div className="bd-preintro-wash" aria-hidden="true"/>
+  <InfernoPreIntro/>
   <div className="bd-intro-corner bd-intro-corner-left" aria-hidden="true"/>
   <div className="bd-intro-corner bd-intro-corner-right" aria-hidden="true"/>
   <div className="bd-intro-lockup">
@@ -108,8 +109,8 @@ export function StartupIntro(){
    <p>SIGNATURE SERIES</p>
   </div>
   <div className="bd-intro-controls">
-   <button type="button" className="bd-intro-skip" onClick={()=>dismissRef.current()}>Skip intro <span aria-hidden="true">›</span></button>
-   {showSound&&<button type="button" className="bd-intro-skip" onClick={()=>audibleRef.current()}>Play with sound</button>}
+   <button type="button" className="bd-intro-skip" onClick={()=>dismissRef.current()} aria-label="Skip intro" title="Skip intro"><span className="bd-intro-control-label">Skip intro</span><span className="bd-intro-control-icon" aria-hidden="true">›</span></button>
+   {showSound&&<button type="button" className="bd-intro-skip" onClick={()=>audibleRef.current()} aria-label="Play with sound" title="Play with sound"><span className="bd-intro-control-label">Play with sound</span><svg className="bd-intro-control-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11 5q3 3 0 6M13 3q5 5 0 10"/></svg></button>}
   </div>
  </dialog>
 }
