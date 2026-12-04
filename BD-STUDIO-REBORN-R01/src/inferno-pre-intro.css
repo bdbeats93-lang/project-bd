@@ -1,60 +1,31 @@
-/* The emerald studio field remains underneath throughout the opening. */
-.bd-startup-intro:not([data-stage=signature]) :is(.bd-intro-corner,.bd-intro-lockup){display:none}
+.bd-startup-intro[data-stage=inferno] :is(.bd-intro-field,.bd-intro-corner,.bd-intro-lockup,.bd-intro-controls){
+ visibility:hidden;
+}
+.bd-startup-intro[data-stage=signature] .bd-intro-field{
+ animation:bd-intro-field-in 260ms ease-out both;
+}
 .bd-preintro{display:none}
-.bd-startup-intro[data-stage=inferno] .bd-preintro {
+.bd-startup-intro[data-stage=inferno] .bd-preintro{
+ --icon-height:min(46vh,64vw,338px);
  display:grid;place-items:center;position:absolute;inset:0;pointer-events:none;
 }
-.bd-inferno-set{
- position:absolute;inset:0;display:grid;place-items:center;isolation:isolate;overflow:hidden;
- background:
- radial-gradient(ellipse at 18% 83%,#fc481a88,transparent 35%),
- radial-gradient(ellipse at 81% 75%,#ea391b95,transparent 39%),
- radial-gradient(ellipse at 50% 52%,#6b2819,#160d16 55%,#090911);
- animation:bd-inferno-dissolve 720ms cubic-bezier(.42,0,.25,1) calc(var(--bd-preintro-time) - 720ms) both;
+.bd-preintro-icon{
+ display:block;height:var(--icon-height);width:auto;aspect-ratio:314/430;
+ mix-blend-mode:screen;
+ mask-image:radial-gradient(ellipse closest-side,#000 79%,#000b 93%,transparent);
 }
-.bd-inferno-grid {
- position:absolute;inset:45% -40% -50%;transform:perspective(420px) rotateX(56deg);
- background:repeating-linear-gradient(90deg,transparent 0 67px,#41e1dc38 68px 69px),repeating-linear-gradient(0deg,transparent 0 56px,#41e1dc30 57px 58px);
- mask-image:radial-gradient(ellipse,#000 20%,transparent 73%);
+.bd-inferno-meter{
+ position:absolute;top:calc(50% + var(--icon-height) / 2 + clamp(13px,3vh,25px));
+ width:min(52vw,238px);padding:3px;border:1px solid #6f4835;border-radius:4px;
+ background:#11171a;
 }
-.bd-inferno-reticle {
- position:absolute;top:44%;left:50%;width:min(72vw,71vh,540px);aspect-ratio:1;
- transform:translate(-50%,-50%);fill:none;stroke:#50efe691;stroke-width:.7;
- filter:drop-shadow(0 0 6px #49ffed82);
+.bd-inferno-meter progress{
+ display:block;width:100%;height:4px;border:0;border-radius:1px;appearance:none;background:#242a2d;overflow:hidden;
 }
-.bd-preintro-portrait{
- position:absolute;top:44%;left:50%;width:min(84vw,82vh,725px);aspect-ratio:1;
- transform:translate(-50%,-50%);mix-blend-mode:screen;
- mask-image:radial-gradient(closest-side,#000 66%,#000b 82%,transparent 100%);
-}
-.bd-preintro-portrait img {
- display:block;width:100%;height:100%;object-fit:contain;
- animation:bd-poster-ignite 640ms ease-out both;
-}
-.bd-inferno-canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0}
-.bd-preintro[data-gpu=on] .bd-inferno-canvas{opacity:1}
-.bd-inferno-meter {
- position:absolute;bottom:clamp(74px,14vh,136px);width:min(58vw,370px);padding:4px;
- border:1px solid #d179458a;border-radius:4px;background:#110d16b8;
- box-shadow:0 0 21px #ff5b252b,inset 0 0 16px #f0672520;
-}
-.bd-inferno-meter progress {
- display:block;width:100%;height:5px;border:0;border-radius:1px;appearance:none;background:#22161c;overflow:hidden;
-}
-.bd-inferno-meter progress::-webkit-progress-bar{background:#22161c}
-.bd-inferno-meter progress::-webkit-progress-value{background:linear-gradient(90deg,#d9441f,#ffa035 70%,#ffe4ae);box-shadow:0 0 8px #fa8429}
-.bd-inferno-meter progress::-moz-progress-bar{background:linear-gradient(90deg,#d9441f,#ffa035 70%,#ffe4ae);box-shadow:0 0 8px #fa8429}
-.bd-startup-intro[data-stage=inferno] .bd-intro-skip {
- display:grid;place-items:center;width:34px;height:29px;padding:0;
- border-color:#99705b99;color:#e8c1a8;background:#171214a3;
-}
-.bd-startup-intro[data-stage=inferno] .bd-intro-skip:focus-visible {outline-color:#ffc481}
-.bd-startup-intro[data-stage=inferno] .bd-intro-control-label {display:none}
-.bd-startup-intro[data-stage=inferno] .bd-intro-control-icon {
- display:block;margin-left:0;font:500 19px/1 Arial,sans-serif;
-}
-@keyframes bd-inferno-dissolve {from{opacity:1}to{opacity:0}}
-@keyframes bd-poster-ignite {from{opacity:.3;transform:scale(.91)}to{opacity:1;transform:scale(1)}}
+.bd-inferno-meter progress::-webkit-progress-bar{background:#242a2d}
+.bd-inferno-meter progress::-webkit-progress-value{background:linear-gradient(90deg,#c74424,#ffab59)}
+.bd-inferno-meter progress::-moz-progress-bar{background:linear-gradient(90deg,#c74424,#ffab59)}
+@keyframes bd-intro-field-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){
- .bd-startup-intro[data-stage=inferno] :is(.bd-inferno-set,.bd-preintro-portrait img){animation:none}
+ .bd-startup-intro[data-stage=signature] .bd-intro-field{animation:none}
 }

@@ -1,11 +1,11 @@
-import {useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
+import {useLayoutEffect,useRef,useState} from 'react'
 import './startup-intro.css'
 import {InfernoPreIntro} from './InfernoPreIntro'
 
 const PREINTRO_MS=4000, SIGNATURE_MS=2000
 const OPENING_MS=PREINTRO_MS+SIGNATURE_MS
-// Play one file so Safari only has to authorize a single gesture, and the two cues cannot overlap.
-const INTRO_SOUND=import.meta.env.BASE_URL+'intro/bd-trap-signature.mp3'
+// The first four seconds are digital silence. Keeping one file preserves gesture permission for Signature audio.
+const INTRO_SOUND=import.meta.env.BASE_URL+'intro/bd-signature-silent-lead.mp3'
 export const replayStartupIntro=()=>window.dispatchEvent(new Event('bd-replay-startup-intro'))
 
 export function StartupIntro(){
@@ -94,7 +94,7 @@ export function StartupIntro(){
    dismiss()
   }
  },[])
- return <dialog ref={layer} className="bd-startup-intro" style={{'--bd-preintro-time':`${PREINTRO_MS}ms`} as CSSProperties} aria-label="BD Studio opening">
+ return <dialog ref={layer} className="bd-startup-intro" aria-label="BD Studio opening">
   <audio ref={sound} src={INTRO_SOUND} preload="auto" aria-hidden="true"/>
   <div className="bd-intro-field" aria-hidden="true"/>
   <InfernoPreIntro duration={PREINTRO_MS}/>
