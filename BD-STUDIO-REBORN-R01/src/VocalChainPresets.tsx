@@ -34,12 +34,19 @@ export function appendVocalChain(existing:(FXSlot|null)[],chain:VocalChain,lengt
 }
 
 export function VocalChainPresets({slots,onChange,channel}:{slots:(FXSlot|null)[];onChange:(slots:(FXSlot|null)[])=>void;channel:string}){
- const [active,setActive]=useState(0),[message,setMessage]=useState('')
- const chain=vocalChains[active],free=slots.filter(s=>!s).length,enough=free>=chain.slots.length
+ const [active,setActive]=useState(''),[message,setMessage]=useState('')
+ const chain=vocalChains.find(p=>p.name===active),free=slots.filter(s=>!s).length
  return <details className="vocal-chain-panel">
   <summary>VOCAL CHAIN PRESETS</summary>
-  <div className="vocal-chain-picker"><select aria-label="Vocal chain preset" value={active} onChange={e=>{setActive(Number(e.target.value));setMessage('')}}>{vocalChains.map((p,i)=><option value={i} key={p.name}>{p.name}</option>)}</select><button disabled={!enough} onClick={()=>{const next=appendVocalChain(slots,chain);if(next){onChange(next);setMessage(chain.name+' added to '+channel+'.')}}}>Add chain</button></div>
-  <p>{chain.description}</p><p>{enough?(`${chain.slots.length} vacant slots used · existing inserts kept`):(`Need ${chain.slots.length} free insert slots; ${free} available.`)}</p>
+  <div className="vocal-chain-picker"><select aria-label="Vocal chain preset" value={active} onChange={e=>{
+   const selected=vocalChains.find(p=>p.name===e.currentTarget.value)
+   setActive(selected?.name??'');setMessage('')
+   if(!selected)return
+   const next=appendVocalChain(slots,selected)
+   if(!next){setMessage(`Need ${selected.slots.length} free insert slots; ${free} available.`);return}
+   onChange(next);setMessage(selected.name+' added to '+channel+'.')
+  }}><option value="">Choose a vocal chain…</option>{vocalChains.map(p=><option key={p.name}>{p.name}</option>)}</select></div>
+  {chain&&<p>{chain.description}</p>}<p>{free} vacant inserts · choosing a chain leaves existing inserts untouched.</p>
   {message&&<p className="vocal-chain-report" role="status">{message}</p>}
  </details>
 }

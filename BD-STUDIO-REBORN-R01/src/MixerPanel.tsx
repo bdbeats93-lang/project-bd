@@ -97,7 +97,7 @@ export function MixerPanel({engine,channels,mix,onChange,onClose,focusRequest,do
   <button type="button" onClick={()=>{setRenaming(false);setRouteError('')}}>Cancel</button>
   {routeError&&<small role="alert">{routeError}</small>}
  </form>
- const dial=(label:string,key:'low'|'mid'|'high'|'reverb'|'delay',min:number,max:number)=><label className="fxdial" key={key}><span>{label}</span><RotaryInput aria-label={label} min={min} max={max} value={s[key]} onValue={v=>patch(active.id,{[key]:v})} automation={ctl(active.id,key,active.name+" · "+label,min,max)}/><output>{s[key]}{min<0?' dB':'%'}</output></label>;
+ const dial=(label:string,key:'low'|'mid'|'high'|'reverb'|'delay',min:number,max:number)=><label className="fxdial" key={key}><span>{label}</span><RotaryInput aria-label={label} min={min} max={max} resetValue={0} value={s[key]} onValue={v=>patch(active.id,{[key]:v})} automation={ctl(active.id,key,active.name+" · "+label,min,max)}/><output>{s[key]}{min<0?' dB':'%'}</output></label>;
  return <div className={"panel mixer pro-mixer"+(inserts?" mix-edit-view":"")+(expanded?" mixer-maximized":"")} onKeyDown={e=>{
   if(e.key!=='Escape'||e.defaultPrevented||!e.currentTarget.contains(e.target as Node))return
   if(renaming){e.preventDefault();e.stopPropagation();setRenaming(false);return}

@@ -35,9 +35,9 @@ export function InfernoSpatialFX({slot,onChange,engine,channel,index}:PluginProp
   const head=t<=0?0:Math.min(1,t/(.011+value.diffusion*.00066))*Math.exp(Math.log(.001)*t/rt)
   return `${i/48*300},${92-84*head}`
  }).join(' ')
- return <section className="bd-spatial" aria-label="INFERNO Throw and Space">
+ return <section className="bd-spatial inferno-thermal" data-thermal-family="spatial" aria-label="INFERNO Throw and Space">
   <header className="bd-spatial-head">
-   <div><small>BD AUDIO LAB / INFERNO PACK</small><h2>THROW <span>+</span> SPACE</h2><p>STEREO ECHO AND SPECTRAL REVERB</p></div>
+   <div><small className="inferno-thermal-id">BD AUDIO LAB / INFERNO PACK</small><h2>THROW <span>+</span> SPACE</h2><p>STEREO ECHO AND SPECTRAL REVERB</p></div>
    <div className="bd-spatial-head-controls">
     <small>INSERT {String(index+1).padStart(2,'0')} · {channel.toUpperCase()}</small>
     <div><button type="button" aria-label="Mute effect input" aria-pressed={value.killInput} onClick={()=>patch({killInput:!value.killInput})}>MUTE IN</button>

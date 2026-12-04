@@ -35,7 +35,7 @@ function Dial({label,name,min,max,step,value,display,onValue}:{
 }){
  const angle=finite((value-min)/Math.max(1e-9,max-min),0,1)*270
  return <label className="clip-inspector-dial"><span className="clip-inspector-face" style={{'--clip-knob-fill':angle+'deg','--clip-knob-angle':(angle-135)+'deg'} as CSSProperties}>
-  <RotaryInput aria-label={name} aria-valuetext={display} min={min} max={Math.max(min,max)} step={step} value={value} onValue={onValue}/>
+  <RotaryInput aria-label={name} aria-valuetext={display} min={min} max={Math.max(min,max)} step={step} resetValue={name==='Audio clip stretch rate'?1:0} value={value} onValue={onValue}/>
  </span><span>{label}</span><output>{display}</output></label>
 }
 function Card({title,icon,children}:{title:string;icon:ReactNode;children:ReactNode}){

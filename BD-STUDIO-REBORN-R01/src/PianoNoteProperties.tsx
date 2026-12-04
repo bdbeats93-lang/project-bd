@@ -29,7 +29,7 @@ export function PianoNoteProperties({note,steps,close,apply}:{note:Note;steps:nu
     <div className="note-property-dials">{knobs.map(([label,key,min,max,unit,tone])=>{
      const shown=key==='pitch'?formatPitch(value.pitch):key==='pan'&&value.pan===0?'Center':value[key]+unit
      return <div className="note-property-dial" key={key} style={{'--note-knob-color':tone,'--note-knob-angle':(value[key]-min)/(max-min)*270-135+'deg'} as CSSProperties}>
-      <div className="note-property-dial-face"><i aria-hidden="true"/><RotaryInput aria-label={'Note '+label.toLowerCase()} min={min} max={max} value={value[key]} aria-valuetext={shown} onValue={v=>update(key,v)}/></div>
+      <div className="note-property-dial-face"><i aria-hidden="true"/><RotaryInput aria-label={'Note '+label.toLowerCase()} min={min} max={max} resetValue={key==='pan'?0:key==='volume'?100:note[key]} value={value[key]} aria-valuetext={shown} onValue={v=>update(key,v)}/></div>
       <b>{label==='Velocity'?'VEL':label==='Volume'?'VOL':label.toUpperCase()}</b><output>{shown}</output>
      </div>
     })}</div>

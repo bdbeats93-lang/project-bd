@@ -1,0 +1,129 @@
+/* INFERNO · Thermal Series. Scoped to the pack; the host and other effects are untouched. */
+.inferno-thermal{
+ --thermal:#ffab79;--thermal-ink:#f4edf1;--thermal-muted:#acb9c9;--thermal-line:#3e4859;
+ --thermal-screen:#0a111c;--thermal-deck:#131b29;
+ position:relative;isolation:isolate;box-sizing:border-box;min-width:0;
+ color:var(--thermal-ink);border:1px solid #474858;
+ background:radial-gradient(ellipse at 2% -20%,#39262c 0%,transparent 49%),linear-gradient(150deg,#1d2735,#101622 74%);
+}
+.inferno-thermal::before{
+ content:"";height:2px;position:absolute;inset:0 10px auto;
+ background:linear-gradient(90deg,transparent 0%,var(--thermal) 18%,#e8e2f0 22%,var(--thermal) 24%,transparent 74%);opacity:.73;pointer-events:none;
+}
+.inferno-thermal[data-thermal-family=graphic]{--thermal:#81e7d4}
+.inferno-thermal[data-thermal-family=spatial]{--thermal:#cbb6ff}
+.inferno-thermal[data-pack-group=Tone]{--thermal:#ffb584}
+.inferno-thermal[data-pack-group=Dynamics]{--thermal:#f3dc92}
+.inferno-thermal[data-pack-group=Motion]{--thermal:#c5a5ff}
+.inferno-thermal[data-pack-group=Stereo]{--thermal:#82e8dc}
+.inferno-thermal .inferno-thermal-id{
+ display:inline-flex;align-items:center;gap:6px;max-width:100%;
+ font:750 9px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.13em;color:var(--thermal);
+}
+.inferno-thermal .inferno-thermal-id::before{
+ content:"";width:9px;height:12px;flex:none;
+ background:linear-gradient(#fff0d6,var(--thermal) 68%,#704a63);
+ clip-path:polygon(47% 0,100% 58%,85% 85%,51% 100%,15% 82%,0 58%,29% 42%,25% 63%,51% 74%,73% 64%);
+}
+.inferno-thermal .inferno-thermal-id>svg{display:none}
+.inferno-thermal :is(button,input,select):focus-visible,.inferno-thermal .inferno-eq-node:focus-visible{outline:2px solid #f6f7ff;outline-offset:2px}
+.floating-window:has(.inferno-thermal){border-color:#666075;background:#151e2b;box-shadow:0 18px 54px #000b}
+.floating-window:has(.inferno-thermal)>header{
+ background:linear-gradient(100deg,#353141,#232c3d 56%,#192230);border-bottom:1px solid #555063;color:#f6e8ed;
+ font:750 10px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.06em;
+}
+.floating-window:has(.inferno-thermal):not(.floating-max):not(.floating-min){
+ height:auto;max-height:min(820px,calc(100dvh - 135px));width:min(870px,calc(100vw - 120px));
+}
+.floating-window:has(.inferno-thermal[data-thermal-family=module]):not(.floating-max):not(.floating-min){width:min(650px,calc(100vw - 120px))}
+.floating-window:has(.inferno-thermal[data-thermal-family=pitch]):not(.floating-max):not(.floating-min){width:min(1010px,calc(100vw - 120px))}
+@media(max-width:740px){
+ .floating-window:has(.inferno-thermal):not(.floating-max):not(.floating-min){width:calc(100vw - 16px)!important;left:8px!important;top:66px!important;max-height:calc(100dvh - 80px)}
+}
+
+/* The four compact families share meter/dial hardware, each with its own status color. */
+.inferno-thermal.inferno-pack-fx{--pack:var(--thermal);gap:10px;padding:12px;container-type:inline-size}
+.inferno-thermal .inferno-module-head{
+ display:grid;padding:10px 12px!important;grid-template-columns:minmax(0,1fr) max-content;gap:10px;align-items:center;
+ border:1px solid var(--thermal-line);border-radius:4px;
+ background:linear-gradient(120deg,#293141,#1a2333 57%,#151e2c)!important;
+}
+.inferno-thermal .inferno-module-head strong{display:block;color:#f8f6ff;font:820 clamp(22px,6cqw,35px)/1.07 system-ui;letter-spacing:.025em;margin:4px 0}
+.inferno-thermal .inferno-module-head p{font-size:10px;color:var(--thermal-muted);line-height:1.4}
+.inferno-thermal .inferno-module-state{text-align:right;display:grid;justify-items:end;gap:6px;font:700 9px ui-monospace,Menlo,monospace;color:#d4dfeb}
+.inferno-module-state b{color:var(--thermal);letter-spacing:.11em}
+.inferno-module-state small,.inferno-scope-state{border:1px solid #566173;border-radius:2px;padding:3px 4px;color:#b8c2d0}
+.inferno-module-state small[data-active=true],.inferno-scope-state[data-signal=true]{color:var(--thermal);border-color:color-mix(in srgb,var(--thermal),#283244 45%)}
+.inferno-module-state small::before,.inferno-scope-state::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;margin-right:5px;background:currentColor}
+.inferno-thermal .inferno-pack-scope{padding:7px 8px;border-color:#48566a;background:radial-gradient(ellipse at 50% 45%,#132337,#080f19 85%);box-shadow:inset 0 0 14px #0009}
+.inferno-thermal .inferno-pack-scope figcaption,.inferno-thermal .inferno-scope-foot{display:flex;align-items:center;justify-content:space-between;gap:4px;font:750 8px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.08em;padding:3px 1px;color:#b3c4d7}
+.inferno-thermal .inferno-scope-foot output{color:var(--thermal)}
+.inferno-thermal .inferno-pack-scope line{stroke:#33455d;stroke-width:.7;vector-effect:non-scaling-stroke}
+.inferno-thermal .inferno-pack-scope line:nth-last-of-type(3){stroke:#718198}
+.inferno-thermal .inferno-pack-scope polyline{stroke:var(--thermal);stroke-width:1.4;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--thermal),transparent 40%))}
+.inferno-thermal .pack-dial{background:linear-gradient(#202b3a,#141d2b);border-color:#424b5c;gap:4px;box-shadow:inset 0 1px #e5eeff0b}
+.inferno-thermal .pack-dial b{color:#e0e8f4;font-size:9px}
+.inferno-thermal .pack-dial-face{background:conic-gradient(from 225deg,var(--thermal) var(--pack-arc),#455167 0 270deg,transparent 270deg);border-color:#3a4659;box-sizing:border-box}
+.inferno-thermal .pack-dial-face>i{background:radial-gradient(circle at 42% 18%,#616975,#334055 57%,#131c2a);border:1px solid #6c7484}
+.inferno-thermal .pack-dial-face>i::before{background:#fff3de;box-shadow:0 0 5px var(--thermal)}
+
+/* Real frequency response, isolated band response and measured stereo analysis stay separate. */
+.inferno-thermal.inferno-eq-fx{padding:11px;gap:8px}
+.inferno-thermal .inferno-eq-heading{padding:9px 10px;background:linear-gradient(105deg,#303246,#192233 82%);border:1px solid var(--thermal-line);border-radius:4px}
+.inferno-thermal .inferno-eq-heading h2{color:#f6f6fb;font-style:normal;letter-spacing:.055em}
+.inferno-thermal .inferno-eq-heading p{color:#bcc6d8;letter-spacing:.11em}
+.inferno-thermal .inferno-eq-toggles button,.inferno-thermal .inferno-eq-edit button,.inferno-thermal .inferno-eq-edit select{background:#172131;border-color:#4e5e74;color:#e4edf7}
+.inferno-thermal .inferno-eq-toggles button[aria-pressed=true],.inferno-thermal .inferno-eq-edit button[aria-pressed=true]{color:var(--thermal);border-color:#8b736d;background:#332f39}
+.inferno-thermal .inferno-eq-monitor{grid-template-columns:minmax(0,1fr) 49px;gap:6px}
+.inferno-thermal .inferno-eq-display,.inferno-thermal .inferno-eq-meters{background:linear-gradient(#101b2a,#0c131d);border-color:#44566e}
+.inferno-thermal .inferno-eq-legend{color:#c3d1e4;font-size:8px;line-height:1.35}
+.inferno-thermal .inferno-eq-plot{color:#b6cadd;max-height:260px}
+.inferno-thermal .inferno-eq-graph-bg{fill:#0a1422;stroke:#3d5069}
+.inferno-thermal .inferno-eq-grid{stroke:#344860}.inferno-thermal .inferno-eq-zero{stroke:#7d94ad}
+.inferno-thermal .inferno-eq-response{stroke:#a8edff;filter:drop-shadow(0 0 3px #8fcefc77);stroke-width:2}
+.inferno-thermal.inferno-cinder .inferno-eq-response{stroke:#9bffdf}
+.inferno-thermal .inferno-eq-focus-response{fill:none;stroke-width:1.5;stroke-dasharray:3 2;opacity:.85}
+.inferno-thermal .inferno-eq-spectrum{fill:#739cff32;stroke:#9ebcff87}
+.inferno-thermal .inferno-eq-node[data-active=true] .inferno-eq-node-dot{filter:drop-shadow(0 0 4px currentColor)}
+.inferno-thermal .inferno-eq-bands button{background:linear-gradient(#233044,#162130);border-color:#48586d;padding:5px}
+.inferno-thermal .inferno-eq-bands button[aria-pressed=true]{border-color:var(--eq-band);background:#263247}
+.inferno-thermal .inferno-eq-edit,.inferno-thermal .inferno-eq-faders{background:linear-gradient(#1b293c,#141e2e);border-color:#485a70;padding:6px}
+.inferno-thermal .inferno-eq-meters small,.inferno-thermal.inferno-eq-fx footer{color:#b6cadb}
+@container(max-width:500px){
+ .inferno-thermal .inferno-eq-monitor{grid-template-columns:minmax(0,1fr) 40px}
+ .inferno-thermal .inferno-eq-legend{font-size:7px}
+}
+
+/* Spatial banks pair distinct echo and room models within the same graphite chassis. */
+.inferno-thermal.bd-spatial{--bd-spatial-bright:#e1ceff;padding:11px}
+.inferno-thermal .bd-spatial-head{padding:9px 10px;margin-bottom:8px;background:linear-gradient(100deg,#302c44,#1b2537 77%);border:1px solid var(--thermal-line);border-radius:4px}
+.inferno-thermal .bd-spatial-head h2{letter-spacing:.04em}
+.inferno-thermal .bd-spatial-head h2 span,.inferno-thermal .bd-spatial-head p{color:var(--thermal)}
+.inferno-thermal .bd-spatial-engine{--bd-spatial-tint:#5eb6cb;--bd-spatial-bright:#a5f3f0;--bd-spatial-on:#234152;--bd-spatial-screen:#0d1928;background:linear-gradient(#1d2b3c,#111b29);border-color:#4c657a}
+.inferno-thermal .bd-spatial-space{--bd-spatial-tint:#a68bfd;--bd-spatial-bright:#dfcdff;--bd-spatial-on:#403353;--bd-spatial-screen:#19172c;border-color:#645578}
+.inferno-thermal .bd-spatial-display svg{height:56px}
+.inferno-thermal .bd-spatial-fader{background:linear-gradient(#28354a,#161f31 66%,#222d42);border-color:#4e5c72}
+.inferno-thermal .bd-spatial-fader>small,.inferno-thermal .bd-spatial-fader output{font-size:9px}
+.inferno-thermal .bd-spatial-toggles label,.inferno-thermal.bd-spatial footer{color:#bcc8d8}
+
+/* Original skull and tuning telemetry remain; the chart uses its existing pitch samples. */
+.inferno-thermal.inferno-pro{--amber:#ffb482;--ice:#87f0ee;--violet:#c3b9ff;padding:11px}
+.inferno-thermal .inferno-banner{border:1px solid #605268;background:linear-gradient(115deg,#353042,#172234 72%);box-shadow:inset 0 1px #edbcc12f;padding:9px 11px}
+.inferno-thermal .inferno-banner h2{font-style:normal;text-shadow:none;letter-spacing:.055em}
+.inferno-thermal .inferno-card{border-color:#485a70;background:linear-gradient(#202c40,#111b29)}
+.inferno-thermal .inferno-card h3{border-color:#45586f}
+.inferno-thermal .inferno-monitor{background:radial-gradient(ellipse at top,#193847,#101d30 76%);border-color:#4a8594;box-shadow:inset 0 0 15px #101a2d}
+.inferno-thermal .inferno-note b{text-shadow:none}
+.inferno-thermal .inferno-artwork{background:#170d13}
+.inferno-thermal .inferno-artwork img{object-fit:cover;opacity:.88}
+.inferno-thermal .inferno-graph{background:repeating-linear-gradient(90deg,transparent 0 27px,#45628422 27px 28px),linear-gradient(120deg,#101d2e,#121522)}
+.inferno-thermal .inferno-trace line{stroke:#60718d}
+.inferno-thermal .inferno-graphfoot,.inferno-thermal.inferno-pro footer{color:#cdccde}
+@media(max-height:760px){
+ .inferno-thermal.inferno-pack-fx{gap:7px;padding:8px}
+ .inferno-thermal .inferno-module-head{padding:7px 9px!important}
+ .inferno-thermal .inferno-pack-scope svg{height:78px}
+ .inferno-thermal .pack-dial{min-height:76px;padding:5px 3px}
+ .inferno-thermal .inferno-eq-plot{max-height:174px}
+ .inferno-thermal .bd-spatial-display svg{height:46px}
+}

@@ -98,8 +98,7 @@ export function PresetControls({label,capture,match,apply}:{label:string;capture
  return <div className="bd-preset-controls" role="group" aria-label={label+' presets'}>
   <span className="bd-preset-heading"><Bookmark size={12}/>{label}</span>
   <div className="bd-preset-row">
-   <select aria-label={label+' saved preset'} value={active?.id??''} onChange={e=>{setSelected(e.target.value);setStatus('')}}><option value="">Saved presets…</option>{choices.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
-   <button type="button" disabled={!active} onClick={()=>{if(active)setStatus(apply(active)??'Applied preset.')}}>Apply</button>
+   <select aria-label={label+' saved preset'} value={active?.id??''} onChange={e=>{const preset=choices.find(p=>p.id===e.currentTarget.value);const result=preset?(apply(preset)??'Applied preset.'):'';setSelected(result&&preset?preset.id:'');setStatus(result)}}><option value="">Saved presets…</option>{choices.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
    <button type="button" aria-label={'Save '+label+' preset'} aria-expanded={editing} onClick={()=>{setEditing(v=>!v);setStatus('')}}><Save size={12}/> Save</button>
   </div>
   {editing&&<form className="bd-preset-row" onSubmit={e=>{e.preventDefault();save()}}>

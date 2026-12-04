@@ -11,7 +11,7 @@ export function BrowserFactoryEffects({onInsert}:{onInsert:(slot:FXSlot)=>boolea
  const [kind,setKind]=useState<FXKind>('tune')
  return <div className="bd-browser-factory-chooser">
   <select aria-label="Factory effect plugin" value={kind} onChange={e=>setKind(e.target.value as FXKind)}>{factoryEffects.map(key=><option key={key} value={key}>{fxNames[key]}</option>)}</select>
-  <FactoryPresetPicker key={kind} heading={false} label={fxNames[kind]} presets={effectBanks[kind]} action="Add"
+  <FactoryPresetPicker key={kind} heading={false} label={fxNames[kind]} presets={effectBanks[kind]}
    onApply={p=>onInsert(structuredClone(p.slot))?'Added · '+p.name:'No free insert slots.'}/>
  </div>
 }

@@ -30,12 +30,11 @@ with sync_playwright() as pw:
         options=chooser.locator('optgroup option').all_text_contents()
         assert len(set(options))==24
         assert chooser.locator('optgroup').count()>=3
-        chooser.select_option(label=options[13])
-        factory=dialog.locator('.bd-factory-presets')
-        expect(factory.locator('small').last).not_to_contain_text('Choose a preset')
         if i==0:
             button('ACTIVE',dialog).click()
-        factory.get_by_role('button',name='Apply',exact=False).press('Space')
+        chooser.select_option(label=options[13])
+        factory=dialog.locator('.bd-factory-presets')
+        expect(factory.get_by_role('button')).to_have_count(0)
         expect(factory.get_by_role('status')).to_have_text('Loaded · '+options[13])
         if kind=='tune' and environ.get('BD_FACTORY_SCREEN'):
             page.screenshot(path=environ['BD_FACTORY_SCREEN'])
@@ -56,7 +55,6 @@ with sync_playwright() as pw:
     browser_names=presets.locator('optgroup option').all_text_contents()
     assert len(browser_names)==24
     presets.locator('select').select_option(label=browser_names[6])
-    presets.get_by_role('button',name='Add',exact=False).click()
     dialog=page.get_by_role('dialog').filter(visible=True).last
     expect(dialog.locator('.bd-factory-presets optgroup option')).to_have_count(24)
     dialogs=page.get_by_role('dialog').filter(visible=True)
@@ -71,10 +69,19 @@ with sync_playwright() as pw:
     eq_picker=eq.locator('.bd-factory-presets')
     expect(eq_picker.locator('optgroup option')).to_have_count(24)
     eq_picker.locator('select').select_option(label='Lead Pocket')
-    eq_picker.get_by_role('button',name='Apply BD EQ PRO factory preset').click()
     eq_saved=save()
     assert eq_saved['mix']['master']['eq'][0]['type']=='highpass'
     assert eq_saved['mix']['master']['eq'][0]['frequency']==76
+    chain=page.get_by_label('Vocal chain preset',exact=True)
+    page.get_by_text('VOCAL CHAIN PRESETS',exact=True).click()
+    expect(chain).to_have_value('')
+    chain.select_option(label='Close Lead')
+    expect(page.get_by_text('Close Lead added to MASTER.',exact=True)).to_be_visible()
+    expect(slot).to_have_value('deesser')
+    expect(page.get_by_label('Effect slot 3',exact=True)).to_have_value('noiseGate')
+    chain.select_option(label='Wide Ad-libs')
+    expect(page.get_by_text('Need 5 free insert slots; 4 available.',exact=True)).to_be_visible()
+    expect(page.get_by_label('Effect slot 7',exact=True)).to_have_value('')
     assert not errors,errors
     browser.close()
-    print('PASS all factory effect banks in Mixer, keyboard Apply, bypass kept, Browser add in a vacant insert, BD EQ, saved settings and separate user presets.')
+    print('PASS all factory effect banks in Mixer, instant recall, bypass kept, Browser add in a vacant insert, BD EQ, saved settings and separate user presets.')

@@ -5,9 +5,9 @@ import './rotary-control.css'
 
 export const AutomationControls=createContext<(lane:AutomationAddress,value:number)=>void>(()=>{})
 export type RotaryProps=Omit<InputHTMLAttributes<HTMLInputElement>,'onChange'|'value'|'min'|'max'|'step'|'type'> & {
- value:number;min:number;max:number;step?:number;onValue:(value:number)=>void;automation?:AutomationAddress;nativeDrag?:boolean
+ value:number;min:number;max:number;step?:number;onValue:(value:number)=>void;automation?:AutomationAddress;nativeDrag?:boolean;resetValue?:number
 }
-export function RotaryInput({value,min,max,step=1,onValue,automation,nativeDrag=false,...props}:RotaryProps){
+export function RotaryInput({value,min,max,step=1,onValue,automation,nativeDrag=false,resetValue,...props}:RotaryProps){
  const start=useRef<{id:number;x:number;y:number;value:number}|null>(null)
  const [menu,setMenu]=useState<{x:number;y:number}|null>(null), button=useRef<HTMLButtonElement>(null)
  const send=useContext(AutomationControls)
@@ -16,8 +16,13 @@ export function RotaryInput({value,min,max,step=1,onValue,automation,nativeDrag=
  useEffect(()=>()=>{if(start.current){window.dispatchEvent(new Event('bd-rotary-end'));start.current=null}},[])
  return <>
   <input {...props} type="range" min={min} max={max} step={step} value={value}
+   title={resetValue!==undefined ? [props.title,'Double-click to reset'].filter(Boolean).join(' · ') : props.title}
    className={`bd-rotary-input ${props.className??''}`}
    onChange={e=>onValue(+e.currentTarget.value)}
+   onDoubleClick={e=>{
+    if(resetValue!==undefined&&!props.disabled){e.preventDefault();e.stopPropagation();const next=Math.max(min,Math.min(max,resetValue));if(value!==next)onValue(next)}
+    props.onDoubleClick?.(e)
+   }}
    onPointerDown={e=>{if(e.button!==0||props.disabled)return;if(nativeDrag){start.current={id:e.pointerId,x:e.clientX,y:e.clientY,value};window.dispatchEvent(new Event('bd-rotary-start'));return}e.preventDefault();e.currentTarget.focus();start.current={id:e.pointerId,x:e.clientX,y:e.clientY,value};e.currentTarget.setPointerCapture(e.pointerId);window.dispatchEvent(new Event('bd-rotary-start'))}}
    onPointerMove={e=>{const s=start.current;if(nativeDrag||!s||s.id!==e.pointerId)return;const distance=(s.y-e.clientY)+(e.clientX-s.x)*.45;const raw=s.value+distance*(max-min)/(e.shiftKey?940:170);onValue(Math.max(min,Math.min(max,Number((min+Math.round((raw-min)/step)*step).toFixed(6)))))}}
    onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onBlur={e=>{finish();props.onBlur?.(e)}}

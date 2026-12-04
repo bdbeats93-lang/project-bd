@@ -51,13 +51,21 @@ export function noiseReduce(channels:Float32Array<ArrayBuffer>[],sampleRate:numb
    fill(x,at)
    for(let k=0;k<noise.length;k++)noise[k]+=(re[k]*re[k]+im[k]*im[k])/quiet.length
   }
+  // Smooth the rejection over adjacent bins and frames to suppress isolated
+  // musical-noise whistles, while allowing loud voice harmonics through.
+  const instant=new Float64Array(noise.length),smoothed=new Float64Array(noise.length);smoothed.fill(1)
   output.fill(0)
   for(let at=-hop;at<x.length;at+=hop){
    fill(x,at)
    for(let k=0;k<noise.length;k++){
     const power=re[k]*re[k]+im[k]*im[k]
     const sub=strength*2.7*noise[k]/Math.max(power,1e-14)
-    const gain=Math.sqrt(Math.max(minGain*minGain,1-sub))
+    instant[k]=Math.sqrt(Math.max(minGain*minGain,1-sub))
+   }
+   for(let k=0;k<noise.length;k++){
+    const mid=instant[k],near=.16*((instant[k-1]??mid)+(instant[k+1]??mid))+.68*mid
+    const target=Math.max(mid*.92,near)
+    const gain=smoothed[k]+=((target-smoothed[k])*(target<smoothed[k]?.64:.92))
     re[k]*=gain;im[k]*=gain
     if(k>0&&k<size/2){re[size-k]*=gain;im[size-k]*=gain}
    }

@@ -1,3 +1,4 @@
+import type {VocalWaveMetadata} from './VocalWaveEdits'
 import {infernoSpatialTail} from './InfernoSpatial';
 import {notePitchWindow,resolveNoteGlides,type NotePitchEnvelope} from './NoteGlide'
 import {defaultClipMixerDestination,effectiveClipMixerDestination,playlistMixerDestination} from './ClipMixerDestination'
@@ -36,7 +37,7 @@ export type DrumChannel = PitchedSampleSettings & {
   instrumentVoice?: TrapVoiceOverrides
 }
 
-export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;mixerDestination?:string;playbackRate?:number;muted?:boolean;preservePitch?:boolean;sourceBpm?:number;syncTempoBpm?:number;pan?:number;sampleEffects?:ClipSampleEffects;originalVocalBuffer?:AudioBuffer}
+export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;mixerDestination?:string;playbackRate?:number;muted?:boolean;preservePitch?:boolean;sourceBpm?:number;syncTempoBpm?:number;pan?:number;sampleEffects?:ClipSampleEffects;originalVocalBuffer?:AudioBuffer;vocalWave?:VocalWaveMetadata}
 type RackStage={id:string;pattern:string|null;gain:GainNode;pan:StereoPannerNode;output:GainNode;volume:number;balance:number;pannerActive:boolean}
 export class AudioEngine {
  private audioClips:AudioClip[]=[]

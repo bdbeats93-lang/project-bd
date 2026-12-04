@@ -1,0 +1,10 @@
+.treatment-take-editor{min-width:0}
+.treatment-deck .treatment-editable-wave{height:83px;min-height:0;cursor:crosshair;touch-action:none;user-select:none}
+.treatment-editable-wave:focus-visible{outline:2px solid #b2ebce;outline-offset:1px}
+.treatment-deck .take-wave-selection{position:absolute;inset:0 auto 0 0;background:#65d5bf36;border-inline:1px solid #a2fae4;pointer-events:none}
+.take-wave-time,.take-wave-tools,.take-wave-scroll{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.take-wave-time{justify-content:space-between;font:9px ui-monospace,Menlo,monospace;color:#add2c6;margin:4px 0}
+.take-wave-time output{color:#d9ffec}
+.take-wave-tools{margin:3px 0}
+.take-wave-scroll input{min-width:4rem;flex:1}
+.take-wave-tools output{color:#c8f2d6}

@@ -70,6 +70,14 @@ with sync_playwright() as pw:
     p.mouse.move(x,y);p.mouse.down();p.mouse.move(x,y-38,steps=6);p.mouse.up()
     assert float(presence.input_value())>0 and clock.get_attribute('data-session')==identity
     assert treatment.get_by_role('img',name='Compression transfer model',exact=True).count()==1
+    rack=treatment.get_by_label('Vocal restoration effects',exact=True)
+    assert rack.locator('.vocal-extra-module').count()==6
+    hum=rack.get_by_role('button',name='50 Hz',exact=True)
+    hum.click()
+    assert hum.get_attribute('aria-pressed')=='true' and clock.get_attribute('data-session')==identity
+    warmth=rack.get_by_role('slider',name='Warmth amount',exact=True)
+    warmth.press('End')
+    assert warmth.input_value()=='100' and clock.get_attribute('data-session')==identity
     if os.getenv('BD_TEST_SCREENSHOT'):p.screenshot(path=os.environ['BD_TEST_SCREENSHOT'])
     chooser.select_option('untouched')
     assert btn('Stop audition').is_disabled()

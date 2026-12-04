@@ -42,7 +42,10 @@ export function InfernoEqFX({kind,slot,onChange,engine,channel,index}:PluginProp
  const pointer=useRef<{id:number;band:number}|null>(null)
  const setter=useRef(onChange),latestSlot=useRef(slot),latestBands=useRef(bands)
  setter.current=onChange;latestSlot.current=slot;latestBands.current=bands
+ const defaultBands=useMemo(()=>normalizeInfernoEq(kind),[kind])
  const response=useMemo(()=>slot.enabled?engine.eqResponse(channel,infernoEqResponseBands(bands)):Array(180).fill(0) as number[],[engine,channel,bands,slot.enabled])
+ const focusedResponse=useMemo(()=>!graphic&&slot.enabled&&current.enabled
+  ?engine.eqResponse(channel,infernoEqResponseBands([current])):null,[engine,channel,current,graphic,slot.enabled])
  useEffect(()=>{
   const tick=()=>setLive(engine.slotInfernoEq(channel,index))
   tick();const timer=window.setInterval(tick,85)
@@ -75,13 +78,13 @@ export function InfernoEqFX({kind,slot,onChange,engine,channel,index}:PluginProp
  const param=(key:'frequency'|'gain'|'q',label:string,min:number,max:number,step:number,fmt:(v:number)=>string,disabled=false)=><label className="inferno-eq-rotary">
   <span>{label}</span>
   <FxRotary aria-label={`Band ${active+1} ${label}`} aria-valuetext={fmt(current[key])} min={min} max={max} step={step} value={current[key]} disabled={disabled}
-   onValue={v=>edit(active,{[key]:v})} automation={disabled?undefined:automation(active,key,min,max,step)}>
+   onValue={v=>edit(active,{[key]:v})} onDoubleClick={()=>edit(active,{[key]:defaultBands[active][key]})} automation={disabled?undefined:automation(active,key,min,max,step)}>
    <i aria-hidden="true" style={{'--eq-turn':`${(current[key]-min)/(max-min)*270-135}deg`,'--eq-fill':`${(current[key]-min)/(max-min)*270}deg`} as CSSProperties}/>
   </FxRotary><output>{disabled?'—':fmt(current[key])}</output>
  </label>
- return <section aria-label={`INFERNO ${label} plugin`} className={`inferno-eq-fx ${graphic?'inferno-cinder':'inferno-ember'}`}>
+ return <section aria-label={`INFERNO ${label} plugin`} className={`inferno-eq-fx inferno-thermal ${graphic?'inferno-cinder':'inferno-ember'}`} data-thermal-family={graphic?'graphic':'parametric'}>
   <header className="inferno-eq-heading">
-   <div><small><Flame size={13} aria-hidden="true"/> BD AUDIO LAB / INFERNO PACK</small><h2>{label}</h2><p>{graphic?'15-BAND GRAPHIC EQUALIZER':'8-BAND PARAMETRIC EQUALIZER'}</p></div>
+   <div><small className="inferno-thermal-id"><Flame size={13} aria-hidden="true"/> BD AUDIO LAB / INFERNO PACK</small><h2>{label}</h2><p>{graphic?'15-BAND GRAPHIC EQUALIZER':'8-BAND PARAMETRIC EQUALIZER'}</p></div>
    <div className="inferno-eq-toggles">
     <button type="button" aria-pressed={analysis} onClick={()=>setAnalysis(v=>!v)}><Activity size={13}/> Spectrum</button>
     <button type="button" aria-pressed={slot.enabled} onClick={()=>onChange({...slot,enabled:!slot.enabled})}>{slot.enabled?'ACTIVE':'BYPASS'}</button>
@@ -97,6 +100,7 @@ export function InfernoEqFX({kind,slot,onChange,engine,channel,index}:PluginProp
      {hzMarks.map(h=><g key={h}><path className="inferno-eq-grid" d={`M${x(h)} ${plot.top} V${plot.bottom}`}/><text x={x(h)} y={199} textAnchor={h===20?'start':h===20000?'end':'middle'}>{fmtHz(h)}</text></g>)}
      {labelTicks.map(db=><g key={db}><path className={db===0?'inferno-eq-zero':'inferno-eq-grid'} d={`M${plot.left} ${y(db)} H${plot.right}`}/><text x={28} y={y(db)+3} textAnchor="end">{db>0?'+'+db:db}</text></g>)}
      {trace&&<path className="inferno-eq-spectrum" d={`${trace} L${plot.right} ${plot.bottom} H${plot.left}Z`}/>}
+     {focusedResponse&&<path aria-hidden="true" className="inferno-eq-focus-response" d={points(focusedResponse,y)} style={{stroke:activeHue}}/>}
      <path className="inferno-eq-response" data-eq-response={kind} d={points(response,y)}/>
      {!graphic&&bands.map((band,i)=>{
       const hasGain=isInfernoGainType(band.type),cx=x(band.frequency),cy=y(hasGain?band.gain:0)
