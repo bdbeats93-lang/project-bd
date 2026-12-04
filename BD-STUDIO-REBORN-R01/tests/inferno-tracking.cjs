@@ -4,13 +4,13 @@ const path=require('node:path')
 const vm=require('node:vm')
 const {performance}=require('node:perf_hooks')
 const source=fs.readFileSync(path.resolve(__dirname,'../src/audio/InfernoProcessor.js'),'utf8')
-function processAudio(rate,shape,tune={}){
+function processAudio(rate,shape,tune={},seconds=1.35,atBlock){
  let Processor
  const messages=[]
  class WorkletBase{constructor(){this.port={postMessage:message=>messages.push(message)}}}
  vm.runInNewContext(source,{sampleRate:rate,AudioWorkletProcessor:WorkletBase,registerProcessor:(_id,ctor)=>{Processor=ctor}})
  const settings={key:0,scale:'chromatic',notes:4095,amount:100,retune:0,humanize:0,vibrato:0,flex:0,reference:440,fine:0,range:'wide',...tune}
- const p=new Processor({processorOptions:settings}),length=Math.ceil(rate*1.35/128)*128
+ const p=new Processor({processorOptions:settings}),length=Math.ceil(rate*seconds/128)*128
  const left=new Float32Array(length),right=new Float32Array(length),dryL=new Float32Array(length),dryR=new Float32Array(length)
  const params=Object.fromEntries(Processor.parameterDescriptors.map(({name})=>[name,[settings[name]]]))
  const t0=performance.now()
@@ -24,7 +24,7 @@ function processAudio(rate,shape,tune={}){
   dryL[i]=voice+(noise??0)*(rand/2147483648)
   dryR[i]=dryL[i]*(ratio??1)
  }
- for(let at=0;at<length;at+=128)p.process([[dryL.subarray(at,at+128),dryR.subarray(at,at+128)]],[[left.subarray(at,at+128),right.subarray(at,at+128)]],params)
+ for(let at=0;at<length;at+=128){atBlock?.(p,at/rate,messages);p.process([[dryL.subarray(at,at+128),dryR.subarray(at,at+128)]],[[left.subarray(at,at+128),right.subarray(at,at+128)]],params)}
  return {p,messages,left,right,dryL,dryR,timing:performance.now()-t0}
 }
 function rms(a){return Math.sqrt(a.reduce((sum,x)=>sum+x*x,0)/a.length)}
@@ -69,5 +69,35 @@ const tooHigh=processAudio(rate,()=>[2600,.11],{range:'high'})
 assert.ok(tooHigh.messages.every(x=>x===null),'Out-of-range high pitch must not track a lower octave')
 const silent=processAudio(rate,()=>[120,0])
 assert.ok(silent.messages.every(x=>x===null)&&silent.left.every(x=>x===0),'Silence is silent')
+
+const melody=(t,root,pattern)=>{
+ const i=Math.floor(t/.245)
+ const pitch=pattern[i%pattern.length]+root+((i%3)-1)*.19
+ return [hz(pitch),t%.245>.221?0:.14,[[2,.22],[3,.12]]]
+}
+const major=[0,7,0,4,2,5,11,7,9,5,4,2,0,0]
+const minor=[0,7,0,3,2,5,10,7,8,5,3,2,0,0]
+const locked=x=>x.messages.find(m=>m?.kind==='autoKey'&&m.state==='locked')
+const autoMajor=processAudio(rate,t=>t<7?melody(t,63,major):[hz(64.22),.15],{autoKey:true,notes:0},8.3)
+assert.equal(locked(autoMajor)?.key,3,JSON.stringify(locked(autoMajor)))
+assert.equal(locked(autoMajor)?.scale,'major')
+const lead=autoMajor.messages.find(m=>m?.input)
+assert.equal(Math.round(lead.input),Math.round(lead.target),'While learning, tune to chromatic nearest pitch.')
+near(estimate(autoMajor.left,rate,7.63,8.2),hz(65),1,'Off-scale E4 must be tuned up to F4 in Eb Major.')
+const autoMinor=processAudio(rate,t=>melody(t,64,minor),{autoKey:true},7.4)
+assert.equal(locked(autoMinor)?.key,4,JSON.stringify(locked(autoMinor)))
+assert.equal(locked(autoMinor)?.scale,'minor')
+const uncertain=processAudio(rate,t=>[hz(61+((Math.floor(t/.5)%2)?3:.27)),.16],{autoKey:true},5)
+assert.equal(locked(uncertain),undefined,'Two notes are not enough evidence of a key.')
+assert.ok(uncertain.messages.some(m=>m?.target===61),'Learning still corrects to the chromatic pitch.')
+const chromatic=processAudio(rate,t=>[hz(60+(Math.floor(t/.245)%12)),.14],{autoKey:true},7.4)
+assert.equal(locked(chromatic),undefined,'Chromatic input does not lock to a scale.')
+let reset=false
+const switchKey=processAudio(rate,t=>t<6?melody(t,63,major):melody(t-6,64,minor),{autoKey:true},13,(p,t)=>{
+ if(t>=6&&!reset){reset=true;p.port.onmessage({data:{kind:'resetAutoKey'}})}
+})
+const keyStates=switchKey.messages.filter(m=>m?.kind==='autoKey')
+assert.deepEqual(keyStates.map(m=>[m.state,m.key,m.scale]),[['locked',3,'major'],['learning',null,null],['locked',4,'minor']])
+console.log('PASS automatic E♭ major and E minor, corrected off-scale PCM, sparse/chromatic fallback, manual relearn')
 console.log(results.join('\n'))
 console.log('PASS harmonics without octave jump; stereo; quiet phrase; silence/unvoiced; re-entry; sample-exact bypass')

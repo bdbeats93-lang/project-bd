@@ -1,3 +1,4 @@
+import {AudioLines} from 'lucide-react'
 import {useEffect,useState,type CSSProperties} from 'react'
 import {infernoDelay,infernoSpatialSettings,type InfernoSpatialSettings} from './audio/InfernoSpatial'
 import type {PluginProps} from './InfernoFX'
@@ -35,9 +36,10 @@ export function InfernoSpatialFX({slot,onChange,engine,channel,index}:PluginProp
   const head=t<=0?0:Math.min(1,t/(.011+value.diffusion*.00066))*Math.exp(Math.log(.001)*t/rt)
   return `${i/48*300},${92-84*head}`
  }).join(' ')
- return <section className="bd-spatial inferno-thermal" data-thermal-family="spatial" aria-label="INFERNO Throw and Space">
-  <header className="bd-spatial-head">
-   <div><small className="inferno-thermal-id">BD AUDIO LAB / INFERNO PACK</small><h2>THROW <span>+</span> SPACE</h2><p>STEREO ECHO AND SPECTRAL REVERB</p></div>
+ return <section className="bd-spatial inferno-thermal inferno-machine inferno-machine-spatial" data-thermal-family="spatial" aria-label="INFERNO Throw and Space">
+  <header className="machine-mast bd-spatial-head">
+   <div className="machine-id"><AudioLines size={17} aria-hidden="true"/><div><small>INFERNO / SPATIAL PROCESSOR</small><h2>THROW <span>+</span> SPACE</h2></div></div>
+   <div className="machine-route"><span>INPUT</span><i/><span>THROW</span><i/><span>SPACE</span><i/><span>OUT</span></div>
    <div className="bd-spatial-head-controls">
     <small>INSERT {String(index+1).padStart(2,'0')} · {channel.toUpperCase()}</small>
     <div><button type="button" aria-label="Mute effect input" aria-pressed={value.killInput} onClick={()=>patch({killInput:!value.killInput})}>MUTE IN</button>

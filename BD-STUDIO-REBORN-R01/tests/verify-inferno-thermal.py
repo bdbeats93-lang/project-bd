@@ -31,11 +31,19 @@ with sync_playwright() as pw:
         editor=open_editor(entry['id'])
         surface=editor.locator('.inferno-thermal')
         assert surface.get_attribute('data-pack-group')==entry['group']
+        assert surface.locator('.machine-route').count()==1
+        assert surface.locator('.machine-module-controls .pack-dial').count()>=2
         assert editor.get_by_role('img',name='Live channel waveform',exact=True).count()==1
         dial=editor.get_by_role('slider',name=entry['control'],exact=True)
         dial.press('End')
         dial.dblclick()
         assert abs(float(dial.input_value())-entry['initial'])<.0001,entry
+        if entry['id']=='infernoToneExpander':
+            curve=editor.locator('.expander-curve')
+            old=curve.get_attribute('d')
+            editor.get_by_role('slider',name='Threshold',exact=True).press('ArrowRight')
+            assert curve.get_attribute('d')!=old
+            capture('downward-expander')
         if entry['group'] not in seen_groups:
             editor.get_by_role('button',name='Test signal',exact=True).click()
             editor.locator('.inferno-scope-state[data-signal="true"]').wait_for()
@@ -45,7 +53,7 @@ with sync_playwright() as pw:
         # Audition is shared across inserts; stop an active signal before moving to the next module.
         stop=p.get_by_role('button',name='Stop preview',exact=True)
         if stop.count() and stop.first.is_visible():stop.first.click()
-    p.set_viewport_size({'width':1400,'height':910})
+    p.set_viewport_size({'width':1052,'height':974})
     for id in ['infernoEq','infernoGraphic','infernoSpatial','tune']:
         editor=open_editor(id)
         if id=='infernoEq':
@@ -81,6 +89,9 @@ with sync_playwright() as pw:
             amount.press('End');amount.dblclick()
             assert amount.input_value()=='50'
             assert editor.get_by_role('img',name='Live pitch graph: input, target and estimated correction',exact=True).count()==1
+            assert editor.get_by_role('img',name='Pitch deviation marker and tracking confidence ring',exact=True).count()==1
+            editor.get_by_role('button',name='▶ TEST SIGNAL',exact=True).click()
+            p.wait_for_function("document.querySelector('[data-pitch-target]')?.textContent!=='—'")
             capture('tuner')
         close(editor)
     assert len(records)==18 and seen_groups=={'Tone','Dynamics','Motion','Stereo'}

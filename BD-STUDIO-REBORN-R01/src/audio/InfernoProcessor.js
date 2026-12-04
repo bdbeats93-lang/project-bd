@@ -1,3 +1,12 @@
+// The key learner consumes raw, confident note centers, never the corrected audio.
+// Relative keys share a scale mask; a separate tonic test avoids guessing between them.
+const noteClass=n=>(n%12+12)%12
+const ALL_NOTES=4095
+const keyProfiles={major:[1.25,0,.40,0,.73,.60,0,1.00,0,.50,0,.28],minor:[1.25,0,.40,.73,0,.60,0,1.00,.38,0,.43,0]}
+const keyCandidates=Object.entries(keyProfiles).flatMap(([scale,profile])=>Array.from({length:12},(_,key)=>{
+ const mask=profile.reduce((m,w,i)=>w?m|1<<noteClass(i+key):m,0)
+ return {scale,profile,key,mask}
+}))
 // Pitch tracking on a decimated stereo-aware guide; linked, period-synchronous stereo resynthesis.
 // A fixed alignment delay lets unvoiced consonants crossfade to unprocessed audio without a timing jump.
 class InfernoProcessor extends AudioWorkletProcessor {
@@ -22,7 +31,66 @@ class InfernoProcessor extends AudioWorkletProcessor {
   this.wet=0;this.shift=0;this.goal=0;this.period=sampleRate/200;this.nextPeriod=this.period;this.valid=false
   this.center=null;this.target=null;this.held=0;this.frame=0;this.lost=0;this.dcL=0;this.dcR=0;this.previousLag=0;this.confidence=0
   this.settings=options.processorOptions??{key:0,scale:'major',notes:2741,amount:50,retune:40,humanize:40,vibrato:65,flex:8,reference:440,fine:0,range:'wide'}
-  this.port.onmessage=({data})=>{this.settings=data}
+  this.autoRevision=0
+  this.autoVotes=new Float64Array(12);this.autoCadences=new Float64Array(12)
+  this.resetKey(false)
+  this.port.onmessage=({data})=>{
+   if(data?.kind==='resetAutoKey'){if(this.settings.autoKey){this.autoRevision=data.revision??this.autoRevision;this.resetKey()}return}
+   const previous=this.settings
+   this.settings=data
+   this.autoRevision=data.autoRevision??this.autoRevision
+   if(!!previous.autoKey!==!!data.autoKey||data.autoKey&&Math.abs(previous.reference-data.reference)>5)this.resetKey(!!data.autoKey)
+  }
+ }
+ resetKey(publish=true){
+  this.autoVotes.fill(0);this.autoCadences.fill(0);this.autoMask=ALL_NOTES
+  this.autoFrames=0;this.autoRun=0;this.autoLast=null;this.autoTail=null;this.autoGap=0
+  this.autoCandidate=null;this.autoChecks=0;this.autoLock=null;this.autoMotion=0;this.autoPreviousMidi=null
+  if(publish)this.port.postMessage({kind:'autoKey',revision:this.autoRevision,state:'learning',key:null,scale:null,notes:ALL_NOTES,confidence:0})
+ }
+ learnKey(midi,confidence){
+  if(this.autoLock)return
+  if(midi===null||confidence<.86){
+   this.autoLast=null;this.autoRun=0
+   if(++this.autoGap===16&&this.autoTail!==null){this.autoCadences[this.autoTail]+=1;this.autoTail=null}
+   return
+  }
+  this.autoGap=0
+  const nearest=Math.round(midi),pitch=noteClass(nearest),deviation=Math.abs(midi-nearest)
+  if(pitch!==this.autoLast){this.autoLast=pitch;this.autoRun=0}
+  if(++this.autoRun<6||deviation>.475)return
+  this.autoTail=pitch
+  if(this.autoRun>48&&this.autoRun%4!==0)return // One held note cannot dominate a long phrase.
+  const votes=this.autoVotes,cadences=this.autoCadences
+  if(++this.autoFrames%24===0&&this.autoFrames>650){for(let i=0;i<12;i++){votes[i]*=.96;cadences[i]*=.96}}
+  votes[pitch]+=(.75+.25*confidence)*(1-deviation*.72)
+  if(this.autoFrames<145||this.autoFrames%24!==0)return
+  let sum=0,count=0
+  for(let i=0;i<12;i++){sum+=votes[i];if(votes[i]>3.2)count++}
+  if(count<5)return
+  // Coverage dominates. The weighted scale degrees only rank fitting masks
+  // and identify tonic vs. relative mode using sustained and phrase-final notes.
+  const ranked=keyCandidates.map(k=>{
+   let count=0,character=0
+   for(let i=0;i<12;i++){
+    const degree=noteClass(i-k.key)
+    if(k.mask&(1<<i))count+=votes[i]
+    character+=votes[i]*k.profile[degree]
+   }
+   const fit=count/sum
+   return {...k,fit,score:fit+character/sum*.33+Math.min(.11,cadences[k.key]*.025)}
+  }).sort((a,b)=>b.score-a.score)
+  const leader=ranked[0],alternative=ranked.find(k=>k.mask!==leader.mask),relative=ranked.find(k=>k.mask===leader.mask&&k.key!==leader.key)
+  const maskGap=leader.score-alternative.score,tonicGap=leader.score-relative.score
+  const confident=leader.fit>=.92&&maskGap>.032&&tonicGap>.026&&votes[leader.key]>sum*.115
+  if(!confident){this.autoCandidate=null;this.autoChecks=0;return}
+  const signature=leader.key+leader.scale
+  if(signature!==this.autoCandidate){this.autoCandidate=signature;this.autoChecks=0}
+  if(++this.autoChecks<3)return
+  this.autoMask=leader.mask
+  this.autoLock={kind:'autoKey',revision:this.autoRevision,state:'locked',key:leader.key,scale:leader.scale,notes:leader.mask,
+   confidence:Math.min(.99,leader.fit*(.73+Math.min(.25,maskGap+tonicGap)))}
+  this.port.postMessage(this.autoLock)
  }
  analyze(){
   const s=this.settings,lft=this.guideLeft,rgt=this.guideRight,mask=lft.length-1,span=this.window
@@ -102,25 +170,36 @@ class InfernoProcessor extends AudioWorkletProcessor {
    this.lost=0;this.previousLag=position;this.confidence=confidence
    this.nextPeriod=position*this.factor
    const midi=69+12*Math.log2(this.rate/position/s.reference)
+   if(s.autoKey){
+    this.learnKey(midi,confidence)
+    // Let fast note changes, glides and the front of a syllable emerge
+    // naturally; apply full user strength once the tracked note settles.
+    const delta=this.autoPreviousMidi===null?0:Math.abs(this.autoPreviousMidi-midi)
+    this.autoMotion=.68*this.autoMotion+.32*delta
+    this.autoPreviousMidi=midi
+   }
+   const notes=s.autoKey?this.autoMask:s.notes
    const jump=this.center===null||Math.abs(this.center-midi)>.82
    this.center=jump?midi:.88*this.center+.12*midi
    let note=null,distance=Infinity
    for(let n=Math.floor(this.center)-12;n<=Math.ceil(this.center)+12;n++){
-    if(!(s.notes&(1<<((n%12+12)%12))))continue
+    if(!(notes&(1<<noteClass(n))))continue
     const d=Math.abs(n+s.fine/100-this.center)
     if(d<distance){distance=d;note=n}
    }
-   if(note!==null&&this.target!==null&&note!==this.target&&(s.notes&(1<<((this.target%12+12)%12)))&&Math.abs(this.center-this.target-s.fine/100)<distance+.16)note=this.target
+   if(note!==null&&this.target!==null&&note!==this.target&&(notes&(1<<noteClass(this.target)))&&Math.abs(this.center-this.target-s.fine/100)<distance+.16)note=this.target
    this.held=note===this.target&&!jump?this.held+1:0;this.target=note
    if(note!==null){
     const deviation=note+s.fine/100-(midi+(this.center-midi)*s.vibrato/100)
     const flex=s.flex/100
     const relaxed=1-s.humanize/100*.78*Math.min(1,this.held/45)
-    this.goal=Math.sign(deviation)*Math.max(0,Math.abs(deviation)-flex)*s.amount/100*relaxed
+    const natural=s.autoKey?1-Math.min(.62,Math.max(0,(this.autoMotion-.06)*.58)):1
+    this.goal=Math.sign(deviation)*Math.max(0,Math.abs(deviation)-flex)*s.amount/100*relaxed*natural
     this.valid=s.amount>0
     readout={input:midi,target:note+s.fine/100,correction:this.shift,confidence,position:this.samples/sampleRate}
    }else{this.goal=0;this.valid=false}
   }else{
+   if(s.autoKey){this.learnKey(null,0);this.autoPreviousMidi=null;this.autoMotion*=.75}
    this.valid=false
    if(++this.lost>=2){this.goal=0;this.center=null;this.target=null;this.held=0;this.previousLag=0}
   }
@@ -161,7 +240,7 @@ class InfernoProcessor extends AudioWorkletProcessor {
     const a=this.rings[c]??this.rings[0],dry=a[base&mask]
     const b=a[j&mask],d=a[k&mask]
     const shifted=(b+(a[(j+1)&mask]-b)*u)*w+(d+(a[(k+1)&mask]-d)*v)*(1-w)
-    out[c][i]=this.settings.amount===0||!this.settings.notes?(c===0?l:r):dry+(shifted-dry)*this.wet
+    out[c][i]=this.settings.amount===0||!this.settings.autoKey&&!this.settings.notes?(c===0?l:r):dry+(shifted-dry)*this.wet
    }
    this.write=(this.write+1)&mask
   }

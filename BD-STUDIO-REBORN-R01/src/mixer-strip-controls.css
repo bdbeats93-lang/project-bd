@@ -34,3 +34,6 @@
 }
 .signature-workspace .mixer-dock > .mixer-maximized.mix-edit-view .fx-rack{border-left:0;padding:8px clamp(8px,2vw,24px)}
 .signature-workspace .mixer-dock > .mixer-maximized.mix-edit-view .fx-rack > *{width:min(100%,760px);justify-self:start;box-sizing:border-box}
+.fx-slot[data-slot-selected=true]{outline:1px solid #79ddbb;outline-offset:-1px}
+.mixer-slot-select{font:650 9px ui-monospace,Menlo,monospace;min-width:24px;padding:3px;color:#c5e0dc;cursor:pointer;background:#152b2d;border:1px solid #3d6864;border-radius:4px}
+.mixer-slot-select[aria-pressed=true]{color:#e5fff2;background:#255749}

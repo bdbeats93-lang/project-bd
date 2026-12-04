@@ -1,0 +1,30 @@
+import type {BDVintageRoomSettings} from '../audio/BDVintageRoom'
+const patch=(name:string,category:string,description:string,amount:number,bdVintageRoom:Partial<BDVintageRoomSettings>)=>({
+ name,category,description,slot:{kind:'bdVintageRoom' as const,enabled:true,amount,bdVintageRoom},
+})
+export const bdVintageRoomBank=[
+ patch('Copper Hall','Halls','Warm floor with slow dense reflections.',29,{mode:'hall',color:'warm',decay:3.34,bassMult:1.26,early:81}),
+ patch('Midnight Arcade','Halls','Bright, slightly moving concert hall.',33,{mode:'hall',color:'classic',decay:3.8,depth:32,highCut:10800}),
+ patch('Aurora Hall','Halls','Clear high decay and a spacious stage.',28,{mode:'hall',color:'clear',decay:4.7,preDelay:42,bassMult:.89,highShelf:-5}),
+ patch('Soft Balcony','Halls','Midrange theater with a quiet top.',25,{mode:'hall',color:'warm',size:127,decay:2.63,highCut:5900}),
+ patch('Distant Lights','Halls','Late onset leaves the source in front.',26,{mode:'hall',color:'classic',preDelay:67,attack:77,decay:3.81,lowCut:150}),
+ patch('Amber Theater','Halls','Wide, dark film-score reflections.',36,{mode:'hall',color:'warm',size:155,decay:5.1,bassMult:1.51}),
+ patch('Cobalt Plate','Plates','Open bright plate for lead vocals.',22,{mode:'plate',color:'clear',decay:1.97,preDelay:26,highShelf:-3}),
+ patch('R&B Tines','Plates','Smooth electric-key plate with subtle movement.',26,{mode:'plate',color:'classic',decay:2.15,rate:.91,depth:55,highCut:7100}),
+ patch('Satin Snare','Plates','Short plate with brighter early reflections.',24,{mode:'plate',color:'clear',size:74,decay:.89,preDelay:12,early:92}),
+ patch('Old Ribbon','Plates','A dark short plate with softened high band.',19,{mode:'plate',color:'warm',decay:1.16,highShelf:-19,depth:18,lowCut:90}),
+ patch('Ivory Plate','Plates','Clear long plate for piano and sparse beats.',32,{mode:'plate',color:'clear',decay:3.28,preDelay:34,late:99,bassMult:.66}),
+ patch('Red Plate','Plates','Vintage plate with stronger low resonance.',31,{mode:'plate',color:'warm',decay:2.7,bassMult:1.34,bassFreq:490}),
+ patch('Wood Booth','Rooms & Chambers','Small mellow vocal space.',15,{mode:'room',color:'warm',decay:.58,size:62,preDelay:5,depth:12,highCut:6500}),
+ patch('Slate Room','Rooms & Chambers','Dry-feeling focused drum reflections.',17,{mode:'room',color:'classic',decay:.67,size:59,preDelay:7,early:37,late:72}),
+ patch('Porcelain Chamber','Rooms & Chambers','Lively early wall reflections.',26,{mode:'chamber',color:'clear',decay:1.19,attack:26,early:58}),
+ patch('Studio B','Rooms & Chambers','Neutral small studio with a firm tail.',19,{mode:'room',color:'clear',decay:.92,size:88,depth:17,lowCut:125}),
+ patch('Dust Chamber','Rooms & Chambers','Low-passed midrange with long softer reflections.',27,{mode:'chamber',color:'warm',decay:2.39,size:121,late:92,highCut:5600}),
+ patch('Marble Stairwell','Rooms & Chambers','Lively, spacious chamber with scatter.',30,{mode:'chamber',color:'classic',decay:2.75,preDelay:37,early:82,lowCut:80}),
+ patch('Violet Bloom','Atmospheres','Slow build with wide modulated fade.',57,{mode:'bloom',color:'classic',decay:5.39,attack:93,late:98,depth:74}),
+ patch('Soft Gravity','Atmospheres','A long dark swell with gentle movement.',42,{mode:'bloom',color:'warm',decay:6.7,size:157,rate:.29,depth:66,highCut:4400}),
+ patch('Halo Return','Atmospheres','All-wet return patch for a parallel send.',100,{mode:'hall',color:'clear',decay:3.74,preDelay:29,lowCut:145,bassMult:.77}),
+ patch('Spectral Orbit','Atmospheres','Bright, gently moving background ambience.',56,{mode:'bloom',color:'clear',decay:5.2,attack:92,rate:.72,depth:83}),
+ patch('Ghost Corridor','Atmospheres','Faint reflections and a breathy late decay.',48,{mode:'chamber',color:'warm',decay:4.88,early:34,late:96,rate:1.37,depth:48}),
+ patch('Blue Hour','Atmospheres','Balanced long wash with an open upper layer.',39,{mode:'bloom',color:'classic',decay:5.9,size:138,highShelf:-8,lowCut:125,rate:.42}),
+] as const

@@ -1,0 +1,12 @@
+.browser .library-plugin-item[draggable="true"]{cursor:grab}
+.browser .library-plugin-item[draggable="true"]:active{cursor:grabbing}
+.pro-mixer [data-fx-drop-hover="ready"]{outline:2px solid #6affb7;outline-offset:-2px;background-color:#174838}
+.pro-mixer [data-fx-drop-hover="blocked"]{outline:2px dashed #ff9469;outline-offset:-2px}
+.pro-mixer .mixer-fx-drop-notice{
+ position:fixed;z-index:300;inset:auto 16px 31px auto;
+ max-width:min(360px,calc(100vw - 32px));padding:6px 9px;border:1px solid #4e9776;
+ border-radius:4px;background:#102921;color:#dcffeb;font-size:12px;line-height:1.35;
+ pointer-events:none;box-shadow:0 5px 18px #0008
+}
+/* Native selects and faders may otherwise capture the pointer during an FX drop. */
+html[data-bd-native-fx-drag] .pro-mixer [data-fx-drop]>*{pointer-events:none}

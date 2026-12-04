@@ -6,7 +6,7 @@ type Graph=Record<string,MixerRoutes>
 const isId=(id:unknown):id is string=>typeof id==='string'&&id.length>0&&id.length<=180&&id!=='__proto__'&&id!=='prototype'&&id!=='constructor'
 const builtIns=['master','keys','vocals','vocal-0','vocal-1','vocal-2','vocal-3']
 export function isMixerInsert(id:string,settings?:StripSettings){
- return /^bus-[\w-]{1,120}$/.test(id)&&typeof settings?.busName==='string'&&!!settings.busName.trim()
+ return /^bus-[\w-]{1,120}$/.test(id)&&!!settings&&typeof settings==='object'&&!Array.isArray(settings)
 }
 export const MAX_MIXER_INSERTS=32
 export function customMixerIds(strips:Strips){

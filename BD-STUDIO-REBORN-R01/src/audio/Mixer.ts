@@ -1,3 +1,7 @@
+import {createBDGraphic,type BDGraphicSettings,type BDGraphicTelemetry} from './BDGraphic'
+import {createBDProFilter,bdProFilterControls,type BDProFilterSettings,type BDProFilterReadout} from './BDProFilter'
+import {createBDVintageRoom,vintageDepthSeconds,type BDVintageRoomSettings} from './BDVintageRoom';
+import {createBDProEq,type BDProEqSettings,type BDProEqReading} from './BDProEQ'
 import {createInfernoPack,isInfernoPackKind,infernoPackNames,packValues,type InfernoPackKind} from './InfernoPack';
 import {attachInsertSignal,type InsertSignal} from './InsertSignal';
 import {createInfernoSpatial,type InfernoSpatialSettings} from './InfernoSpatial';
@@ -6,16 +10,16 @@ import type {MixerRoutes} from './MixerRoutes';
 import {createVocalDouble,type VocalDoubleSettings} from './VocalDouble';
 import {cleanupSettings,createVocalCleanup,isVocalCleanup,type VocalCleanupKind,type VocalCleanupSettings} from './VocalCleanup';
 import {createBeatDrive,type BeatDriveOptions} from './BeatDrive';
-import {createLiveTune, scaleMask, type TuneReadout, type TuneSettings} from './LiveTune';
-export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune'|'vocalDouble'|VocalCleanupKind|InfernoPackKind|'infernoSpatial'|InfernoEqKind;
-export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;tune?:Partial<TuneSettings>;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[];infernoBands?:EQBand[];beatDrive?:BeatDriveOptions;vocalCleanup?:Partial<VocalCleanupSettings>;vocalDouble?:Partial<VocalDoubleSettings>;infernoPack?:Record<string,number>;infernoSpatial?:Partial<InfernoSpatialSettings>};
+import {createLiveTune, scaleMask, type TuneReadout, type TuneAutoKeyReadout, type TuneSettings} from './LiveTune';
+export type FXKind='eq'|'compressor'|'limiter'|'filter'|'drive'|'gain'|'delay'|'reverb'|'tune'|'vocalDouble'|VocalCleanupKind|InfernoPackKind|'infernoSpatial'|InfernoEqKind|'bdProEq'|'bdThrowSpace'|'bdVintageRoom'|'bdProFilter'|'bdGraphic';
+export type FXSlot={kind:FXKind;enabled:boolean;amount:number;key?:number;minor?:boolean;speed?:number;tune?:Partial<TuneSettings>;threshold?:number;ratio?:number;attack?:number;release?:number;knee?:number;feedback?:number;time?:number;makeup?:number;division?:number;damping?:number;decay?:number;preDelay?:number;bands?:EQBand[];infernoBands?:EQBand[];beatDrive?:BeatDriveOptions;vocalCleanup?:Partial<VocalCleanupSettings>;vocalDouble?:Partial<VocalDoubleSettings>;infernoPack?:Record<string,number>;infernoSpatial?:Partial<InfernoSpatialSettings>;bdProEq?:Partial<BDProEqSettings>;bdVintageRoom?:Partial<BDVintageRoomSettings>;bdProFilter?:Partial<BDProFilterSettings>;bdGraphic?:BDGraphicSettings};
 const within=(value:number|undefined,fallback:number,min:number,max:number)=>Number.isFinite(value)?Math.min(max,Math.max(min,value!)):fallback
 export function tuneSettings(slot:FXSlot):TuneSettings{
  const t=slot.tune??{},key=Math.round(within(slot.key,0,0,11))
  const scale=t.scale&&['major','minor','harmonic','dorian','pentMajor','pentMinor','chromatic','custom'].includes(t.scale)?t.scale:slot.minor?'minor':'major'
- return {key,scale,notes:scale==='custom'?Math.round(within(t.notes,0,0,4095)):scaleMask(scale,key),amount:within(slot.amount,50,0,100),retune:within(t.retune,slot.speed==null?40:Math.round(100-slot.speed),0,300),humanize:within(t.humanize,40,0,100),vibrato:within(t.vibrato,65,0,100),flex:within(t.flex,8,0,65),reference:within(t.reference,440,415,466),fine:within(t.fine,0,-50,50),range:t.range==='low'||t.range==='high'?t.range:'wide'}
+ return {key,scale,notes:scale==='custom'?Math.round(within(t.notes,0,0,4095)):scaleMask(scale,key),amount:within(slot.amount,50,0,100),retune:within(t.retune,slot.speed==null?40:Math.round(100-slot.speed),0,300),humanize:within(t.humanize,40,0,100),vibrato:within(t.vibrato,65,0,100),flex:within(t.flex,8,0,65),reference:within(t.reference,440,415,466),fine:within(t.fine,0,-50,50),range:t.range==='low'||t.range==='high'?t.range:'wide',...(t.autoKey===true?{autoKey:true}:{})}
 }
-export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'VOLCANO · Beat Saturator',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO',noiseGate:'SILENCE · Noise Expander',deesser:'SIBILANCE · De-Esser',vocalDouble:'HALO · Stereo Doubler',...infernoPackNames,infernoSpatial:'INFERNO · Throw + Space',infernoEq:'INFERNO · EMBER EQ',infernoGraphic:'INFERNO · CINDER GRAPHIC'};
+export const fxNames:Record<FXKind,string>={eq:'SPECTRUM · Parametric EQ',compressor:'TITAN · Compressor',limiter:'BD Limiter',filter:'BD Low Pass',drive:'VOLCANO · Beat Saturator',gain:'BD Gain',delay:'CHRONOS · Delay',reverb:'ETERNITY · Reverb',tune:'BD TUNE PRO — INFERNO',noiseGate:'SILENCE · Noise Expander',deesser:'SIBILANCE · De-Esser',vocalDouble:'HALO · Stereo Doubler',...infernoPackNames,infernoSpatial:'INFERNO · Throw + Space',infernoEq:'INFERNO · EMBER EQ',infernoGraphic:'INFERNO · CINDER GRAPHIC',bdProEq:'BD EQ PRO · 10-Band Parametric',bdThrowSpace:'BD THROW / SPACE · Dual Rack',bdVintageRoom:'BD Vintage Room',bdProFilter:'BD PRO-FILTER',bdGraphic:'BD Graphic EQ'};
 export type EQBand={type:BiquadFilterType;frequency:number;gain:number;q:number;enabled:boolean}
 export const defaultEQ=():EQBand[]=>[80,250,1000,4000,12000].map(frequency=>({type:'peaking',frequency,gain:0,q:1,enabled:true}))
 // Keep the high-shelf sound of projects saved before Signature Series R13.
@@ -41,7 +45,7 @@ export type StripSettings = { busName?:string; routes?:MixerRoutes; slots?:(FXSl
 export const defaultStrip = ():StripSettings => ({eq:defaultEQ(),level:100,pan:0,mute:false,solo:false,low:0,mid:0,high:0,compressor:false,reverb:0,delay:0,limiter:false})
 export class MixerBus {
  private slotNodes:AudioNode[]=[]
- private slotProcessors = new Map<number, {apply:(s:FXSlot,bpm:number)=>void; reduction?:()=>number; pitch?:()=>TuneReadout|null; dispose?:()=>void;infernoEq?:()=>InfernoEqReadout|null}>()
+ private slotProcessors = new Map<number, {apply:(s:FXSlot,bpm:number)=>void; reduction?:()=>number; pitch?:()=>TuneReadout|null; autoKey?:()=>TuneAutoKeyReadout|null; resetAutoKey?:()=>void; dispose?:()=>void;infernoEq?:()=>InfernoEqReadout|null;bdProEq?:()=>BDProEqReading|null;bdProFilter?:()=>BDProFilterReadout|null;bdGraphic?:()=>BDGraphicTelemetry|null}>()
  private slotSignature=''
  private slotSignal=new Map<number,{before:AudioNode;after:AudioNode}>()
  private watches=new Map<number,{before:ReturnType<typeof attachInsertSignal>;after:ReturnType<typeof attachInsertSignal>}>()
@@ -60,7 +64,12 @@ export class MixerBus {
  private slotInput:GainNode
  slotReduction(index:number){return this.slotProcessors.get(index)?.reduction?.()??0}
  slotPitch(index:number){return this.slotProcessors.get(index)?.pitch?.()??null}
+ infernoAutoKey(index:number){return this.slotProcessors.get(index)?.autoKey?.()??null}
+ resetInfernoAutoKey(index:number){this.slotProcessors.get(index)?.resetAutoKey?.()}
  slotInfernoEq(index:number){return this.slotProcessors.get(index)?.infernoEq?.()??null}
+ slotBDProEq(index:number){return this.slotProcessors.get(index)?.bdProEq?.()??null}
+ slotBDProFilter(index:number){return this.slotProcessors.get(index)?.bdProFilter?.()??null}
+ slotBDGraphic(index:number){return this.slotProcessors.get(index)?.bdGraphic?.()??null}
  private updateSlots(slots:(FXSlot|null)[],bpm:number){
   const signature=JSON.stringify(slots.map(s=>s?.enabled?s.kind:null))
   if(signature!==this.slotSignature){
@@ -73,7 +82,7 @@ export class MixerBus {
    let tail:AudioNode=this.input
    const ctx=this.ctx
    const add=(node:AudioNode)=>{this.slotNodes.push(node);tail.connect(node);tail=node}
-   const register=(index:number,apply:(s:FXSlot,bpm:number)=>void,readouts:{reduction?:()=>number;pitch?:()=>TuneReadout|null;dispose?:()=>void;infernoEq?:()=>InfernoEqReadout|null}={})=>this.slotProcessors.set(index,{apply,...readouts})
+   const register=(index:number,apply:(s:FXSlot,bpm:number)=>void,readouts:{reduction?:()=>number;pitch?:()=>TuneReadout|null;autoKey?:()=>TuneAutoKeyReadout|null;resetAutoKey?:()=>void;dispose?:()=>void;infernoEq?:()=>InfernoEqReadout|null;bdProEq?:()=>BDProEqReading|null;bdProFilter?:()=>BDProFilterReadout|null;bdGraphic?:()=>BDGraphicTelemetry|null}={})=>this.slotProcessors.set(index,{apply,...readouts})
    slots.forEach((s,index)=>{
     const upstream=tail
     if(!s?.enabled){this.slotSignal.set(index,{before:upstream,after:upstream});return}
@@ -89,13 +98,24 @@ export class MixerBus {
      register(index,(p,tempo)=>plugin.update(packValues(kind,p.infernoPack),tempo),{dispose:plugin.dispose})
     }else if(s.kind==='tune'){
      const tuner=createLiveTune(ctx,tuneSettings(s));if(!tuner)return;add(tuner.node)
-     register(index,p=>tuner.update(tuneSettings(p)),{pitch:tuner.readout})
+     register(index,p=>tuner.update(tuneSettings(p)),{pitch:tuner.readout,autoKey:tuner.autoKeyReadout,resetAutoKey:tuner.resetAutoKey})
      for(const key of ['amount','retune','humanize','vibrato','flex','reference','fine'])parameter(key,tuner.node.parameters.get(key))
 
-    }else if(s.kind==='infernoSpatial'){
+    }else if(s.kind==='infernoSpatial'||s.kind==='bdThrowSpace'){
      const spatial=createInfernoSpatial(ctx)
      tail.connect(spatial.input);tail=spatial.out;this.slotNodes.push(...spatial.nodes)
      register(index,(p,tempo)=>spatial.update(p.infernoSpatial,tempo),{dispose:spatial.dispose})
+
+    }else if(s.kind==='bdVintageRoom'){
+     const room=createBDVintageRoom(ctx),a=room.automation
+     tail.connect(room.input);tail=room.out;this.slotNodes.push(...room.nodes)
+     register(index,p=>room.update(p.amount,p.bdVintageRoom),{dispose:room.dispose})
+     blend('amount',a.wet,a.dry);parameter('preDelay',a.preDelay,v=>v/1000)
+     parameter('highFreq',a.highFreq,v=>Math.min(v,ctx.sampleRate*.475));parameter('highShelf',a.highShelf)
+     parameter('rate',a.rate);parameter('lowCut',a.lowCut);parameter('highCut',a.highCut,v=>Math.min(v,ctx.sampleRate*.475))
+     this.slotAutomation.set(`slot:${index}:${s.kind}:depth`,(value,time)=>{
+      this.schedule(a.leftDepth,vintageDepthSeconds(value),time);this.schedule(a.rightDepth,-vintageDepthSeconds(value),time)
+     })
 
     }else if(isVocalCleanup(s.kind)){
      const kind=s.kind,cleanup=createVocalCleanup(ctx,kind,cleanupSettings(kind,s.vocalCleanup))
@@ -114,6 +134,24 @@ export class MixerBus {
        if(setting)this.schedule(setting.param,setting.value,time)
       })
      }})
+
+    }else if(s.kind==='bdProEq'){
+     const eq=createBDProEq(ctx)
+     tail.connect(eq.input);tail=eq.out;this.slotNodes.push(...eq.nodes)
+     register(index,p=>eq.update(p.bdProEq),{bdProEq:eq.readout})
+
+    }else if(s.kind==='bdGraphic'){
+     const graphic=createBDGraphic(ctx)
+     tail.connect(graphic.input);tail=graphic.out;this.slotNodes.push(...graphic.nodes)
+     register(index,p=>graphic.update(p.bdGraphic),{bdGraphic:graphic.readout})
+
+    }else if(s.kind==='bdProFilter'){
+     const filter=createBDProFilter(ctx)
+     tail.connect(filter.input);tail=filter.out;this.slotNodes.push(...filter.nodes)
+     register(index,p=>filter.update(p.bdProFilter),{bdProFilter:filter.readout})
+     for(const key of bdProFilterControls)this.slotAutomation.set(`slot:${index}:${s.kind}:${key}`,(v,t)=>{
+      for(const {param,value} of filter.control(key,v))this.schedule(param,value,t)
+     })
 
     }else if(s.kind==='eq'){
      const nodes=defaultEQ().map(()=>ctx.createBiquadFilter());nodes.forEach(add)

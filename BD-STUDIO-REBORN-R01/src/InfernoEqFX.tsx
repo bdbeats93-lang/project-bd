@@ -82,15 +82,17 @@ export function InfernoEqFX({kind,slot,onChange,engine,channel,index}:PluginProp
    <i aria-hidden="true" style={{'--eq-turn':`${(current[key]-min)/(max-min)*270-135}deg`,'--eq-fill':`${(current[key]-min)/(max-min)*270}deg`} as CSSProperties}/>
   </FxRotary><output>{disabled?'—':fmt(current[key])}</output>
  </label>
- return <section aria-label={`INFERNO ${label} plugin`} className={`inferno-eq-fx inferno-thermal ${graphic?'inferno-cinder':'inferno-ember'}`} data-thermal-family={graphic?'graphic':'parametric'}>
-  <header className="inferno-eq-heading">
-   <div><small className="inferno-thermal-id"><Flame size={13} aria-hidden="true"/> BD AUDIO LAB / INFERNO PACK</small><h2>{label}</h2><p>{graphic?'15-BAND GRAPHIC EQUALIZER':'8-BAND PARAMETRIC EQUALIZER'}</p></div>
+ return <section aria-label={`INFERNO ${label} plugin`} className={`inferno-eq-fx inferno-thermal inferno-machine inferno-machine-eq ${graphic?'inferno-cinder':'inferno-ember'}`} data-thermal-family={graphic?'graphic':'parametric'}>
+  <header className="machine-mast inferno-eq-heading">
+   <div className="machine-id"><Flame size={17} aria-hidden="true"/><div><small>INFERNO / {graphic?'GRAPHIC MATRIX':'PARAMETRIC MATRIX'}</small><h2>{label}</h2></div></div>
+   <div className="machine-route"><span>INPUT</span><i/><span className="machine-route-selected">FILTER BANK</span><i/><span>OUTPUT</span></div>
    <div className="inferno-eq-toggles">
     <button type="button" aria-pressed={analysis} onClick={()=>setAnalysis(v=>!v)}><Activity size={13}/> Spectrum</button>
     <button type="button" aria-pressed={slot.enabled} onClick={()=>onChange({...slot,enabled:!slot.enabled})}>{slot.enabled?'ACTIVE':'BYPASS'}</button>
     <button type="button" aria-label="Reset Inferno EQ bands" title="Reset all bands to flat" onClick={reset}><RotateCcw size={13}/></button>
    </div>
   </header>
+  <div className="machine-eq-board">
   <div className="inferno-eq-monitor">
    <div className="inferno-eq-display">
     <div className="inferno-eq-legend"><span>FREQUENCY RESPONSE</span><span>{graphic?'2/3-OCTAVE CENTERS':'COLOR-CODED FILTERS'} · {analysis?'POST-EQ SPECTRUM ON':'SPECTRUM OFF'}</span></div>
@@ -126,6 +128,9 @@ export function InfernoEqFX({kind,slot,onChange,engine,channel,index}:PluginProp
    </div>
    <StereoMeters live={slot.enabled?live:null}/>
   </div>
+  {!graphic&&<div className="machine-eq-selector"><div className="machine-caption">FILTER BANK <b>{active+1} / 8</b></div><div className="inferno-eq-bands" role="group" aria-label="Ember bands">{bands.map((band,i)=><button type="button" key={i} style={{'--eq-band':palette[i]} as CSSProperties} aria-label={`Select EQ band ${i+1}`}
+    aria-pressed={i===active} data-enabled={band.enabled} onClick={()=>setSelected(i)}><b>{i+1}</b><span>{fmtHz(band.frequency)} Hz</span><small>{isInfernoGainType(band.type)?fmtDb(band.gain):labels[band.type as keyof typeof labels]}</small></button>)}</div></div>}
+  </div>
   {graphic?<div className="inferno-eq-faders" aria-label="Cinder graphic bands">
    <span className="inferno-geq-scale" aria-hidden="true"><b>+12</b><b>0</b><b>−12</b></span>
    {bands.map((band,i)=><label key={band.frequency} className="inferno-geq-band">
@@ -135,8 +140,6 @@ export function InfernoEqFX({kind,slot,onChange,engine,channel,index}:PluginProp
     <b>{fmtHz(band.frequency)}</b>
    </label>)}
   </div>:<>
-   <div className="inferno-eq-bands" role="group" aria-label="Ember bands">{bands.map((band,i)=><button type="button" key={i} style={{'--eq-band':palette[i]} as CSSProperties} aria-label={`Select EQ band ${i+1}`}
-    aria-pressed={i===active} data-enabled={band.enabled} onClick={()=>setSelected(i)}><b>{i+1}</b><span>{fmtHz(band.frequency)} Hz</span><small>{isInfernoGainType(band.type)?fmtDb(band.gain):labels[band.type as keyof typeof labels]}</small></button>)}</div>
    <div className="inferno-eq-edit" style={{'--eq-band':activeHue} as CSSProperties}>
     <strong>BAND {active+1}</strong>
     <button type="button" aria-label={`Band ${active+1} enabled`} aria-pressed={current.enabled} onClick={()=>edit(active,{enabled:!current.enabled})}>{current.enabled?'ON':'OFF'}</button>

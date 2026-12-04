@@ -1,3 +1,8 @@
+import {BDProFilterFX} from './BDProFilterFX'
+import {BDGraphicFX} from './BDGraphicFX'
+import {BDVintageRoomFX} from './BDVintageRoomFX'
+import {BDThrowSpaceFX} from './BDThrowSpaceFX'
+import {BDProEqFX} from './BDProEqFX'
 import {isInfernoPackKind,type InfernoPackKind} from './audio/InfernoPack'
 import {InfernoPackFX} from './InfernoPackFX'
 import {InfernoSpatialFX} from './InfernoSpatialFX'
@@ -15,7 +20,7 @@ import {EQPanel} from './EQPanel'
 import {delaySeconds,slotEQ,type FXSlot,type FXKind} from './audio/Mixer'
 import './signature-r13.css'
 
-const themes:Record<Exclude<FXKind,VocalCleanupKind|'vocalDouble'|InfernoPackKind|'infernoSpatial'|InfernoEqKind>,[string,string,string]>={
+const themes:Record<Exclude<FXKind,VocalCleanupKind|'vocalDouble'|InfernoPackKind|'infernoSpatial'|InfernoEqKind|'bdProEq'|'bdThrowSpace'|'bdVintageRoom'|'bdGraphic'|'bdProFilter'>,[string,string,string]>={
  tune:['INFERNO','#ff894d','PITCH CORRECTION'],compressor:['TITAN','#ff7b77','DYNAMICS COMPRESSOR'],
  limiter:['GUARDIAN','#e9bc62','PEAK LIMITER'],reverb:['ETERNITY','#bd9cff','STEREO REVERB'],
  delay:['CHRONOS','#67e3f7','FEEDBACK DELAY'],eq:['SPECTRUM','#75e6a8','PARAMETRIC EQUALIZER'],
@@ -40,6 +45,11 @@ function Emblem({kind}:{kind:FXKind}){
 
 export function SignatureFX(props:PluginProps){
  if(isInfernoPackKind(props.slot.kind))return <InfernoPackFX {...props} kind={props.slot.kind}/>
+ if(props.slot.kind==='bdGraphic')return <BDGraphicFX {...props}/>
+ if(props.slot.kind==='bdProFilter')return <BDProFilterFX {...props}/>
+ if(props.slot.kind==='bdVintageRoom')return <BDVintageRoomFX {...props}/>
+ if(props.slot.kind==='bdThrowSpace')return <BDThrowSpaceFX {...props}/>
+ if(props.slot.kind==='bdProEq')return <BDProEqFX {...props}/>
  if(props.slot.kind==='infernoSpatial')return <InfernoSpatialFX {...props}/>
  if(isInfernoEq(props.slot.kind))return <InfernoEqFX {...props} kind={props.slot.kind}/>
  if(props.slot.kind==='tune')return <InfernoFX {...props}/>

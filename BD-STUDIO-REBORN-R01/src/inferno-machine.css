@@ -1,0 +1,192 @@
+/* INFERNO machine deck. Explicitly divides routing, the instruments, and physical control buses. */
+.inferno-machine{
+ --steel-1:#344150;--steel-2:#25303d;--steel-3:#17202c;--instrument:#080e18;
+ --outline:#526272;--engrave:#b8c5d5;--amber-lit:var(--thermal,#edb193);--cyan:#83e9e9;
+ overflow:hidden;padding:7px!important;display:grid;gap:7px;min-height:0;
+ background:repeating-linear-gradient(130deg,#ffffff02 0 1px,transparent 1px 5px),linear-gradient(145deg,#293341,#151d28 72%)!important;
+ container-type:inline-size;border-color:#637180;
+}
+.inferno-machine::before{display:none}
+.inferno-machine *{box-sizing:border-box}
+.inferno-machine :is(button,select,input):focus-visible{outline:2px solid #ecf8ff;outline-offset:1px}
+.inferno-machine .machine-mast{
+ display:grid!important;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) max-content;align-items:center;gap:9px;
+ margin:0;padding:8px 11px!important;min-height:45px!important;position:relative;
+ border:1px solid #687589;border-radius:4px;
+ background:linear-gradient(180deg,#394555,#253041 67%,#212b37)!important;
+ box-shadow:inset 0 1px #e4ecfb28,0 3px 6px #0006;
+}
+.inferno-machine .machine-mast::after{content:'';position:absolute;inset:auto 10px 0;height:2px;background:linear-gradient(90deg,var(--amber-lit),transparent 25%,transparent 75%,var(--amber-lit));opacity:.8;pointer-events:none}
+.inferno-machine .machine-id{display:flex;align-items:center;gap:7px;min-width:0}
+.inferno-machine .machine-id>svg{flex:none;color:var(--amber-lit);width:29px;height:29px;padding:5px;border:1px solid #8190a3;border-radius:2px;background:#1a2532;filter:drop-shadow(0 1px 3px #0008)}
+.inferno-machine .machine-id h2{color:#f8fbff;font:820 clamp(15px,3.8cqw,26px)/1.04 system-ui;letter-spacing:.025em;margin:2px 0 0!important;overflow-wrap:anywhere}
+.inferno-machine .machine-id h2 span{color:var(--amber-lit);font-size:.64em}
+.inferno-machine .machine-id small,.inferno-machine .machine-caption{font:750 8px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.105em;color:#becddd}
+.inferno-machine .machine-route{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;font:700 8px ui-monospace,Menlo,monospace;color:#c5d4e4;white-space:nowrap;letter-spacing:.06em}
+.inferno-machine .machine-route span{display:inline-block;background:linear-gradient(#172230,#0c131d);border:1px solid #5b6b7b;border-radius:3px;padding:4px 5px}
+.inferno-machine .machine-route .machine-route-selected{color:var(--amber-lit);border-color:#9c806c}
+.inferno-machine .machine-route i{height:1px;width:10px;background:#98b2ca;display:block;position:relative}
+.inferno-machine .machine-route i::after{content:'';position:absolute;right:-1px;top:-2px;border-left:3px solid #98b2ca;border-block:2px solid transparent}
+.inferno-machine .machine-caption{min-height:22px;display:flex;align-items:center;gap:4px;padding:4px 6px;border-bottom:1px solid #405165;background:linear-gradient(#2d3a4b,#1a2535);border-radius:1px}
+.inferno-machine .machine-caption svg{flex:none;color:var(--amber-lit)}
+.inferno-machine .machine-caption b{margin-left:auto;color:var(--amber-lit);font-size:8px;text-align:right}
+.inferno-machine .machine-status{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:4px 5px;color:#c6d4e2!important;font:650 8px/1.35 ui-monospace,Menlo,monospace;letter-spacing:.05em}
+.inferno-machine .machine-status b{color:var(--amber-lit);flex:none;font-size:8px}
+.inferno-machine .machine-status img{width:24px;height:18px;object-fit:cover;opacity:.7;border:1px solid var(--outline);border-radius:2px}
+.inferno-machine .machine-status img+span{flex:1}
+.inferno-machine :is(.machine-module-bay,.machine-module-controls,.machine-tuner-rail,.machine-trace,.inferno-reactor,.machine-eq-selector){
+ min-width:0;border:1px solid #647185;background:linear-gradient(155deg,#223145,#111925);box-shadow:inset 0 1px #dce7ff13;border-radius:3px;
+}
+.floating-window:has(.inferno-machine)>header{
+ background:linear-gradient(180deg,#414a56,#263341);font-size:10px;color:#deebfc;border-color:#657489;
+}
+
+/* Rack modules use an instrument bay beside numbered rotary cartridges. */
+.inferno-machine-module .machine-module-body{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(144px,1fr);gap:7px}
+.inferno-machine-module[data-pack-group=Stereo] .machine-module-body{grid-template-columns:minmax(0,1.45fr) minmax(144px,1fr)}
+.inferno-machine-module[data-pack-group=Stereo] .machine-module-controls{order:-1}
+.inferno-machine-module[data-pack-group=Motion] .machine-module-body{grid-template-columns:minmax(0,1fr)}
+.inferno-machine-module[data-pack-group=Motion] .inferno-pack-controls{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.inferno-machine-module .machine-module-bay{display:grid;align-content:stretch;gap:4px;padding:4px}
+.inferno-machine-module .machine-module-controls{display:flex;flex-direction:column;justify-content:space-between}
+.inferno-machine-module .inferno-pack-controls{display:grid;gap:3px;grid-template-columns:minmax(0,1fr);padding:4px}
+.inferno-machine-module .pack-dial{
+ display:grid;grid-template-columns:19px 36px minmax(0,1fr);gap:4px;justify-items:start;align-items:center;
+ min-height:47px!important;padding:4px!important;border-radius:2px;border-color:#506279;
+ background:linear-gradient(90deg,#2c3b4e,#151e2b 82%);
+ clip-path:polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px);
+}
+.inferno-machine-module .pack-dial .machine-dial-index{font:700 7px ui-monospace,monospace;color:#b9c9dc;letter-spacing:.07em;padding:3px 2px;background:#101b28;border:1px solid #51637a}
+.inferno-machine-module .pack-dial-face{width:34px;height:34px;display:block}
+.inferno-machine-module .pack-dial div{min-width:0;text-align:left}
+.inferno-machine-module .pack-dial b,.inferno-machine-module .pack-dial output{display:block;overflow-wrap:anywhere;text-align:left}
+.inferno-machine-module .pack-dial b{font-size:8px;color:#d9e3f2}
+.inferno-machine-module .pack-dial output{font-size:10px;margin-top:3px;letter-spacing:0}
+.inferno-machine-module .machine-scope{border-radius:2px;box-shadow:inset 0 0 0 2px #121e2c;padding:4px 6px;min-width:0}
+.inferno-machine-module .machine-scope figcaption>span:first-child{display:flex;align-items:center;gap:4px}
+.inferno-machine-module .machine-scope svg{height:116px}
+.inferno-machine-module .machine-scope figcaption svg{width:11px;height:11px}
+.inferno-machine-module[data-pack-group=Motion] .machine-scope svg{height:75px}
+.inferno-machine-module[data-pack-group=Motion] .machine-scope figcaption svg{height:11px}
+.inferno-machine-module[data-expander=true] .machine-scope>svg{height:37px}
+.machine-expander{background:linear-gradient(#111e2f,#090f19);border:1px solid #576681;min-width:0}
+.machine-expander>svg{max-width:100%;width:100%;height:124px;display:block;padding:2px 3px 0}
+.machine-expander>svg line{stroke:#3d526b;stroke-width:.7}
+.machine-expander>svg text{fill:#b8cee4;font:8px ui-monospace,monospace}
+.machine-expander>svg path{fill:none;stroke-width:1.55;vector-effect:non-scaling-stroke}
+.expander-unity{stroke:#a8b7c9;stroke-dasharray:3 3;opacity:.58}
+.expander-threshold{stroke:#e6c374;stroke-dasharray:4 2;opacity:.8}
+.expander-curve{stroke:#f2d896;filter:drop-shadow(0 0 3px #e9c77699)}
+.machine-expander-data{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:3px 5px;color:#aabed5;font:750 8px ui-monospace,monospace}
+.machine-expander-data b{color:#ffe2a5}
+
+/* Reactor, trajectory strip, and mounting plate for vocal calibration. */
+.inferno-machine.inferno-machine-tuner{font-family:system-ui;letter-spacing:0;align-content:start;min-height:0}
+.machine-tuner-assembly{display:grid;grid-template-columns:minmax(138px,.7fr) minmax(0,2.1fr);gap:6px;min-width:0}
+.machine-tuner-rail{display:flex;flex-direction:column;gap:3px;padding:4px}
+.machine-tuner-selects{display:grid;gap:3px;padding:2px}
+.machine-tuner-selects label{display:grid;grid-template-columns:35px minmax(0,1fr);align-items:center;gap:3px;color:#c7d7e8;font:700 8px ui-monospace,Menlo,monospace}
+.inferno-machine-tuner .machine-tuner-selects select{min-width:0;height:22px;border-color:#617084;background:#101a29;color:#e4f2ff;font-size:9px;padding:2px 3px}
+.machine-tuner-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+.inferno-machine-tuner .machine-tuner-presets button,.inferno-machine-tuner .machine-mode button{
+ font:700 8px/1.1 ui-monospace,monospace;color:#e0e4f1;padding:4px 2px;
+ border:1px solid #5a6b80;border-radius:2px;background:linear-gradient(#2b384b,#152030);
+}
+.inferno-machine-tuner .machine-tuner-presets button[aria-pressed=true],.inferno-machine-tuner .machine-mode button[aria-pressed=true]{color:#ffe1b3;border-color:#9a805d;box-shadow:none;background:#3a3440}
+.machine-mode{display:grid;gap:3px;min-width:0}
+.machine-mode>div{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.machine-mode [role=group]>button{flex:1}
+.machine-mode small{color:#d0f9f2;font:650 8px ui-monospace,monospace}
+.machine-tuner-visual{display:grid;grid-template-columns:minmax(126px,1fr) minmax(0,2.25fr);gap:5px;min-width:0}
+.inferno-reactor{margin:0;position:relative;display:grid;place-items:center;overflow:hidden;padding:1px 0 17px;background:radial-gradient(circle,#213747 2%,#142239 42%,#0a111c 75%)!important}
+.inferno-reactor svg{width:100%;max-height:153px;display:block;color:#a0b7cd}
+.inferno-reactor svg :is(path,circle,line){fill:none;stroke:currentColor;stroke-width:1}
+.inferno-reactor svg .reactor-frame{stroke:#657b92;stroke-width:1.5}
+.inferno-reactor svg .reactor-corners{stroke:#a2bfe0;opacity:.65}
+.inferno-reactor svg .reactor-guide{stroke:#576981;stroke-width:4}
+.inferno-reactor svg .reactor-confidence{stroke:#81ebd9;stroke-width:4;filter:drop-shadow(0 0 4px #75ebd499)}
+.inferno-reactor svg .reactor-zero{stroke:#f8c58a;stroke-width:2}
+.inferno-reactor svg .reactor-cross{stroke:#887b9c}
+.inferno-reactor svg .reactor-marker{fill:#ffc486;stroke:#fde2b9;stroke-width:1.2;filter:drop-shadow(0 0 5px #ffbd7d)}
+.reactor-core{position:absolute;inset:0 6px 16px;display:grid;place-content:center;place-items:center;gap:0;pointer-events:none;text-align:center}
+.reactor-core small,.reactor-core span{font:750 7px ui-monospace,monospace;letter-spacing:.055em;color:#bdd1e3}
+.reactor-core output{font:900 clamp(20px,4cqw,32px)/1.04 system-ui;color:#dcfff8}
+.inferno-reactor figcaption{position:absolute;bottom:0;inset-inline:0;display:grid;grid-template-columns:1fr .6fr 1fr;align-items:center;gap:3px;padding:3px;font:700 7px ui-monospace,monospace;color:#c2d4e8;background:#141e2e}
+.inferno-reactor figcaption>span:last-child{text-align:right}
+.inferno-reactor figcaption b{color:#9eebdf}
+.inferno-reactor figcaption meter{height:6px;width:100%;accent-color:#86e1d7}
+.machine-trace{display:grid;grid-template-rows:auto minmax(80px,1fr) auto;overflow:hidden;background:linear-gradient(#121f34,#0c1424)!important}
+.inferno-machine-tuner .machine-trace .inferno-trace{height:100%;min-height:92px;max-height:159px}
+.machine-trace-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;padding:4px;color:#a2b7d0;font:700 8px ui-monospace,monospace;border-top:1px solid #4b5e78}
+.machine-trace-meta b{color:#e0d9fc}
+.inferno-machine-tuner .machine-trace-meta button{padding:3px 4px;font-size:8px;border-color:#667a90;background:#233041;color:#f5ddbd}
+.machine-note-rail{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:4px;border:1px solid #5d7087;background:#182638;padding:2px 4px}
+.machine-note-rail .machine-caption{gap:6px;padding:1px 4px;background:none;border:0}
+.machine-note-rail .inferno-keys{margin:0;min-width:0}
+.machine-note-rail .inferno-keys button{background:#101b2b;border-color:#5a6c85;border-radius:2px;min-height:21px;padding:2px 0}
+.machine-correction{display:grid;grid-template-columns:72px minmax(0,1fr);gap:5px;min-width:0}
+.machine-drive,.machine-drive-strip{background:linear-gradient(#293a50,#151e2b);border:1px solid #617089;border-radius:2px}
+.machine-drive{display:grid;place-items:center;gap:2px;padding:2px 4px}
+.machine-drive>span{font:800 7px ui-monospace,monospace;color:var(--amber-lit)}
+.machine-drive .inferno-knob{--knob-glow:#ffbd8b}
+.machine-drive-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:4px}
+.machine-drive-strip .inferno-knob{--knob-glow:#96ebef;min-width:0;border-left:1px solid #46566b}
+.machine-drive-strip .inferno-knob:nth-child(n+5){--knob-glow:#c8b8ff}
+.machine-drive-strip .inferno-knob>span:first-child{font-size:7px;letter-spacing:.02em;text-align:center;min-height:12px}
+.machine-drive-strip .inferno-dial,.machine-drive .inferno-dial{width:33px;height:33px}
+.machine-drive-strip .inferno-knob output,.machine-drive .inferno-knob output{font-size:9px}
+
+/* EQ patch panel and adjacent, parallel spatial engines. */
+.inferno-machine-eq .machine-eq-board{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0}
+.inferno-machine-eq.inferno-ember .machine-eq-board{grid-template-columns:minmax(0,1fr) minmax(102px,.24fr)}
+.inferno-machine-eq .machine-eq-selector .inferno-eq-bands{grid-template-columns:minmax(0,1fr);padding:3px;gap:2px}
+.inferno-machine-eq .machine-eq-selector .inferno-eq-bands button{grid-template-columns:auto minmax(0,1fr) max-content;gap:3px;padding:3px;border-radius:2px;font-size:8px}
+.inferno-machine-eq .machine-eq-selector .inferno-eq-bands small{grid-column:auto}
+.inferno-machine-eq .inferno-eq-monitor{height:100%}
+.inferno-machine-eq .inferno-eq-plot{height:100%;max-height:240px;padding:0 1px}
+.inferno-machine-eq .inferno-eq-edit,.inferno-machine-eq .inferno-eq-faders{border-color:#62748a}
+.inferno-machine-spatial .bd-spatial-engines{grid-template-columns:minmax(0,.88fr) minmax(0,1.28fr)}
+.inferno-machine-spatial .bd-spatial-space .bd-spatial-reverb-faders{grid-template-columns:repeat(4,minmax(0,1fr))}
+.inferno-machine-spatial .bd-spatial-throw .bd-spatial-delay-faders{grid-template-columns:repeat(2,minmax(0,1fr))}
+.inferno-machine-spatial .bd-spatial-fader{grid-template-rows:minmax(14px,auto) 43px auto}
+.inferno-machine-spatial .bd-spatial-fader input[type=range]{height:43px}
+.inferno-machine-spatial .bd-spatial-display svg{height:47px}
+
+@container(max-width:570px){
+ .inferno-machine .machine-mast{grid-template-columns:minmax(0,1fr) max-content}
+ .inferno-machine .machine-route{display:none}
+ .inferno-machine-eq.inferno-ember .machine-eq-board{grid-template-columns:minmax(0,1fr)}
+ .inferno-machine-eq .machine-eq-selector .inferno-eq-bands{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .inferno-machine-eq .machine-eq-selector .inferno-eq-bands button{grid-template-columns:auto 1fr}
+ .inferno-machine-eq .machine-eq-selector .inferno-eq-bands small{grid-column:1/-1}
+ .machine-tuner-assembly{grid-template-columns:minmax(0,1fr)}
+ .machine-tuner-selects{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .machine-tuner-selects label{grid-template-columns:1fr}
+}
+@container(max-width:390px){
+ .machine-tuner-visual{grid-template-columns:minmax(105px,.75fr) minmax(0,1.2fr)}
+ .machine-drive-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .machine-correction{grid-template-columns:58px minmax(0,1fr)}
+ .inferno-machine-module .machine-module-body{grid-template-columns:minmax(0,1fr)}
+ .inferno-machine-module .inferno-pack-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .inferno-machine-spatial .bd-spatial-engines{grid-template-columns:minmax(0,1fr)}
+}
+.floating-window:has(.inferno-machine.inferno-machine-tuner):not(.floating-max):not(.floating-min){
+ height:auto;max-height:min(820px,calc(100dvh - 135px));
+}
+.inferno-machine-module .machine-module-controls{justify-content:flex-start}
+@media(max-height:760px){
+ .inferno-machine-module .machine-mast{padding:5px 8px!important;gap:6px}
+ .inferno-machine-module .machine-id h2{font-size:clamp(14px,3.2cqw,20px)}
+ .inferno-machine-module .machine-expander>svg{height:101px}
+ .inferno-machine-module[data-expander=true] .machine-scope>svg{height:29px}
+ .inferno-machine-module .pack-dial{min-height:42px!important}
+ .inferno-machine-module .pack-dial-face{width:31px;height:31px}
+}
+@media(max-width:740px){
+ .floating-window:has(.inferno-machine.inferno-machine-tuner):not(.floating-max):not(.floating-min){max-height:calc(100dvh - 80px)}
+}
+
+.inferno-reactor>.reactor-emblem{position:absolute;width:60%;max-height:85%;inset:50% auto auto 50%;transform:translate(-50%,-55%);object-fit:contain;opacity:.5;mix-blend-mode:screen;pointer-events:none;mask-image:radial-gradient(ellipse,#000 29%,#000b 54%,transparent 73%)}
+.inferno-reactor>svg{position:relative;}
+.reactor-core output{text-shadow:0 1px 5px #122033,0 0 9px #0e2531;}

@@ -7,6 +7,7 @@ import type {InstalledPlugin} from './ExternalVst'
 import {fxNames,type FXKind,type FXSlot} from './audio/Mixer'
 import {soundBank} from './audio/SoundBank'
 import './browser-collection.css'
+import {endMixerPluginDrag,startMixerPluginDrag} from './MixerPluginDrag'
 
 export type ExternalLibrarySound={id:string;name:string;group:string;description?:string;bpm?:number;key?:string;bars?:number;loadFile:()=>Promise<File>}
 const BrowserFactoryEffects=lazy(()=>import('./FactoryEffectPresets').then(m=>({default:m.BrowserFactoryEffects})))
@@ -50,7 +51,7 @@ export function BrowserCollection({search,targets,onInsert,onPreset,onExternal,o
   })
  const catalog=(keys:FXKind[],folder:PluginFolder)=>keys.filter(kind=>searchMatch('plugins')||searchMatch(folder)||searchMatch(fxNames[kind])).map(kind=>{
   const name=fxNames[kind]
-  return <button type="button" className="browser-item library-plugin-item" key={kind} aria-label={'Insert '+name} title={'Insert '+name} onClick={()=>onInsert(kind,selected)}><Boxes size={11}/><span>{name}</span></button>
+  return <button type="button" className="browser-item library-plugin-item" key={kind} aria-label={'Insert '+name} title={'Click to insert '+name+' on the chosen target, or drag to a Mixer channel.'} draggable onDragStart={e=>startMixerPluginDrag(e.dataTransfer,kind)} onDragEnd={endMixerPluginDrag} onClick={()=>onInsert(kind,selected)}><Boxes size={11}/><span>{name}</span></button>
  })
  const folder=(name:PluginFolder,content:ReactNode,matches=true)=>{
   if(query&&!matches&&!searchMatch(name)&&!searchMatch('plugins'))return null
