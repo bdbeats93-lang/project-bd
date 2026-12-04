@@ -8,7 +8,7 @@
 .halo-fx header button{border:1px solid #637797;border-radius:4px;padding:5px 8px;background:#1a2131;color:#e8f4ff;font-size:10px}
 .halo-fx header button[aria-pressed=true]{color:var(--halo);border-color:var(--halo)}
 .halo-scope{display:grid;grid-template-columns:1.55fr 1fr;gap:10px;margin:9px 0;padding:9px;background:#131a25;border:1px solid #53667c99;border-radius:5px}
-.halo-scope svg{display:block;width:100%;height:62px;margin:3px 0;fill:none;stroke-width:2}
+.halo-scope svg{display:block;width:100%;height:46px;margin:3px 0;fill:none;stroke-width:2}
 .halo-grid{stroke:#65758a40;stroke-width:1}
 .halo-dry{stroke:#a7bcd1}.halo-tap-l{stroke:#aeeaff}.halo-tap-r{stroke:#dcadff}
 .halo-legend{display:flex;justify-content:space-between;gap:3px}.halo-legend span:nth-child(2){color:#aeeaff}.halo-legend span:nth-child(3){color:#dcadff}
@@ -17,7 +17,6 @@
 .halo-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:4px;padding:7px 4px;background:linear-gradient(#303844,#202733);border:1px solid #536a82;border-radius:5px}
 .halo-controls label{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;font:650 10px ui-monospace,Menlo,monospace;text-transform:uppercase}
 .halo-controls output{color:var(--halo);font-variant-numeric:tabular-nums;white-space:nowrap}
-.halo-controls input{width:min(65px,86%);height:12px;margin:0;accent-color:var(--halo)}
 .halo-controls b{width:36px;aspect-ratio:1;border-radius:50%;position:relative;background:conic-gradient(from 225deg,var(--halo) var(--arc),#141b27 0);box-shadow:0 3px 4px #0009}
 .halo-controls b::before{content:'';position:absolute;inset:3px;border-radius:50%;background:conic-gradient(#4c5768,#171923,#7d8a9e,#131823,#4c5768)}
 .halo-controls b::after{content:'';position:absolute;inset:7px;transform:rotate(var(--angle));background:linear-gradient(#eff7fa 0 22%,transparent 22%) center/2px 100% no-repeat}

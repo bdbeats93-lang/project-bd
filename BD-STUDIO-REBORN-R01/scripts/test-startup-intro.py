@@ -15,8 +15,8 @@ with sync_playwright() as pw:
  intro=page.get_by_role('dialog',name='BD Studio opening')
  skip=intro.get_by_role('button',name='Skip intro')
  intro.wait_for()
- assert intro.get_by_text('PROFESSIONAL EDITION').is_visible()
- assert intro.get_by_text('SIGNATURE SERIES').is_visible()
+ assert intro.get_by_role('region',name='BD INFERNO pre-intro').is_visible()
+ assert not intro.get_by_text('PROFESSIONAL EDITION').is_visible()
  assert skip.evaluate('(e) => e.getBoundingClientRect().width > 45')
  assert page.locator('.topbar .menu button').first.evaluate('(e) => {e.focus(); return document.activeElement!==e}') # inert under the modal
  page.keyboard.press('Escape')
@@ -34,8 +34,10 @@ with sync_playwright() as pw:
  if environ.get('BD_INTRO_SCREENSHOT'):
   page.wait_for_timeout(680)
   page.screenshot(path=environ['BD_INTRO_SCREENSHOT'])
+ intro.get_by_text('PROFESSIONAL EDITION').wait_for()
+ assert not intro.get_by_role('region',name='BD INFERNO pre-intro').is_visible()
  intro.wait_for(state='hidden')
- assert monotonic()-start<3
+ assert 3.8<monotonic()-start<5
  assert page.get_by_role('button',name='FILE',exact=True).is_visible()
  assert not errors,errors
 
@@ -44,10 +46,14 @@ with sync_playwright() as pw:
  still=reduced.get_by_role('dialog',name='BD Studio opening')
  start=monotonic()
  still.wait_for()
+ portrait=still.locator('.bd-preintro-portrait img')
+ assert portrait.evaluate('(e) => getComputedStyle(e).animationName')=='none'
+ assert portrait.bounding_box()['width']<=390
+ still.get_by_text('PROFESSIONAL EDITION').wait_for()
  wordmark=still.locator('.bd-intro-wordmark')
  assert wordmark.evaluate('(e) => getComputedStyle(e).animationName')=='none'
  assert wordmark.bounding_box()['width']<=390
  still.wait_for(state='hidden')
- assert monotonic()-start<3
+ assert 3.8<monotonic()-start<5
  browser.close()
- print('Startup wordmark; automatic, Escape and button dismissal; inert editor; reduced motion all passed')
+ print('Two-stage INFERNO → Signature; automatic, Escape and button dismissal; inert editor; static reduced motion all passed')

@@ -14,6 +14,3 @@
 .voice-controls label{position:relative}
 .voice-controls label .bd-rotary-input{position:absolute;inset:auto 0 0;width:100%;height:100%;margin:0;opacity:0}
 .voice-controls label:focus-within .instrument-knob{outline:2px solid #a0ffd4;outline-offset:2px}
-.volcano-knobs label,.cleanup-knobs label{position:relative}
-.volcano-knobs label .bd-rotary-input,.cleanup-knobs label .bd-rotary-input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
-.volcano-knobs label:focus-within .volcano-dial,.cleanup-knobs label:focus-within b{outline:2px solid #ffd0a6;outline-offset:2px}

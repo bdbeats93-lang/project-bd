@@ -1,4 +1,4 @@
-import {RotaryInput} from './RotaryInput'
+import {FxRotary} from './FxRotary'
 import {slotAddress} from './audio/Automation'
 import {useEffect,useState,type CSSProperties} from 'react'
 import {tuneSettings,type FXSlot} from './audio/Mixer'
@@ -45,7 +45,7 @@ export function InfernoFX({slot,onChange,engine,channel,index}:PluginProps){
  const patch=(p:Partial<TuneSettings>)=>{const {key,amount,...opts}=p;onChange({...slot,...(key==null?{}:{key}),...(amount==null?{}:{amount}),tune:{...slot.tune,...opts}})}
  const dial=(label:string,k:'amount'|'retune'|'humanize'|'vibrato'|'flex'|'fine'|'reference',min:number,max:number,unit:string,title:string)=>{
   const fraction=(cfg[k]-min)/(max-min)
-  return <label className="inferno-knob" title={title}><span>{label}</span><span className="inferno-dial" aria-hidden="true" style={{'--arc':`${fraction*270}deg`,'--position':`${-135+fraction*270}deg`} as CSSProperties}><i/></span><RotaryInput aria-label={label} min={min} max={max} value={cfg[k]} onValue={v=>patch({[k]:v})} automation={slotAddress(channel,index,slot.kind,k,`INFERNO · ${channel} · ${label}`,min,max)}/><output>{cfg[k]} {unit}</output></label>
+  return <label className="inferno-knob" title={title}><span>{label}</span><FxRotary aria-label={label} aria-valuetext={`${cfg[k]} ${unit}`} min={min} max={max} value={cfg[k]} onValue={v=>patch({[k]:v})} automation={slotAddress(channel,index,slot.kind,k,`INFERNO · ${channel} · ${label}`,min,max)}><span className="inferno-dial" aria-hidden="true" style={{'--arc':`${fraction*270}deg`,'--position':`${-135+fraction*270}deg`} as CSSProperties}><i/></span></FxRotary><output>{cfg[k]} {unit}</output></label>
  }
  const track=cfg.notes.toString(2).replaceAll('0','').length
  const deviation=pitch?Math.round((pitch.input-pitch.target)*100):0

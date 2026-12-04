@@ -15,3 +15,5 @@
 .timeline-ruler .playlist-track-add:not(:disabled):hover{background:#235447;border-color:#81e7c4}
 .timeline-ruler .playlist-track-add:focus-visible{outline:2px solid #93ffdd;outline-offset:1px}
 .timeline-ruler .playlist-track-add:disabled{opacity:.42;cursor:default}
+.playlist-erase .playlist-audio-clip,.playlist-erase .playlist-pattern-clip{cursor:not-allowed}
+.playlist-erase .playlist-audio-clip:hover,.playlist-erase .playlist-pattern-clip:hover{outline:2px solid #f1949c;outline-offset:-1px}

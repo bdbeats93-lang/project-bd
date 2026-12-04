@@ -44,3 +44,7 @@
 @media (max-width:620px){.subforge-top-deck{grid-template-columns:minmax(0,1fr)}.subforge-analysis svg{height:44px}}
 @media (max-width:400px){.subforge-grid{grid-template-columns:minmax(0,1fr)}.subforge-library{display:grid;grid-template-columns:1fr 1fr}.subforge-library>strong,.subforge-presets{grid-column:1/-1}.subforge-presets{grid-template-columns:repeat(3,minmax(0,1fr))}.subforge-plate{display:none}}
 .r13-instrument .panel-title button.subforge-launch{border:1px solid #b07f61;border-radius:4px;padding:3px 5px;background:#503727;color:#ffd2af;font:700 8px ui-monospace,Menlo,monospace}
+.subforge-dial{position:relative;display:grid;place-items:center;width:30px;max-width:100%;aspect-ratio:1;border-radius:50%}
+.subforge-knob .subforge-dial i{width:100%;pointer-events:none}
+.subforge .subforge-knob .subforge-dial>.bd-rotary-input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0}
+.subforge-dial:focus-within{outline:2px solid #ffc690;outline-offset:2px}

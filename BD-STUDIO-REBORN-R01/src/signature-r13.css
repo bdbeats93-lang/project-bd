@@ -38,7 +38,6 @@
 .sig13-pitch output{grid-column:1/-1;color:#c0c6cb}
 .sig13-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;background:linear-gradient(#2c3135,#212529);border:1px solid #495056;border-radius:5px;padding:10px 6px}
 .sig13-controls label{width:88px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;justify-content:space-between}
-.sig13-controls input{width:68px;height:13px;margin:1px 0;accent-color:var(--sig13)}
 .sig13-controls output{color:var(--sig13);font:600 10px ui-monospace,monospace;font-variant-numeric:tabular-nums}
 .sig13-select select{background:#151a20;color:#e5edf1;border:1px solid #687077;border-radius:3px;padding:6px 3px;font-size:11px;width:78px;text-transform:none;letter-spacing:normal}
 .sig13-dial{position:relative;width:39px;height:39px;border-radius:100%;border:1px solid #080a0c;background:conic-gradient(from 225deg,var(--sig13) var(--turn),#13171a 0);box-shadow:0 3px 4px #0009}

@@ -90,6 +90,34 @@ const tests:Record<string,()=>Promise<void>>={
   const x=center.getChannelData(0),y=center.getChannelData(1)
   assert(x.every((n,i)=>Math.abs(n-y[i])<.00001),'Zero stereo width should give matched left/right waveforms')
  },
+ 'HALO Playlist automation renders blend, both delays, width and tone into the real WAV path':async()=>{
+  const keys=['amount','first','second','width','tone'] as const
+  type Key=typeof keys[number]
+  const target={amount:84,first:38,second:49,width:19,tone:2800}
+  const baseline={amount:27,first:14,second:25,width:86,tone:8800}
+  const render=async(key:Key,method:'baseline'|'manual'|'lane')=>{
+   const engine=new AudioEngine(),b=new AudioBuffer({length:Math.floor(rate*.7),numberOfChannels:1,sampleRate:rate})
+   const data=b.getChannelData(0)
+   data[Math.floor(rate*.1)]=.5
+   for(let i=Math.floor(rate*.21);i<Math.floor(rate*.55);i++)data[i]=.15*Math.sin(i/rate*2*Math.PI*320)+.16*Math.sin(i/rate*2*Math.PI*5900)
+   engine.setBpm(120)
+   engine.setArrangement(true,[],[])
+   engine.setAudioClips([{buffer:b,id:'double-pan',name:'test',start:2,track:0,offset:0,duration:b.duration,gain:1}])
+   const set={...baseline,...(method==='manual'?{[key]:target[key]}:{})}
+   engine.setMix({'vocal-0':{...defaultStrip(),slots:[{kind:'vocalDouble',enabled:true,amount:set.amount,vocalDouble:{first:set.first,second:set.second,width:set.width,tone:set.tone}}]}})
+   if(method==='lane')engine.setAutomation([{target:'vocal-0',parameter:`slot:0:vocalDouble:${key}`,points:[{step:0,value:target[key]}]}])
+   return engine.renderWav(rate,0,'vocal-0')
+  }
+  for(const key of keys){
+   const [base,manual,lane]=await Promise.all([render(key,'baseline'),render(key,'manual'),render(key,'lane')])
+   let delta=0,also=0
+   for(let c=0;c<2;c++){
+    const a=base.getChannelData(c),m=manual.getChannelData(c),l=lane.getChannelData(c)
+    for(let i=rate;i<2*rate;i++){delta+=(m[i]-a[i])**2;also+=(l[i]-m[i])**2}
+   }
+   assert(delta>.000001&&also<delta*.0001,`HALO ${key}: expected automated waveform to match manually edited setting and differ from baseline: ${delta}/${also}`)
+  }
+ },
  'Vocal preset chains retain manually set slots and will not partially overwrite a full mixer':async()=>{
   const first:FXSlot={kind:'filter',enabled:false,amount:38}
   const chain=vocalChains[2],slots=appendVocalChain([first,null],chain)

@@ -1,5 +1,5 @@
 import {VocalDoubleFX} from './VocalDoubleFX'
-import {RotaryInput} from './RotaryInput'
+import {FxRotary} from './FxRotary'
 import {slotAddress} from './audio/Automation'
 import {VocalCleanupFX} from './VocalCleanupFX'
 import {isVocalCleanup,type VocalCleanupKind} from './audio/VocalCleanup'
@@ -52,8 +52,7 @@ function StandardFX({slot,onChange,engine,channel,index}:PluginProps){
  const knob=(label:string,key:Param,min:number,max:number,initial:number,unit:string,step=1)=>{
   const v=slot[key]??initial
   return <label className="sig13-knob" key={key}><span>{label}</span>
-   <span className="sig13-dial" aria-hidden="true" style={{'--turn':`${clamp((v-min)/(max-min),0,1)*270}deg`,'--angle':`${-135+clamp((v-min)/(max-min),0,1)*270}deg`} as CSSProperties}/>
-   <RotaryInput aria-label={label} min={min} max={max} step={step} value={v} onValue={next=>patch({[key]:next})} automation={key==='decay'?undefined:slotAddress(channel,index,slot.kind,key,`${name} · ${channel} · ${label}`,min,max,step)}/>
+   <FxRotary aria-label={label} aria-valuetext={`${v} ${unit}`} min={min} max={max} step={step} value={v} onValue={next=>patch({[key]:next})} automation={key==='decay'?undefined:slotAddress(channel,index,slot.kind,key,`${name} · ${channel} · ${label}`,min,max,step)}><span className="sig13-dial" aria-hidden="true" style={{'--turn':`${clamp((v-min)/(max-min),0,1)*270}deg`,'--angle':`${-135+clamp((v-min)/(max-min),0,1)*270}deg`} as CSSProperties}/></FxRotary>
    <output>{v}{unit&&(' '+unit)}</output>
   </label>
  }

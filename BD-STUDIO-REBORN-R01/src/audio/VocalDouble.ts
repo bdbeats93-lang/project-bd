@@ -17,7 +17,8 @@ export function createVocalDouble(ctx:BaseAudioContext){
  wet.connect(out)
  const targets=[dry.gain,wet.gain,taps[0].delayTime,taps[1].delayTime,pans[0].pan,pans[1].pan,low.frequency]
  let previous:number[]=[]
- return {input,out,nodes:[input,out,dry,wet,mono,high,low,...taps,...pans],update:(amount:number,settings?:Partial<VocalDoubleSettings>)=>{
+ const automation={dry:dry.gain,wet:wet.gain,first:taps[0].delayTime,second:taps[1].delayTime,left:pans[0].pan,right:pans[1].pan,tone:low.frequency}
+ return {input,out,automation,nodes:[input,out,dry,wet,mono,high,low,...taps,...pans],update:(amount:number,settings?:Partial<VocalDoubleSettings>)=>{
   const mix=limit(amount,28,0,100)/100,s=vocalDoubleSettings(settings)
   const next=[1-mix,mix*.5,s.first/1000,s.second/1000,-s.width/100,s.width/100,Math.min(ctx.sampleRate*.475,s.tone)]
   for(let i=0;i<targets.length;i++){

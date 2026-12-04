@@ -111,6 +111,19 @@ export class MixerBus {
      const doubler=createVocalDouble(ctx)
      tail.connect(doubler.input);tail=doubler.out;this.slotNodes.push(...doubler.nodes)
      register(index,p=>doubler.update(p.amount,p.vocalDouble))
+     const a=doubler.automation,mixFraction=(v:number)=>within(v,28,0,100)/100
+     const amountKey=`slot:${index}:${s.kind}:amount`
+     this.slotAutomation.set(amountKey,(value,time)=>{
+      const wet=mixFraction(value)
+      this.schedule(a.wet,wet*.5,time);this.schedule(a.dry,1-wet,time)
+     })
+     parameter('first',a.first,v=>within(v,14,2,70)/1000)
+     parameter('second',a.second,v=>within(v,25,2,70)/1000)
+     this.slotAutomation.set(`slot:${index}:${s.kind}:width`,(value,time)=>{
+      const width=within(value,82,0,100)/100
+      this.schedule(a.left,-width,time);this.schedule(a.right,width,time)
+     })
+     parameter('tone',a.tone,v=>Math.min(ctx.sampleRate*.475,within(v,7500,1200,15500)))
     }else if(s.kind==='drive'){
      const drive=createBeatDrive(ctx)
      tail.connect(drive.input);tail=drive.out;this.slotNodes.push(...drive.nodes)

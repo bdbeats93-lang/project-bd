@@ -1,0 +1,74 @@
+.bd-startup-intro[data-stage=inferno] {background:#0b0504;animation:none;color:#fce4c7}
+.bd-startup-intro:not([data-stage=signature]) :is(.bd-intro-field,.bd-intro-corner,.bd-intro-lockup) {display:none}
+.bd-preintro {display:none}
+.bd-startup-intro[data-stage=inferno] .bd-preintro {
+ display:grid;place-items:center;position:absolute;inset:0;isolation:isolate;
+ background:radial-gradient(ellipse at 50% 45%,#471608 0%,#1d0908 37%,#080405 76%);
+ animation:bd-pre-stage-out 150ms ease-in 1.85s both;
+}
+.bd-preintro-rules {
+ position:absolute;inset:clamp(16px,5vh,50px) clamp(18px,5vw,68px);z-index:-1;
+ border-top:1px solid #883f233d;border-bottom:1px solid #883f233d;
+ background:linear-gradient(90deg,transparent 0 49.9%,#b0522e29 50% 50.07%,transparent 50.15%);
+}
+.bd-preintro-lockup {text-align:center;display:grid;justify-items:center;padding-bottom:min(4vh,30px)}
+.bd-preintro-portrait {position:relative;width:min(61vw,52vh,366px);aspect-ratio:1;isolation:isolate}
+.bd-preintro-portrait img {
+ display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:screen;
+ mask-image:radial-gradient(closest-side,#000 73%,#000a 91%,transparent 100%);
+ animation:bd-pre-ignite 1.8s cubic-bezier(.15,.83,.3,1) both;
+}
+.bd-preintro-aura {
+ position:absolute;inset:0;background:radial-gradient(circle,#db572a8f,transparent 70%);z-index:-1;
+ animation:bd-pre-aura 1.76s ease-out both;
+}
+.bd-preintro-wisps {
+ position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;
+ fill:url(#bd-preintro-flame);filter:blur(1px);mix-blend-mode:screen;
+ animation:bd-pre-wisps 1.4s ease-out 160ms both;
+}
+.bd-preintro-wisps path {transform-box:fill-box;transform-origin:center bottom;animation:bd-pre-flame 390ms ease-in-out infinite alternate}
+.bd-preintro-wisps path:nth-child(2) {animation-duration:280ms;animation-direction:alternate-reverse}
+.bd-preintro-wisps path:nth-child(3) {animation-duration:310ms}
+.bd-preintro-sparks{position:absolute;inset:0;pointer-events:none}
+.bd-preintro-sparks i {
+ position:absolute;left:var(--spark-x);top:var(--spark-y);width:var(--spark-size);height:var(--spark-size);border-radius:50%;
+ background:#ffbe72;box-shadow:0 0 8px #f95a21;opacity:0;
+ animation:bd-pre-spark var(--spark-speed) ease-out var(--spark-delay) both;
+}
+.bd-preintro-title {margin-top:clamp(-18px,-2vh,-8px);animation:bd-pre-title 600ms ease-out 250ms both}
+.bd-preintro-title h1 {
+ margin:0;color:#e48c58;letter-spacing:.045em;font:bold italic clamp(28px,6.6vw,68px)/1 Arial,sans-serif;
+ text-shadow:0 2px 3px #000,0 0 23px #9d310969;
+}
+.bd-preintro-title h1 strong {font-weight:900;color:#ffe1b6}
+.bd-preintro-title p {margin:.8em 0 0;font:600 clamp(8px,2.1vw,10px) ui-monospace,monospace;letter-spacing:.45em;color:#e1a383}
+.bd-startup-intro[data-stage=inferno] .bd-intro-skip {border-color:#a2593c;color:#f6cbad;background:#1d100d}
+.bd-startup-intro[data-stage=inferno] .bd-intro-skip:focus-visible {outline-color:#ffc481}
+@keyframes bd-pre-ignite {
+ 0% {transform:scale(.91);filter:brightness(.2) saturate(.5);opacity:.28}
+ 19% {transform:scale(1.025);filter:brightness(1.31) saturate(1.2);opacity:1}
+ 46%,100% {transform:scale(1);filter:brightness(1.04) saturate(1.04);opacity:1}
+}
+@keyframes bd-pre-aura {
+ 0%,9% {opacity:.05;transform:scale(.7)}
+ 26% {opacity:.72;transform:scale(1.18)}
+ 75%,100% {opacity:.29;transform:scale(1.12)}
+}
+@keyframes bd-pre-wisps {
+ 0% {opacity:0;transform:scale(.98)}
+ 22% {opacity:.9;transform:scale(1.04)}
+ 76%,100% {opacity:.29;transform:scale(1.03)}
+}
+@keyframes bd-pre-flame {from {transform:skewX(-7deg) scaleY(.83)}to {transform:skewX(7deg) scaleY(1.12)}}
+@keyframes bd-pre-spark {
+ 0% {opacity:0;transform:translate(0,0) scale(.5)}
+ 18% {opacity:.9}
+ 100% {opacity:0;transform:translate(var(--spark-drift),var(--spark-rise)) scale(.15)}
+}
+@keyframes bd-pre-title {from {opacity:0;transform:translateY(8px)}to {opacity:1;transform:translateY(0)}}
+@keyframes bd-pre-stage-out {to {opacity:0}}
+@media(prefers-reduced-motion:reduce){
+ .bd-startup-intro[data-stage=inferno] :is(.bd-preintro,.bd-preintro-portrait img,.bd-preintro-aura,.bd-preintro-title,.bd-preintro-wisps,.bd-preintro-wisps path,.bd-preintro-sparks i){animation:none}
+ .bd-preintro-aura{opacity:.42}
+}

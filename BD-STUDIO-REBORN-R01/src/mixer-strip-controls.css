@@ -7,3 +7,30 @@
 .pro-mixer .mixer-strip-control input.bd-rotary-input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
 .mixer-strip-control:focus-within .mixer-strip-dial{outline:2px solid #a0ffd4;outline-offset:1px}
 .pro-mixer .strip .strip-name{white-space:nowrap;line-height:1;height:18px}
+
+/* Keep the same Mixer element mounted: only surrounding dock geometry changes. */
+.signature-workspace:has(.mixer-dock > .mixer-maximized) .workspace > :is(.browser,.browser-divider){display:none}
+.signature-workspace .reborn-grid:has(.mixer-dock > .mixer-maximized){display:flex;align-items:stretch;min-height:0;overflow:hidden}
+.signature-workspace .reborn-grid:has(.mixer-dock > .mixer-maximized)>:not(.reborn-mixer){display:none}
+.signature-workspace .reborn-grid:has(.mixer-dock > .mixer-maximized)>.reborn-mixer{flex:1;min-width:0;min-height:0;overflow:hidden}
+.signature-workspace .dock:has(>.mixer-dock > .mixer-maximized)>:is(.center-dock,.vertical-split){display:none}
+.signature-workspace .dock:has(>.mixer-dock > .mixer-maximized)>.mixer-dock{flex:1 1 0;min-width:0;min-height:0}
+.signature-workspace .mixer-dock > .mixer-maximized{
+ display:grid;align-content:stretch;grid-template-columns:minmax(0,1fr) clamp(320px,31%,490px);
+ grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"console console" "summary insert" "strips effects";
+ width:100%;height:100%;min-width:0;min-height:0;overflow:hidden
+}
+.signature-workspace .mixer-dock > .mixer-maximized .mixer-console-title{grid-area:console;position:relative;min-height:29px;font-size:12px}
+.signature-workspace .mixer-dock > .mixer-maximized .mix-subhead{grid-area:summary;align-items:center}
+.signature-workspace .mixer-dock > .mixer-maximized .mixer-insert-title{grid-area:insert;position:relative}
+.signature-workspace .mixer-dock > .mixer-maximized .strips{grid-area:strips;height:auto;min-height:0;min-width:0;align-items:flex-start;padding:8px;gap:6px}
+.signature-workspace .mixer-dock > .mixer-maximized .strip{min-width:52px;max-width:95px;padding:7px 4px;gap:6px}
+.signature-workspace .mixer-dock > .mixer-maximized .fader-area,.signature-workspace .mixer-dock > .mixer-maximized .fader-area input{height:clamp(146px,33vh,340px)}
+.signature-workspace .mixer-dock > .mixer-maximized .fx-rack{
+ grid-area:effects;min-height:0;max-height:none;overflow:auto;align-content:start;border-left:1px solid var(--t-edge,var(--studio-edge,#455a62))
+}
+.signature-workspace .mixer-dock > .mixer-maximized.mix-edit-view{
+ grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"console" "insert" "effects"
+}
+.signature-workspace .mixer-dock > .mixer-maximized.mix-edit-view .fx-rack{border-left:0;padding:8px clamp(8px,2vw,24px)}
+.signature-workspace .mixer-dock > .mixer-maximized.mix-edit-view .fx-rack > *{width:min(100%,760px);justify-self:start;box-sizing:border-box}

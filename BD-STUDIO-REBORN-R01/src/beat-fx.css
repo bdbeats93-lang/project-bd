@@ -19,7 +19,6 @@
 .volcano-knobs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:10px 6px;gap:4px;background:linear-gradient(#262527,#19181a);box-shadow:inset 0 1px #fff2;border:1px solid #524238;border-radius:5px}
 .volcano-knobs label{display:grid;justify-items:center;align-content:center;gap:5px;min-width:0;font:650 10px ui-monospace,Menlo,monospace;text-transform:uppercase}
 .volcano-knobs output{color:var(--lava);font-variant-numeric:tabular-nums;white-space:nowrap}
-.volcano-knobs input{width:min(60px,83%);height:12px;margin:0;accent-color:#e49454}
 .volcano-dial{position:relative;width:clamp(29px,4.4vw,47px);aspect-ratio:1;border-radius:50%;display:block;background:conic-gradient(from 225deg,#ffc083 var(--arc),#343437 0);box-shadow:0 3px 4px #000b}
 .volcano-dial::before,.volcano-dial::after{content:'';position:absolute}
 .volcano-dial::before{inset:3px;border-radius:50%;border:1px solid #111;background:conic-gradient(from 20deg,#96918f,#211a18,#a4755e,#131317,#5a5859,#96918f)}

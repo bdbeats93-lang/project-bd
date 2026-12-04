@@ -1,0 +1,16 @@
+.signature-workspace .rack-note-grid{display:grid;grid-template-columns:minmax(min-content,1fr);gap:2px;min-width:0}
+.signature-workspace button.rack-note-preview{position:relative;display:block;width:100%;height:22px;min-height:0;padding:0;border:1px solid #3c6159;border-radius:3px;box-sizing:border-box;overflow:hidden;background:linear-gradient(180deg,#172e2c,#122421);text-align:left;color:#bce5c8}
+.signature-workspace button.rack-note-preview:hover{border-color:#7aa497;background:linear-gradient(180deg,#25413b,#142b25)}
+.signature-workspace button.rack-note-preview:focus-visible,.signature-workspace .rack-note-target:focus-visible{outline:2px solid #e8ffca;outline-offset:-2px}
+.rack-note-preview svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rack-note-guide{stroke:#3b5f57;stroke-width:1;vector-effect:non-scaling-stroke}
+.rack-note-mark{fill:#91dca8}
+.rack-note-mark.routed{fill:#8bc4e7}
+.rack-note-mark.quiet{fill:#677b78;opacity:.73}
+.rack-note-mark.playing{fill:#e2ffbc;opacity:1}
+.rack-note-playhead{stroke:#eafead;stroke-width:1;vector-effect:non-scaling-stroke}
+.rack-note-badge{position:absolute;z-index:1;right:2px;top:2px;display:inline-flex;align-items:center;gap:3px;padding:1px 3px;border-radius:2px;background:#102421c9;color:#bce5c8;font:700 8px/1 ui-monospace,Menlo,monospace;pointer-events:none}
+.signature-workspace .channel-row.rack-global-note-row{border-top:1px solid #38594e;background:#1f3633}
+.signature-workspace button.rack-note-target{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;text-align:left;color:#bfecd1;font-size:10px;padding:2px 3px}
+.signature-workspace .rack-note-target svg{flex:none}
+.signature-workspace .rack-global-note-row small{color:#b4c9c1;font:650 8px ui-monospace,Menlo,monospace;text-align:center}

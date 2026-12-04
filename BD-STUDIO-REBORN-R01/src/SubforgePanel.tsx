@@ -51,7 +51,17 @@ export function SubforgePanel({engine,target,settings,change,onPreset,onAudition
  const value=(k:Knob)=>k.startsWith('bass')?bassValue(settings,k as BassKnob):Number(settings[k])||0
  const input=(key:Knob,name:string,min:number,max:number,step:number,macro:boolean)=>{
   const v=value(key),fill=(v-min)/(max-min)
-  return <label className={macro?'subforge-macro':'subforge-knob'} key={key}><span>{name}</span>{!macro&&<i aria-hidden="true" style={{'--arc':`${fill*270}deg`,'--angle':`${fill*270-135}deg`} as CSSProperties}/>}<RotaryInput nativeDrag={macro} aria-label={macro?'Subforge '+name:name==='Pitch'?'Bass pitch semitones':'Subforge '+name} min={min} max={max} step={step} value={v} onValue={n=>change({[key]:n})} automation={ctl(target,'voice:'+key,channelName+' · '+name,min,max,step)}/><output>{units(key,v)}</output></label>
+  const control=<RotaryInput nativeDrag={macro} aria-label={macro?'Subforge '+name:name==='Pitch'?'Bass pitch semitones':'Subforge '+name}
+   aria-valuetext={units(key,v)} min={min} max={max} step={step} value={v} onValue={n=>change({[key]:n})}
+   automation={ctl(target,'voice:'+key,channelName+' · '+name,min,max,step)}/>
+  return <label className={macro?'subforge-macro':'subforge-knob'} key={key}>
+   <span>{name}</span>
+   {macro?control:<span className="subforge-dial" title="Drag to turn · Shift for fine adjustment · Right-click to automate">
+    <i aria-hidden="true" style={{'--arc':`${fill*270}deg`,'--angle':`${fill*270-135}deg`} as CSSProperties}/>
+    {control}
+   </span>}
+   <output>{units(key,v)}</output>
+  </label>
  }
  return <section className="subforge" aria-label="BD SUBFORGE Bass">
   <header className="subforge-top"><div><AudioLines size={17}/><span>BD <strong>SUBFORGE</strong></span><small>BASS INSTRUMENT</small></div><div><button onClick={onAudition} aria-label="Audition instrument preset"><Play size={11}/> Audition</button><button onClick={()=>{if(chosen)onPreset(chosen.id)}} disabled={!chosen}>Reset preset</button><button onClick={onAdd} disabled={!chosen} aria-label="Add preset as Rack instrument"><Plus size={12}/> Rack</button></div></header>

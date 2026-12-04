@@ -21,7 +21,6 @@
 .cleanup-knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:4px;background:linear-gradient(#30383c,#22292c);border:1px solid #5b686e;border-radius:5px;padding:7px 4px}
 .cleanup-knobs label{display:grid;justify-items:center;align-content:center;min-width:0;gap:3px;font:650 9px ui-monospace,Menlo,monospace;text-transform:uppercase;text-align:center}
 .cleanup-knobs output{color:var(--cleanup);white-space:nowrap;font-variant-numeric:tabular-nums}
-.cleanup-knobs input{width:min(65px,86%);height:12px;margin:0;accent-color:var(--cleanup)}
 .cleanup-knobs b{width:36px;aspect-ratio:1;border-radius:50%;position:relative;background:conic-gradient(from 225deg,var(--cleanup) var(--arc),#151c21 0);box-shadow:0 3px 4px #0009}
 .cleanup-knobs b::before{content:'';position:absolute;inset:3px;border-radius:50%;background:conic-gradient(from 0deg,#394a50,#13171b,#6d7f85,#14181a,#394a50)}
 .cleanup-knobs b::after{content:'';position:absolute;inset:7px;transform:rotate(var(--pointer));background:linear-gradient(#eff7fa 0 22%,transparent 22%) center/2px 100% no-repeat}

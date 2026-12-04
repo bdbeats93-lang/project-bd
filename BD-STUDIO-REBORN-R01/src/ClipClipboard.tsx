@@ -10,13 +10,14 @@ export function clipEditorShortcut(e:KeyboardEvent<HTMLElement>,actions:{all:()=
  if(action){e.preventDefault();e.stopPropagation();if(!e.repeat)action()}
 }
 export const toggleSelectedClip=(current:string[],id:string,multi:boolean)=>!multi?[id]:current.includes(id)?current.filter(x=>x!==id):[...current,id]
-export function ClipClipboardToolbar({area,selecting,onSelectMode,hasClips,count,canPaste,pasteAnchor,all,copy,paste,remove}:{area:string;selecting:boolean;onSelectMode:()=>void;hasClips:boolean;count:number;canPaste:boolean;pasteAnchor?:string;all:()=>void;copy:()=>void;paste:()=>void;remove:()=>void}){
+export function ClipClipboardToolbar({area,selecting,onSelectMode,hasClips,count,canPaste,pasteAnchor,all,copy,paste,remove,eraser}:{area:string;selecting:boolean;onSelectMode:()=>void;hasClips:boolean;count:number;canPaste:boolean;pasteAnchor?:string;all:()=>void;copy:()=>void;paste:()=>void;remove:()=>void;eraser?:{active:boolean;toggle:()=>void}}){
  return <div className="clip-clipboard-tools" role="group" aria-label={area+' clip editing'}>
   <button type="button" aria-pressed={selecting} onClick={onSelectMode} aria-label={area+' Select tool'} title="Select clips without moving or drawing · Shift-click to toggle"><MousePointer2 size={13}/> Select</button>
   <button type="button" disabled={!hasClips} onClick={all} aria-label={area+' Select all clips'} title="Select all clips · ⌘/Ctrl+A"><ListChecks size={13}/></button>
   <button type="button" disabled={!count} onClick={copy} aria-label={area+' Copy clips'} title="Copy selected clips · ⌘/Ctrl+C"><Copy size={13}/> Copy</button>
   <button type="button" disabled={!canPaste} onClick={paste} aria-label={area+' Paste clips'} title={`Paste ${pasteAnchor??'at the cursor'} · ⌘/Ctrl+V`}><ClipboardPaste size={13}/> Paste</button>
-  <button type="button" disabled={!count} onClick={remove} aria-label={area+' Delete clips'} title="Delete selected clips · Delete/Backspace"><Trash2 size={13}/> Delete</button>
+  <button type="button" disabled={eraser?false:!count} aria-pressed={eraser?.active}
+   onClick={eraser?.toggle??remove} aria-label={area+' Delete clips'} title={eraser?'Toggle eraser · Click a clip to erase it · Delete/Backspace removes selection':'Delete selected clips · Delete/Backspace'}><Trash2 size={13}/> Delete</button>
   {canPaste&&pasteAnchor&&<small aria-live="polite">Paste → {pasteAnchor}</small>}
   {count>0&&<small>{count} selected</small>}
  </div>

@@ -1,8 +1,11 @@
 import {useLayoutEffect,useRef,useState} from 'react'
 import './startup-intro.css'
+import {InfernoPreIntro} from './InfernoPreIntro'
 
-const INTRO_MS=2000
-const INTRO_SOUND=import.meta.env.BASE_URL+'intro/bd-signature.mp3'
+const PREINTRO_MS=2000, SIGNATURE_MS=2000
+const OPENING_MS=PREINTRO_MS+SIGNATURE_MS
+// Play one file so Safari only has to authorize a single gesture, and the two cues cannot overlap.
+const INTRO_SOUND=import.meta.env.BASE_URL+'intro/bd-inferno-signature.mp3'
 export const replayStartupIntro=()=>window.dispatchEvent(new Event('bd-replay-startup-intro'))
 
 export function StartupIntro(){
@@ -12,9 +15,9 @@ export function StartupIntro(){
  useLayoutEffect(()=>{
   const dialog=layer.current,audio=sound.current
   if(!dialog?.showModal||!audio)return
-  let timer=0,deadline=0,run=0
+  let stageTimer=0,timer=0,started=0,run=0,wasBlocked=false
   audio.volume=.78
-  const stop=()=>{clearTimeout(timer);run++;audio.pause()}
+  const stop=()=>{clearTimeout(stageTimer);clearTimeout(timer);run++;audio.pause()}
   const dismiss=()=>{
    stop()
    if(dialog.open)dialog.close()
@@ -23,33 +26,43 @@ export function StartupIntro(){
    if(document.hidden)return
    void audio.play().then(()=>{
     if(run!==generation||!dialog.open)return
-    const elapsed=Math.max(0,performance.now()-(deadline-INTRO_MS))/1000
+    const elapsed=Math.max(0,performance.now()-started)/1000
     // Align playback to the logo if fetching/decoding took longer than a frame.
-    if(audio.readyState>=1&&elapsed>audio.currentTime+.035&&elapsed<INTRO_MS/1000)audio.currentTime=elapsed
+    if(audio.readyState>=1&&elapsed>audio.currentTime+.035&&elapsed<OPENING_MS/1000)audio.currentTime=elapsed
    }).catch((error:unknown)=>{
-    if(run===generation&&dialog.open&&error instanceof DOMException&&error.name==='NotAllowedError')setShowSound(true)
+    if(run===generation&&dialog.open&&error instanceof DOMException&&error.name==='NotAllowedError'){wasBlocked=true;setShowSound(true)}
    })
   }
+  const enterSignature=()=>{if(dialog.open)dialog.dataset.stage='signature'}
   const start=(replay=false)=>{
-   stop();setShowSound(false)
-   if(!dialog.open){
-    try{dialog.showModal()}catch{return}
-   }else if(replay){
-    // Clicking the sound control restarts both parts on the same downbeat.
+   stop();setShowSound(false);wasBlocked=false
+   if(dialog.open&&replay){
     dialog.setAttribute('data-restarting','')
+    dialog.dataset.stage='inferno'
     void dialog.offsetWidth
     dialog.removeAttribute('data-restarting')
+   }else if(!dialog.open){
+    dialog.dataset.stage='inferno'
+    try{dialog.showModal()}catch{return}
    }
-   deadline=performance.now()+INTRO_MS
-   timer=window.setTimeout(dismiss,INTRO_MS)
+   started=performance.now()
+   stageTimer=window.setTimeout(enterSignature,PREINTRO_MS)
+   timer=window.setTimeout(dismiss,OPENING_MS)
    audio.currentTime=0
    play(run)
   }
   const replay=()=>start(true)
   dismissRef.current=dismiss;audibleRef.current=replay
   const onVisible=()=>{
+   if(!dialog.open)return
    if(document.hidden){audio.pause();return}
-   if(dialog.open&&performance.now()>=deadline)dismiss()
+   const elapsed=performance.now()-started
+   if(elapsed>=OPENING_MS){dismiss();return}
+   if(elapsed>=PREINTRO_MS)enterSignature()
+   if(!wasBlocked&&audio.paused){
+    if(audio.readyState>=1)audio.currentTime=elapsed/1000
+    play(run)
+   }
   }
   const keys=(event:KeyboardEvent)=>{
    if(!dialog.open||event.key==='Tab')return
@@ -77,6 +90,7 @@ export function StartupIntro(){
  },[])
  return <dialog ref={layer} className="bd-startup-intro" aria-label="BD Studio opening">
   <audio ref={sound} src={INTRO_SOUND} preload="auto" aria-hidden="true"/>
+  <InfernoPreIntro/>
   <div className="bd-intro-field" aria-hidden="true"/>
   <div className="bd-intro-corner bd-intro-corner-left" aria-hidden="true"/>
   <div className="bd-intro-corner bd-intro-corner-right" aria-hidden="true"/>
