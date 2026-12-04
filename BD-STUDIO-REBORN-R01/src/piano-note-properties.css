@@ -1,0 +1,19 @@
+.piano-note-properties{box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:9px;color:#dfe9ef;background:#35444d;border:1px solid #8798a0;border-radius:4px;box-shadow:0 12px 40px #000b;font:13px system-ui;color-scheme:dark}
+.piano-note-properties::backdrop{background:#09121780}
+.piano-note-properties header,.piano-note-properties footer,.note-property-meta{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.piano-note-properties h2{margin:0 0 4px;font-size:17px;font-weight:600}.piano-note-properties h2 strong{color:#f5d477}
+.piano-note-properties button{color:#e2eef2;background:#25343b;border:1px solid #637984;border-radius:4px;padding:4px 10px;cursor:pointer}
+.piano-note-properties button:hover,.piano-note-properties button:focus-visible{border-color:#97f2cc}.piano-note-properties header button{display:grid;place-items:center;padding:2px}
+.piano-note-properties fieldset{margin:6px 0 8px;padding:6px;border:1px solid #26363e;background:#283740}
+.piano-note-properties legend{padding:0 5px;color:#c1d5e0;font-weight:600}
+.note-property-dials{display:grid;grid-template-columns:repeat(4,1fr);margin:3px 4px 7px;gap:5px;text-align:center}
+.note-property-dial-face{position:relative;width:38px;height:38px;margin:auto auto 3px;border:1px solid #516571;border-radius:50%;background:radial-gradient(circle at 35% 22%,#566b75,#26343c 72%);box-shadow:0 2px 3px #162229,inset 0 0 0 2px #34444d}
+.note-property-dial-face i{position:absolute;inset:2px;transform:rotate(var(--note-knob-angle));border-radius:50%}
+.note-property-dial-face i::after{content:'';position:absolute;left:calc(50% - 1px);top:2px;width:2px;height:6px;border-radius:2px;background:var(--note-knob-color)}
+.note-property-dial-face input.bd-rotary-input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+.note-property-dial-face:focus-within{outline:2px solid #9af4c9}
+.note-property-dial b,.note-property-dial output{display:block;font:10px/1.3 ui-monospace,monospace}
+.note-property-dial output{color:#a7bac5}.note-property-time label,.note-property-meta label{display:flex;align-items:center;gap:6px}
+.note-property-time label{display:grid;grid-template-columns:90px minmax(0,125px) auto;margin:3px 0 4px 4px}
+.note-property-time input{min-width:0;background:#632e3a;color:#ffe8b5;border:1px solid #9b5765;border-radius:4px;padding:4px}
+.piano-note-properties p[role=alert]{margin:4px 0;color:#ffbbb9}.piano-note-properties button[type=submit]{background:#255244}

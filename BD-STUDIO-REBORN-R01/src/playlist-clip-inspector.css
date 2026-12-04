@@ -1,0 +1,41 @@
+.floating-window:has(.playlist-clip-inspector):not(.floating-max):not(.floating-min){width:min(590px,calc(100vw - 120px));height:auto;max-height:min(561px,calc(100dvh - 135px))}
+.floating-window:has(.playlist-clip-inspector)>header{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.playlist-clip-inspector{--clip-accent:#92efbd;--clip-line:#45615b;--clip-ink:#e0e9e7;background:linear-gradient(145deg,#2c3739,#202a2d 66%);color:var(--clip-ink);font:11px system-ui}
+.playlist-clip-inspector fieldset{margin:0;padding:0;min-width:0;border:0}
+.clip-inspector-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;background:#1a2529;border-bottom:1px solid var(--clip-line)}
+.clip-inspector-id{min-width:0;flex:1;display:flex;align-items:center;gap:6px;color:#a8e8c5}
+.clip-inspector-id>svg{flex:none}
+.clip-inspector-id>div{min-width:0}
+.clip-inspector-id strong,.clip-inspector-id small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clip-inspector-id small,.clip-inspector-card small{color:#b2c5c6;font-size:9px}
+.clip-inspector-enabled,.clip-inspector-checks label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.playlist-clip-inspector input[type=checkbox]{accent-color:#79dba5;margin:0}
+.clip-inspector-reset{background:#304541;color:#e3f7ed;border:1px solid #58776d;border-radius:4px;padding:5px 6px;white-space:nowrap}
+.clip-inspector-dial{display:grid;justify-items:center;gap:2px;color:#b9d1c5;font:650 8px ui-monospace,Menlo,monospace;text-align:center;flex:none}
+.clip-inspector-dial output{font-size:9px;min-width:38px;white-space:nowrap;color:#e4fae8}
+.clip-inspector-face{width:31px;height:31px;position:relative;display:block;border-radius:50%;background:conic-gradient(from 225deg,var(--clip-accent) var(--clip-knob-fill),#101a1d 0);box-shadow:0 2px 6px #000b}
+.clip-inspector-face:before{content:'';position:absolute;inset:2px;border-radius:50%;background:radial-gradient(circle at 35% 20%,#657578,#28383b 69%,#101b1c);pointer-events:none}
+.clip-inspector-face:after{content:'';position:absolute;inset:4px;transform:rotate(var(--clip-knob-angle));background:linear-gradient(var(--clip-accent) 0 23%,transparent 23%) center/1.5px 100% no-repeat;pointer-events:none}
+.clip-inspector-face:focus-within{outline:2px solid #bcf6cb;outline-offset:2px}
+.clip-inspector-face .bd-rotary-input{position:absolute;inset:0;z-index:1;width:100%;height:100%;opacity:0;margin:0}
+.clip-inspector-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:6px;padding:6px}
+.clip-inspector-card{min-width:0;background:#242f32;border:1px solid #46595a;padding:5px 6px;display:grid;gap:5px;align-content:start}
+.clip-inspector-card h3{margin:0 0 2px;color:#c7eadd;font-size:11px;font-weight:650;display:flex;align-items:center;gap:5px}
+.clip-inspector-card h3 svg{color:#8ed6ad}
+.clip-inspector-field{display:flex;align-items:center;gap:4px;justify-content:space-between;min-width:0;font-size:10px;color:#cddad7}
+.clip-inspector-field :is(input,select){min-width:0;width:57%;background:#172429;border:1px solid #506667;border-radius:3px;color:#e1eeea;font-size:10px;padding:4px;box-sizing:border-box}
+.clip-inspector-processing{display:grid;gap:6px;align-content:start;min-width:0}
+.clip-inspector-stretch{display:flex;align-items:center;gap:7px}
+.clip-inspector-stretch>div{flex:1;min-width:0}
+.clip-inspector-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;font-size:10px}
+.clip-inspector-wave{position:relative;margin:0 6px;height:93px;background:linear-gradient(180deg,#131e25,#19272d);border:1px solid #4d6460;color:#9be2bd;overflow:hidden}
+.clip-inspector-wave svg{position:absolute;inset:12px 0;width:100%;height:calc(100% - 24px);stroke:currentColor;stroke-width:.73;fill:none}
+.clip-inspector-wave .playlist-wave-baseline{stroke:#416256;stroke-width:.22}
+.clip-inspector-wave>span,.clip-inspector-wave>small{position:absolute;right:5px;color:#bad0c6;border-radius:2px;background:#152025b0;padding:0 3px}
+.clip-inspector-wave>span{top:4px;font-size:10px}
+.clip-inspector-wave>small{bottom:3px;font:650 8px ui-monospace,Menlo,monospace}
+.playlist-clip-inspector footer{color:#b0c9bf;display:flex;align-items:center;gap:4px;padding:6px;font-size:9px}
+@media(max-width:620px){
+ .floating-window:has(.playlist-clip-inspector):not(.floating-max):not(.floating-min){left:14px!important;width:calc(100vw - 28px)}
+ .clip-inspector-grid{grid-template-columns:minmax(0,1fr)}
+}

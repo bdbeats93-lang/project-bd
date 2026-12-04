@@ -496,6 +496,29 @@ const tests:Record<string,()=>Promise<void>>={
   }
   assert(rms(vocal.getChannelData(0),2.1,2.3)<.00001,'Vocal stem must not include the Playlist sample')
  },
+ 'Audio clip inspection effects and pan change the actual WAV without changing source PCM':async()=>{
+  const buffer=new AudioBuffer({length:rate,numberOfChannels:2,sampleRate:rate})
+  for(let i=0;i<rate;i++){
+   buffer.getChannelData(0)[i]=.06+.13*Math.sin(2*Math.PI*180*i/rate)
+   buffer.getChannelData(1)[i]=.03+.23*Math.sin(2*Math.PI*390*i/rate)
+  }
+  const render=async(sampleEffects?:import('../src/audio/ClipEffects').ClipSampleEffects,pan?:number)=>{
+   const engine=new AudioEngine()
+   engine.setArrangement(true,[],[])
+   engine.setAudioClips([{buffer,id:'inspect-fx',name:'test',start:0,track:0,offset:0,duration:1,gain:1,region:'playlist',sampleEffects,pan}])
+   return engine.renderWav(rate,0,'playlist-0')
+  }
+  const dry=await render(),swap=await render({swapStereo:true}),pol=await render({reversePolarity:true})
+  const left=dry.getChannelData(0),right=dry.getChannelData(1),sl=swap.getChannelData(0),p=pol.getChannelData(0)
+  assert(bin(sl,390,.15,.7)>bin(sl,180,.15,.7)*18&&bin(left,180,.15,.7)>bin(left,390,.15,.7)*18,'Stereo channel swap should exchange the original frequencies')
+  assert(Math.abs(p[8000]+left[8000])<.001&&Math.abs(left[8000])>.01,'Polarity reverse should invert the source samples')
+  const dc=await render({removeDC:true}),normal=await render({normalize:true}),hard=await render(undefined,-100)
+  const mean=(w:Float32Array)=>w.slice(rate/10,rate*9/10).reduce((sum,v)=>sum+v,0)/(rate*.8)
+  assert(Math.abs(mean(dc.getChannelData(0)))<.001&&mean(left)>.01,'DC removal should remove mean offset in the stem')
+  assert(rms(normal.getChannelData(1),.2,.7)>rms(right,.2,.7)*2.5,'Normalization should raise a quiet source')
+  assert(rms(hard.getChannelData(0),.2,.7)>.05&&rms(hard.getChannelData(1),.2,.7)<.00001,'Hard left pan should be audible only on the left')
+  assert(Math.abs(buffer.getChannelData(0)[0]-.06)<1e-6&&Math.abs(buffer.getChannelData(1)[0]-.03)<1e-6,'Editing must not modify the source PCM')
+ },
  'Playlist master and insert automation change actual WAV amplitude':async()=>{
   const length=rate*4,b=new AudioBuffer({length,numberOfChannels:1,sampleRate:rate})
   b.getChannelData(0).set(Float32Array.from({length},(_,i)=>.2*Math.sin(i*2*Math.PI*330/rate)))

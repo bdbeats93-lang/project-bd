@@ -1,11 +1,12 @@
 import './roll-r13.css'
-import {ClipboardPaste,Copy,MousePointer2,Pencil,RotateCcw,RotateCw,Scissors,SquareDashed,Trash2,VolumeX} from 'lucide-react'
+import {Group,Ungroup,ClipboardPaste,Copy,MousePointer2,Pencil,RotateCcw,RotateCw,Scissors,SquareDashed,Trash2,VolumeX} from 'lucide-react'
+import {PianoNoteProperties,noteColors} from './PianoNoteProperties'
 import {PianoVelocity,type NoteParameter} from './PianoVelocity'
 import {pointerGesture} from './PointerGesture'
 import {timelineWidth,useTimelinePinch} from './TimelinePinch'
 import {useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
 
-export type Note={pitch:number;step:number;length:number;velocity:number;channelId?:string;muted?:boolean;volume?:number;pan?:number}
+export type Note={pitch:number;step:number;length:number;velocity:number;channelId?:string;muted?:boolean;volume?:number;pan?:number;groupId?:string;color?:number}
 type EditTool='Draw'|'Select'|'Slice'|'Mute'|'Erase'
 const editModes=['Draw','Select','Slice','Mute'] as const
 const snapOptions=[['Off',0],['1/4',4],['1/8',2],['1/16',1],['1/16T',2/3],['1/32',.5],['1/64',.25]] as const
@@ -35,11 +36,12 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
  const [snap,setSnap]=useState(1),[liveSelection,setLiveSelection]=useState<string[]>()
  const liveSelectionRef=useRef<string[]>()
  const [editStatus,setEditStatus]=useState('')
+ const [properties,setProperties]=useState<string|null>(null)
  const blockClick=useRef(false),cancelGesture=useRef<(() => void)|null>(null)
  const latest=useRef(notes)
  latest.current=notes
  useEffect(()=>()=>cancelGesture.current?.(),[])
- useEffect(()=>{cancelGesture.current?.();setSelection([])},[channelId])
+ useEffect(()=>{cancelGesture.current?.();setSelection([]);setProperties(null)},[channelId])
  const occupied=useMemo(()=>{
   const cells=new Map<string,Note>()
   for(const note of notes)for(let i=Math.max(0,Math.floor(note.step));i<Math.min(steps,Math.ceil(note.step+note.length-1e-8));i++){
@@ -50,6 +52,24 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
  const byPitch=useMemo(()=>{const map=new Map<number,Note[]>();for(const n of notes){const list=map.get(n.pitch);if(list)list.push(n);else map.set(n.pitch,[n])}return map},[notes])
  const displaySelection=liveSelection??selection
  const selectedNotes=notes.filter(n=>displaySelection.includes(keyOf(n)))
+ const propertyNote=properties?notes.find(n=>keyOf(n)===properties):undefined
+ const groupKeys=(n:Note,current=latest.current)=>n.groupId?current.filter(v=>v.groupId===n.groupId).map(keyOf):[keyOf(n)]
+ const expandGroups=(ids:string[])=>[...new Set(latest.current.filter(n=>ids.includes(keyOf(n))).flatMap(n=>groupKeys(n)))]
+ const groupSelected=()=>{
+  const keys=new Set(expandGroups(selection));if(keys.size<2)return
+  const members=latest.current.filter(n=>keys.has(keyOf(n)))
+  if(members[0]?.groupId&&members.every(n=>n.groupId===members[0].groupId))return
+  const groupId=crypto.randomUUID()
+  onChange(latest.current.map(n=>keys.has(keyOf(n))?{...n,groupId}:n))
+  setSelection([...keys]);setEditStatus('Grouped '+keys.size+' notes')
+ }
+ const ungroupSelected=()=>{
+  const keys=new Set(expandGroups(selection));if(!latest.current.some(n=>keys.has(keyOf(n))&&n.groupId))return
+  onChange(latest.current.map(n=>{if(!keys.has(keyOf(n))||!n.groupId)return n;const {groupId:_,...ungrouped}=n;return ungrouped}))
+  setSelection([...keys]);setEditStatus('Ungrouped notes')
+ }
+ const openProperties=(n:Note)=>{cancelGesture.current?.();setProperties(keyOf(n))}
+
  const selectAll=()=>setSelection(notes.map(keyOf))
  const remove=()=>{
   if(!selectedNotes.length)return
@@ -64,7 +84,11 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
  const paste=()=>{
   if(!copiedNotes.length){setEditStatus('Select and copy notes first');return}
   const dest=clamp(cursor.step,0,lastStep()),current=latest.current
-  const additions=copiedNotes.map(note=>({...note,step:+(dest+note.step).toFixed(9),...(channelId?{channelId}:{})}))
+  const fresh=new Map<string,string>()
+  const additions=copiedNotes.map(note=>{
+   if(note.groupId&&!fresh.has(note.groupId))fresh.set(note.groupId,crypto.randomUUID())
+   return {...note,groupId:note.groupId?fresh.get(note.groupId):undefined,step:+(dest+note.step).toFixed(9),...(channelId?{channelId}:{})}
+  })
   if(additions.some(n=>n.step+n.length>steps+1e-8||current.some(o=>o.pitch===n.pitch&&o.step<n.step+n.length-1e-8&&n.step<o.step+o.length-1e-8))){
    setEditStatus('Paste blocked · choose an empty span that fits');return
   }
@@ -76,14 +100,24 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
  const root=noteNames.indexOf(rootName)
  const degrees=mode==='Minor'?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]
  const allowed=(p:number)=>root<0||degrees.includes((p-root+12)%12)
- const toggleSelection=(n:Note)=>{const k=keyOf(n);setSelection(old=>old.includes(k)?old.filter(x=>x!==k):[...old,k])}
- const select=(n:Note)=>setSelection([keyOf(n)])
+ const toggleSelection=(n:Note)=>{const keys=groupKeys(n);setSelection(old=>keys.every(k=>old.includes(k))?old.filter(x=>!keys.includes(x)):[...new Set([...old,...keys])])}
+ const select=(n:Note)=>setSelection(groupKeys(n))
  const change=(n:Note,patch:Partial<Note>)=>{
   const updated={...n,...patch};const current=latest.current
   if(!current.includes(n)||current.some(v=>v!==n&&overlaps(v,updated)))return false
   onChange(current.map(v=>v===n?updated:v))
-  setSelection([keyOf(updated)])
+  setSelection(v=>[...new Set([...v.filter(k=>k!==keyOf(n)&&groupKeys(n).includes(k)),keyOf(updated)])])
   return true
+ }
+ const nudgeNote=(note:Note,pitchDelta:number,stepDelta:number)=>{
+  const current=latest.current,linked=new Set(groupKeys(note,current)),members=current.filter(n=>linked.has(keyOf(n)))
+  const dx=clamp(stepDelta,-Math.min(...members.map(n=>n.step)),steps-Math.max(...members.map(n=>n.step+n.length)))
+  const dy=clamp(pitchDelta,48-Math.min(...members.map(n=>n.pitch)),83-Math.max(...members.map(n=>n.pitch)))
+  if(!dx&&!dy)return false
+  const next=members.map(n=>({...n,pitch:n.pitch+dy,step:+(n.step+dx).toFixed(7)}))
+  if(next.some(n=>current.some(other=>!linked.has(keyOf(other))&&overlaps(other,n))))return false
+  const moved=new Map(members.map((n,i)=>[keyOf(n),next[i]]))
+  onChange(current.map(n=>moved.get(keyOf(n))??n));setSelection(next.map(keyOf));return true
  }
  const changeExpression=(note:Note,parameter:NoteParameter,value:number)=>{
   const id=keyOf(note),current=latest.current
@@ -94,7 +128,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
  const split=(n:Note,i:number)=>{
   if(i<=n.step||i>=n.step+n.length)return
   const head={...n,length:i-n.step},tail={...n,step:i,length:n.step+n.length-i}
-  onChange(notes.flatMap(v=>v===n?[head,tail]:[v]));setSelection([keyOf(head),keyOf(tail)])
+  onChange(notes.flatMap(v=>v===n?[head,tail]:[v]));setSelection([...new Set([...groupKeys(n).filter(k=>k!==keyOf(n)),keyOf(head),keyOf(tail)])])
  }
  const muteSelection=()=>{
   const mute=selectedNotes.some(n=>!n.muted)
@@ -136,7 +170,8 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   const startX=e.clientX,startY=e.clientY,originScroll={x:scroll.scrollLeft,y:scroll.scrollTop}
   const column=(origin.closest('.piano-row')!.getBoundingClientRect().width-keyWidth)/steps
   if(!Number.isFinite(column)||column<=0){blockClick.current=false;return}
-  const group=motion==='move'&&selection.includes(keyOf(original))&&selectedNotes.length>1?selectedNotes:[original]
+  const grouped=new Set(groupKeys(original))
+  const group=motion==='move'?(selection.includes(keyOf(original))&&selectedNotes.length>1?selectedNotes:latest.current.filter(n=>grouped.has(keyOf(n)))):[original]
   const ids=new Set(group.map(keyOf)), untouched=latest.current.filter(n=>!ids.has(keyOf(n)))
   const ghosts=group.map(()=>{
    const ghost=document.createElement('span');ghost.className='piano-drag-preview'
@@ -160,7 +195,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   cancelGesture.current=pointerGesture(e.nativeEvent,(ev,moved)=>{
    if(!moved){
     if(e.shiftKey||e.metaKey||e.ctrlKey&&!free)toggleSelection(original)
-    else if(group.length===1)select(original)
+    else if(!selection.includes(keyOf(original)))select(original)
     return
    }
    const result=calculate(ev)
@@ -215,7 +250,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   const intersect=(r:ReturnType<typeof box>)=>{
    const hit=latest.current.filter(n=>n.step*column<r.right&&(n.step+n.length)*column>r.left&&
      (83-n.pitch)*height<r.bottom&&(84-n.pitch)*height>r.top).map(keyOf)
-   return multi?[...new Set([...selection,...hit])]:hit
+   return expandGroups(multi?[...selection,...hit]:hit)
   }
   cancelGesture.current=pointerGesture(e.nativeEvent,(event,moved)=>{
    setEditStatus('')
@@ -249,7 +284,10 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   editGesture(e,n,cell,handle==='start'||handle==='end'?handle:'move')
  }
  return <div className={`piano-editor r13-piano${tool==='Erase'?' piano-eraser':''}`} tabIndex={0} aria-label="Piano roll editor" onPointerDownCapture={e=>{if(!(e.target as HTMLElement).closest('button,input,select,textarea'))e.currentTarget.focus({preventScroll:true})}} onKeyDown={e=>{
-  if((e.target as HTMLElement).closest('input:not([type=range]),select,textarea'))return
+  if((e.target as HTMLElement).closest('input:not([type=range]),select,textarea,dialog'))return
+  if(e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['g','h'].includes(e.key.toLowerCase())){
+   e.preventDefault();e.stopPropagation();if(!e.repeat){if(e.key.toLowerCase()==='g')groupSelected();else ungroupSelected()}return
+  }
   if((e.ctrlKey||e.metaKey)&&!e.altKey){
    const key=e.key.toLowerCase()
    if(key==='a'||key==='c'||key==='v'){
@@ -260,6 +298,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();e.stopPropagation();remove()}
   if(e.key==='Escape'){setSelection([]);setEditStatus('');if(tool==='Erase')setTool('Draw')}
  }}>
+  {propertyNote&&<PianoNoteProperties key={properties} note={propertyNote} steps={steps} close={()=>setProperties(null)} apply={patch=>Object.keys(patch).length===0||change(propertyNote,patch)}/>}
   <div className="panel-title">PIANO ROLL — {channelLabel} <span>{steps} STEPS / 1⁄16</span></div>
   <div className="piano-tools piano-edit-modes" aria-label="Note editing tools">
    {editModes.map(t=>{const Icon=modeIcons[t];return <button type="button" aria-label={t} title={t==='Select'?'Select · drag a box from empty grid; Shift adds':t} aria-pressed={tool===t} key={t} onClick={()=>{setTool(t);setEditStatus('')}}><Icon size={14} aria-hidden="true"/><span>{t}</span></button>})}
@@ -268,6 +307,8 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
    <button type="button" aria-label="Select all notes" title="Select all notes · ⌘/Ctrl+A" onClick={()=>{selectAll();setEditStatus('')}}><SquareDashed size={14} aria-hidden="true"/></button>
    <button type="button" aria-label="Copy selected notes" title="Copy selected notes · ⌘/Ctrl+C" disabled={!selectedNotes.length} onClick={copy}><Copy size={14} aria-hidden="true"/><span>Copy</span></button>
    <button type="button" aria-label="Paste notes" title={`Paste at step ${+(clamp(cursor.step,0,lastStep())+1).toFixed(3)} · ⌘/Ctrl+V`} onClick={paste}><ClipboardPaste size={14} aria-hidden="true"/><span>Paste</span></button>
+   <button type="button" disabled={selectedNotes.length<2} onClick={groupSelected} aria-label="Group selected notes" title="Group selected notes · Shift+G"><Group size={14} aria-hidden="true"/><span>Group</span></button>
+   <button type="button" disabled={!selectedNotes.some(n=>n.groupId)} onClick={ungroupSelected} aria-label="Ungroup selected notes" title="Ungroup selected notes · Shift+H"><Ungroup size={14} aria-hidden="true"/><span>Ungroup</span></button>
    <button type="button" aria-label="Delete notes individually" title="Eraser · click notes one by one. Delete or Backspace removes the selection." aria-pressed={tool==='Erase'} onClick={()=>{setTool(tool==='Erase'?'Draw':'Erase');setEditStatus(tool==='Erase'?'':'Eraser · click a note to remove it')}}><Trash2 size={14} aria-hidden="true"/><span>Delete</span></button>
    {onUndo&&<button type="button" aria-label="Undo edit" title="Undo project edit · ⌘/Ctrl+Z" disabled={!canUndo} onClick={onUndo}><RotateCcw size={14} aria-hidden="true"/></button>}
    {onRedo&&<button type="button" aria-label="Redo edit" title="Redo project edit · ⌘/Ctrl+Shift+Z" disabled={!canRedo} onClick={onRedo}><RotateCw size={14} aria-hidden="true"/></button>}
@@ -294,9 +335,10 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
      const selected=!!n&&displaySelection.includes(keyOf(n))
      return <button key={i} type="button" title={`${noteName(p)} · step ${i+1}${n?' · velocity '+n.velocity+(n.muted?' · muted':''):''}`} aria-label={`${noteName(p)} step ${i+1}${n?` · ${n.muted?'muted note':'note'}`:' · empty'}`} aria-pressed={!!n}
       data-piano-pitch={p} data-piano-step={i} tabIndex={p===cursor.pitch&&i===Math.floor(clamp(cursor.step,0,lastStep()))?0:-1} onFocus={()=>{setCursor({pitch:p,step:i});setEditStatus(s=>s.startsWith('Copied')?s:'')}}
-      onKeyDown={e=>{const direction={ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(!direction)return;e.preventDefault();e.stopPropagation();if(n&&e.shiftKey&&direction[1]){const unit=snap||.25;change(n,{length:clamp(n.length+direction[1]*unit,Math.min(n.length,unit),steps-n.step)});return}const nextP=clamp(p+direction[0],48,83),nextS=clamp(i+direction[1],0,steps-1);if(n&&e.altKey&&!change(n,{pitch:nextP,step:clamp(n.step+direction[1]*(snap||.25),0,steps-n.length)}))return;e.currentTarget.closest('.piano-grid')?.querySelector<HTMLElement>(`[data-piano-pitch="${nextP}"][data-piano-step="${nextS}"]`)?.focus()}}
+      onKeyDown={e=>{if(n&&e.key==='Enter'&&tool!=='Erase'){e.preventDefault();openProperties(n);return}const direction={ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(!direction)return;e.preventDefault();e.stopPropagation();if(n&&e.shiftKey&&direction[1]){const unit=snap||.25;change(n,{length:clamp(n.length+direction[1]*unit,Math.min(n.length,unit),steps-n.step)});return}const nextP=clamp(p+direction[0],48,83),nextS=clamp(i+direction[1],0,steps-1);if(n&&e.altKey&&!nudgeNote(n,direction[0],direction[1]*(snap||.25)))return;e.currentTarget.closest('.piano-grid')?.querySelector<HTMLElement>(`[data-piano-pitch="${nextP}"][data-piano-step="${nextS}"]`)?.focus()}}
       className={`note-cell ${n?'note-on':''} ${selected?'multi-selected':''} ${n?.muted?'note-muted':''} ${head?'note-start':''} ${end?'note-end':''} ${step===i?'note-playhead':''} ${allowed(p)?'':'off-scale'}`}
       onPointerDown={e=>{const target=hitNote(p,coordinates(e.currentTarget,e.clientX));if(target)startNoteGesture(e,target,i);else selectBox(e)}}
+      onDoubleClick={e=>{if(n&&(tool==='Draw'||tool==='Select')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey)openProperties(n)}}
       onClick={e=>{
        const x=e.detail?coordinates(e.currentTarget,e.clientX):i
        clickCell(p,clamp(snapAt(x,'floor'),0,lastStep()),e.detail?hitNote(p,x):n,e.shiftKey||e.metaKey||e.ctrlKey)
@@ -306,11 +348,12 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
     })}
     {byPitch.get(p)?.map(n=>{
      const selected=displaySelection.includes(keyOf(n))
-     return <span aria-hidden="true" key={'region:'+keyOf(n)} data-note-position={n.step} data-note-duration={n.length}
+     return <span aria-hidden="true" key={'region:'+keyOf(n)} data-note-position={n.step} data-note-duration={n.length} data-note-pitch={n.pitch} data-note-group={n.groupId}
       className={`piano-note-region${n.muted?' muted':''}${selected?' selected':''}`}
       title={`${noteName(p)} · step ${+(n.step+1).toFixed(2)}${n.muted?' · muted':''}`}
-      style={{left:`calc(${keyWidth}px + (100% - ${keyWidth}px) * ${n.step/steps})`,width:`calc((100% - ${keyWidth}px) * ${n.length/steps})`,backgroundColor:n.muted?undefined:`hsl(146 54% ${36+n.velocity*.18}%)`}}
+      style={{left:`calc(${keyWidth}px + (100% - ${keyWidth}px) * ${n.step/steps})`,width:`calc((100% - ${keyWidth}px) * ${n.length/steps})`,backgroundColor:n.muted?undefined:`hsl(${noteColors[n.color??0]?.hue??146} 54% ${36+n.velocity*.18}%)`}}
       onPointerDown={e=>startNoteGesture(e,n,n.step)}
+      onDoubleClick={e=>{if((tool==='Draw'||tool==='Select')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.stopPropagation();openProperties(n)}}}
       onClick={e=>{if(tool==='Slice'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){const row=e.currentTarget.parentElement?.getBoundingClientRect();if(row&&!blockClick.current){const x=(e.clientX-row.left-keyWidth)/(row.width-keyWidth)*steps;split(n,snapAt(x))}}
       else clickCell(p,Math.floor(n.step),n,e.shiftKey||e.metaKey||e.ctrlKey)}}>
       {(tool==='Draw'||tool==='Select')&&<><i className="note-edge note-edge-start" data-note-edge="start"/><i className="note-edge note-edge-end" data-note-edge="end"/></>}

@@ -7,3 +7,7 @@
 @media(max-width:1180px){.tempo-drop{min-width:0}.tempo-drop>svg{display:none}.tempo-drop-text small{max-width:73px}}
 .tempo-drop-actions{display:flex;align-items:center;gap:3px}
 .tempo-drop-actions select{font:500 9px ui-monospace,Menlo,monospace;max-width:70px;height:20px;padding:0;color:#e0f6e8}
+.tempo-drop .tempo-drop-pick{border:0;background:transparent;color:inherit;padding:0;cursor:pointer;text-align:left;display:block;min-height:0;max-width:118px}
+.tempo-drop .tempo-drop-pick:hover b{text-decoration:underline}
+.tempo-drop .tempo-drop-pick:focus-visible{outline:2px solid #98e6a5}
+.tempo-drop-actions select{max-width:105px}

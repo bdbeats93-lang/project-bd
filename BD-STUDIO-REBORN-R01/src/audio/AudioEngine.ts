@@ -1,3 +1,4 @@
+import {clipEffectBuffer,clipPan,type ClipSampleEffects} from './ClipEffects'
 import {midiReceivers} from './MidiRoutes'
 import {bassKnobs} from './Subforge'
 import {channelTrapVoice,findTrapPatch,voiceKnobs,type TrapVoiceOverrides} from './TrapBank'
@@ -30,7 +31,7 @@ export type DrumChannel = PitchedSampleSettings & {
   instrumentVoice?: TrapVoiceOverrides
 }
 
-export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;playbackRate?:number;muted?:boolean;preservePitch?:boolean;sourceBpm?:number;syncTempoBpm?:number}
+export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;playbackRate?:number;muted?:boolean;preservePitch?:boolean;sourceBpm?:number;syncTempoBpm?:number;pan?:number;sampleEffects?:ClipSampleEffects}
 const usesVocalBus=(clip:AudioClip)=>clip.region!=='playlist'||(Number.isInteger(clip.vocalSource)&&clip.vocalSource!>=0&&clip.vocalSource!<4)
 const clipBus=(clip:AudioClip)=>usesVocalBus(clip)?'vocal-'+(clip.region==='playlist'?clip.vocalSource:clip.track):'playlist-'+clip.track
 type RackStage={id:string;pattern:string|null;gain:GainNode;pan:StereoPannerNode;output:GainNode;volume:number;balance:number;pannerActive:boolean}
@@ -68,9 +69,12 @@ export class AudioEngine {
  }
  private playbackClip(clip:AudioClip,rendered?:AudioBuffer){
   if(clip.muted)return null
-  if(!hasPitchStretch(clip))return clip
+  if(!hasPitchStretch(clip)){
+   const buffer=clipEffectBuffer(clip.buffer,clip.sampleEffects)
+   return buffer===clip.buffer?clip:{...clip,buffer}
+  }
   const buffer=rendered??this.preparedAudio.get(clip)??readyStretch(clip)
-  return buffer?{...clip,buffer,offset:0,duration:buffer.duration,playbackRate:1,preservePitch:false}:null
+  return buffer?{...clip,buffer:clipEffectBuffer(buffer,clip.sampleEffects),offset:0,duration:buffer.duration,playbackRate:1,preservePitch:false}:null
  }
  private playlistLoop:{startBar:number;endBar:number}|null=null
  setPlaylistLoop(range:{startBar:number;endBar:number}|null){this.playlistLoop=range}
@@ -89,10 +93,13 @@ export class AudioEngine {
   if(c.muted)return
   const ctx=this.context!,src=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.max(.125,Math.min(8,c.playbackRate??1)),sourceLength=Math.min(c.buffer.duration-c.offset,c.duration*rate)
   if(sourceLength<=0)return
-  src.buffer=c.buffer;src.playbackRate.value=rate;g.gain.value=this.clipGainPreview.get(c.id)??c.gain;src.connect(g);g.connect(this.bus(clipBus(c)));this.audioSources.add(src);
+  src.buffer=c.buffer;src.playbackRate.value=rate;g.gain.value=this.clipGainPreview.get(c.id)??c.gain;src.connect(g);
+  const pan=clipPan(c.pan),panner=pan?ctx.createStereoPanner():undefined;
+  if(panner){panner.pan.value=pan/100;g.connect(panner).connect(this.bus(clipBus(c)))}else g.connect(this.bus(clipBus(c)));
+  this.audioSources.add(src);
   const gains=this.activeClipGains.get(c.id)??new Set<GainNode>();
   gains.add(g);this.activeClipGains.set(c.id,gains);
-  src.onended=()=>{this.audioSources.delete(src);gains.delete(g);if(!gains.size&&this.activeClipGains.get(c.id)===gains)this.activeClipGains.delete(c.id);src.disconnect();g.disconnect()}
+  src.onended=()=>{this.audioSources.delete(src);gains.delete(g);if(!gains.size&&this.activeClipGains.get(c.id)===gains)this.activeClipGains.delete(c.id);src.disconnect();g.disconnect();panner?.disconnect()}
   src.start(time,c.offset,sourceLength)
  }
 
