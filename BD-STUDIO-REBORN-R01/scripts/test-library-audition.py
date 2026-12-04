@@ -73,5 +73,27 @@ with sync_playwright() as p:
  page.get_by_role('button',name='Preview Fast · Samples').click();page.wait_for_function("auditionLog.filter(([e,d])=>e==='start'&&Math.abs(d-4)<.001).length===2")
  page.get_by_role('button',name='Stop Fast · Samples').click()
  assert transport.get_attribute('aria-pressed')=='true'
+ # The main Stop also cancels auditions while the transport is idle and not
+ # merely when a sample is already audible.
+ stop=page.locator('.transport').get_by_role('button',name='Stop',exact=True)
+ stop.click()
+ assert transport.get_attribute('aria-pressed')=='false'
+ page.get_by_role('button',name='Preview Fast · Samples').click()
+ page.wait_for_function("auditionLog.filter(([e,d])=>e==='start'&&Math.abs(d-4)<.001).length===3")
+ stop.click()
+ page.wait_for_function("auditionLog.filter(([e,d])=>e==='stop'&&Math.abs(d-4)<.001).length===3")
+ assert page.get_by_role('button',name='Preview Fast · Samples').is_visible()
+ page.evaluate('slowReadStarted=false')
+ page.get_by_role('button',name='Preview Slow · Samples').click()
+ page.wait_for_function('slowReadStarted')
+ stop.press('Space')
+ page.evaluate('releaseSlow()')
+ page.wait_for_timeout(250)
+ assert not page.evaluate("auditionLog.some(([e,d])=>e==='start'&&Math.abs(d-5)<.001)")
+ assert page.get_by_role('button',name='Preview Slow · Samples').is_visible()
+ # Stop leaves the session ready to audition another sample.
+ page.get_by_role('button',name='Preview Fast · Samples').click()
+ page.wait_for_function("auditionLog.filter(([e,d])=>e==='start'&&Math.abs(d-4)<.001).length===4")
+ stop.click()
  assert not errors,errors
- print('PASS actual Chromium AudioBufferSourceNode start/stop: linked, imported and factory share one voice; slow read stops old immediately; out-of-order success/failure ignored; Vault and same-sample toggle; PAT unaffected.')
+ print('PASS actual Chromium AudioBufferSourceNode start/stop: linked, imported and factory share one voice; slow read stops old immediately; out-of-order success/failure ignored; Vault and same-sample toggle; PAT unaffected by audition; transport Stop cancels active and pending previews.')
