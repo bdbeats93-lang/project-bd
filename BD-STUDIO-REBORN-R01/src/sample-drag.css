@@ -14,3 +14,14 @@
 .signature-workspace .playlist-audio-clip span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .signature-workspace .playlist-audio-clip svg{height:max(4px,calc(var(--playlist-row-size,23px) - 14px));width:100%;display:block;fill:none;stroke:#ffd09f;stroke-width:.7}
 .signature-workspace .playlist-audio-clip svg .playlist-wave-baseline{stroke:#ffd09f80;stroke-width:.35}
+.signature-workspace .channel-row[data-rack-insert-before=true]{position:relative;z-index:2;box-shadow:inset 0 3px 0 #92ffd5, inset 0 6px 6px -5px #84ffd5!important}
+.signature-workspace .channel-row[data-rack-insert-before=true]::before{
+ content:"＋";position:absolute;left:2px;top:-7px;display:grid;place-items:center;
+ width:14px;height:14px;background:#a5ffd7;color:#10271d;border-radius:50%;
+ font:700 12px/1 system-ui,sans-serif;pointer-events:none
+}
+.signature-workspace .sample-rack-drop[data-sample-over=true]{box-shadow:inset 0 2px 0 #92ffd5}
+.rack-drag-instrument{display:inline-flex;align-items:center;margin:3px 6px;padding:3px 6px;
+ color:#cbf6e1;background:#18332a;border:1px dashed #5b9981;cursor:grab;
+ font:600 10px ui-monospace,Menlo,monospace;user-select:none;-webkit-user-drag:element}
+.rack-drag-instrument:active{cursor:grabbing}

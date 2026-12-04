@@ -4,7 +4,7 @@ function vlq(n:number){const a=[n&127];while((n>>=7)>0)a.unshift((n&127)|128);re
 export function encodeMidi(notes:Note[],bpm:number){
  const tempo=Math.round(60000000/bpm),onsets=new Map<string,{pitch:number;start:number;end:number;velocity:number}>();
  for(const note of notes){
-  if(note.muted||!Number.isInteger(note.pitch)||note.pitch<0||note.pitch>127||!Number.isFinite(note.step)||note.step<0||
+  if(note.muted||note.glide==='slide'||!Number.isInteger(note.pitch)||note.pitch<0||note.pitch>127||!Number.isFinite(note.step)||note.step<0||
      !Number.isFinite(note.length)||note.length<=0||!Number.isFinite(note.velocity)||note.velocity<=0)continue;
   const start=Math.round(note.step*stepTicks),end=Math.max(start+1,Math.round((note.step+note.length)*stepTicks));
   const key=note.pitch+':'+start,prior=onsets.get(key),velocity=Math.min(127,Math.max(1,Math.round(note.velocity*127/100)));

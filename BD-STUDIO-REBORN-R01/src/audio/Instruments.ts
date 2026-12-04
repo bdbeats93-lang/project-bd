@@ -1,10 +1,11 @@
+import {applyNotePitchEnvelope,type NotePitchEnvelope} from './NoteGlide'
 import {attachBassFX,bassValue} from './Subforge'
 import {findTrapPatch,trapSources} from './TrapBank'
 export type Instrument = 'BD SYNTH'|'BD KEYS'|'BD 808 LAB'|'BD SAMPLER'
 export type VoiceSettings={instrument:Instrument;wave:OscillatorType;attack:number;decay:number;sustain:number;release:number;cutoff:number;drive:number;presetId?:string;bassVibrato?:number;bassGate?:number;bassRoom?:number;bassEcho?:number;bassTune?:number;bassResonance?:number}
 export const defaultVoice:VoiceSettings={instrument:'BD KEYS',wave:'triangle',attack:.008,decay:.25,sustain:.45,release:.18,cutoff:6500,drive:0}
 /** A fixed duration is used by sequencer/MIDI preview; null sustains until release. */
-export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:number,duration:number|null,velocity:number,time:number,sample?:AudioBuffer,pan=0):(() => void)|undefined {
+export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:number,duration:number|null,velocity:number,time:number,sample?:AudioBuffer,pan=0,pitchEnvelope?:NotePitchEnvelope):(() => void)|undefined {
  if(s.instrument==='BD SAMPLER'&&!sample)return;
  const amp=ctx.createGain(),filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=s.cutoff;
  const panner=pan?ctx.createStereoPanner():undefined
@@ -30,6 +31,7 @@ export function voice(ctx:BaseAudioContext,out:AudioNode,s:VoiceSettings,pitch:n
    }
  }
  if(!sources.length){cleanup();return}
+ for(const source of sources)if('detune' in source)applyNotePitchEnvelope((source as OscillatorNode|AudioBufferSourceNode).detune,pitchEnvelope,time)
  if(patch?.group==='808 & Sub'&&patch.settings.instrument===s.instrument){
    if(s.bassResonance!==undefined)filter.Q.value=bassValue(s,'bassResonance');attachBassFX(ctx,out,amp,s,sources,auxiliary,time)
  }else amp.connect(out)

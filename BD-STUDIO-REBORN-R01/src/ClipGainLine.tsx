@@ -29,7 +29,7 @@ export function ClipGainLine({name,gain,style,onChange,onSecondaryPointerDown,on
       data-dragging={pending!==null} title={`Gain ${gainLabel(db)} · Drag vertically · Double-click ${onOpen?'for audio settings':'to reset'}`}
       onContextMenu={e=>e.preventDefault()}
       onPointerDown={e=>{
-        if(e.button===2||(e.button===0&&e.altKey)){onSecondaryPointerDown(e);return}if(e.button!==0)return;
+        if(e.button===2||(e.button===0&&(e.altKey||(e.ctrlKey&&!e.metaKey&&!e.shiftKey)))){onSecondaryPointerDown(e);return}if(e.button!==0)return;
         e.preventDefault();e.stopPropagation();e.currentTarget.focus();
         dragging.current={id:e.pointerId,y:e.clientY,db,current:db};e.currentTarget.setPointerCapture(e.pointerId);
       }}
@@ -45,7 +45,7 @@ export function ClipGainLine({name,gain,style,onChange,onSecondaryPointerDown,on
         if(state.current!==state.db)commit(state.current);else onPreview?.()
       }}
       onPointerCancel={cancel} onLostPointerCapture={cancel}
-      onDoubleClick={e=>{e.preventDefault();e.stopPropagation();if(onOpen)onOpen();else commit(0)}}
+      onDoubleClick={e=>{e.preventDefault();e.stopPropagation();if(e.ctrlKey)return;if(onOpen)onOpen();else commit(0)}}
       onKeyDown={e=>{
         if(e.key==='Enter'&&onOpen){e.preventDefault();e.stopPropagation();onOpen();return}
         const step=e.shiftKey?.1:1;

@@ -39,3 +39,5 @@
  .floating-window:has(.playlist-clip-inspector):not(.floating-max):not(.floating-min){left:14px!important;width:calc(100vw - 28px)}
  .clip-inspector-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+.playlist-clip-inspector footer button{margin-left:auto;background:#28453d;color:#dcf7e9;border:1px solid #58776d;border-radius:4px;padding:4px 6px;font-size:9px}

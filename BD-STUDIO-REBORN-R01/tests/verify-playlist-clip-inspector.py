@@ -52,7 +52,14 @@ with sync_playwright() as pw:
     inspect.get_by_role('combobox',name='Mode',exact=True).select_option('pitch')
     inspect.get_by_role('slider',name='Audio clip stretch rate',exact=True).press('ArrowRight')
     assert clip.get_attribute('data-stretch-mode')=='pitch' and float(clip.get_attribute('data-clip-rate'))>1
-    inspect.get_by_role('combobox',name='Playlist lane',exact=True).select_option('2')
+    route=inspect.get_by_role('combobox',name='Mixer destination',exact=True)
+    assert 'Automatic' in route.locator('option').first.inner_text()
+    route.select_option('kick')
+    assert route.input_value()=='kick'
+    p.keyboard.press('Meta+z')
+    assert route.input_value()==''
+    p.keyboard.press('Meta+Shift+z')
+    assert route.input_value()=='kick'
     timeline=inspect.get_by_role('spinbutton',name='Timeline start (beats)',exact=True)
     timeline.fill('3.250');timeline.press('Enter')
     assert abs(float(clip.get_attribute('data-clip-start'))-3.25)<1e-6
@@ -77,9 +84,9 @@ with sync_playwright() as pw:
         btn('Save').click()
     data=json.loads(downloaded.value.path().read_text())
     saved=data['audioClips'][0]
-    assert saved['track']==2 and saved['pan']==-100 and saved['offset']==.15 and saved['start']==3.25
+    assert saved['track']==1 and saved['mixerDestination']=='kick' and saved['pan']==-100 and saved['offset']==.15 and saved['start']==3.25
     assert saved['preservePitch'] is True and saved['playbackRate']>1 and saved['gain']<1
-    assert all(c['pan']==saved['pan'] and c['sampleEffects']==saved['sampleEffects'] for c in data['audioClips'])
+    assert all(c['mixerDestination']=='kick' and c['pan']==saved['pan'] and c['sampleEffects']==saved['sampleEffects'] for c in data['audioClips'])
     assert saved['sampleEffects']=={'normalize':True,'removeDC':True,'reversePolarity':True,'swapStereo':True}
     btn('FILE').click()
     with p.expect_file_chooser() as picker:
@@ -89,4 +96,5 @@ with sync_playwright() as pw:
     gain.press('Enter')
     assert inspect.get_by_role('checkbox',name='Swap stereo',exact=True).is_checked()
     assert inspect.get_by_role('slider',name='Audio clip pan',exact=True).input_value()=='-100'
+    assert route.input_value()=='kick'
     print('Pass: body and gain double-click, gain drag and reset, waveform, timing and routing, real undo/redo, save and reopen.')

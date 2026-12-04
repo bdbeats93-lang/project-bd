@@ -1,3 +1,4 @@
+import {applyNotePitchEnvelope,type NotePitchEnvelope} from './NoteGlide'
 import {factorySample,factoryVoiceName} from './FactorySamples'
 
 export type PitchedSampleSettings={sampleRootPitch?:number;sampleStart?:number;sampleEnd?:number;sampleLoop?:boolean;factorySoundName?:string}
@@ -15,20 +16,21 @@ export function samplePlaybackRate(pitch:number,root=60){
 }
 
 /** Sound starts at the configured sample offset. A one-shot ends at its natural end or the note end, whichever comes first. */
-function startPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number|null,velocity:number,time:number,pan=0){
+function startPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number|null,velocity:number,time:number,pan=0,pitchEnvelope?:NotePitchEnvelope){
  if(channel.muted||duration!==null&&(!Number.isFinite(duration)||duration<=0)||!buffer.length)return null
  const rate=samplePlaybackRate(pitch,channel.sampleRootPitch)
  const step=1/buffer.sampleRate
  const start=finite(channel.sampleStart,0,0,Math.max(0,buffer.duration-step))
  const end=finite(channel.sampleEnd,buffer.duration,start+step,buffer.duration)
  const loop=channel.sampleLoop===true&&end-start>=.004
- const span=loop?(duration??Infinity):Math.min(duration??Infinity,(end-start)/rate)
+ const span=loop||pitchEnvelope?(duration??Infinity):Math.min(duration??Infinity,(end-start)/rate)
  const level=finite(channel.volume,80,0,100)*finite(velocity,80,0,127)/10000
  if(span<.001||level===0)return null
  const at=Math.max(context.currentTime,time)
  const source=context.createBufferSource(),amp=context.createGain()
  source.buffer=buffer
  source.playbackRate.setValueAtTime(rate,at)
+ applyNotePitchEnvelope(source.detune,pitchEnvelope,at)
  if(loop){source.loop=true;source.loopStart=start;source.loopEnd=end}
  const attack=Math.min(.002,span*.2),release=Math.min(.008,span*.25)
  amp.gain.setValueAtTime(0,at)
@@ -42,7 +44,7 @@ function startPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:Aud
  if(panner){panner.pan.value=pan;amp.connect(panner).connect(output)}else amp.connect(output)
  let ended=false,released=false
  source.onended=()=>{ended=true;source.disconnect();amp.disconnect();panner?.disconnect()}
- source.start(at,start);if(Number.isFinite(span))source.stop(at+span)
+ if(pitchEnvelope&&!loop)source.start(at,start,end-start);else source.start(at,start);if(Number.isFinite(span))source.stop(at+span)
  return {source,release:()=>{
   if(ended||released)return;released=true
   const stopAt=context.currentTime+.008
@@ -54,8 +56,8 @@ function startPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:Aud
   source.stop(stopAt)
  }}
 }
-export function playPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number,velocity:number,time:number,pan=0){
- return startPitchedSample(context,output,buffer,channel,pitch,duration,velocity,time,pan)?.source??null
+export function playPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,duration:number,velocity:number,time:number,pan=0,pitchEnvelope?:NotePitchEnvelope){
+ return startPitchedSample(context,output,buffer,channel,pitch,duration,velocity,time,pan,pitchEnvelope)?.source??null
 }
 export function holdPitchedSample(context:BaseAudioContext,output:AudioNode,buffer:AudioBuffer,channel:SampleChannel,pitch:number,velocity:number,time:number){
  return startPitchedSample(context,output,buffer,channel,pitch,null,velocity,time)

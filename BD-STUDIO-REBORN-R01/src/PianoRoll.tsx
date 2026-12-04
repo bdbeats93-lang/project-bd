@@ -1,3 +1,4 @@
+import type {NoteGlideMode} from './audio/NoteGlide'
 import './roll-r13.css'
 import {Group,Ungroup,ClipboardPaste,Copy,MousePointer2,Pencil,RotateCcw,RotateCw,Scissors,SquareDashed,Trash2,VolumeX} from 'lucide-react'
 import {PianoNoteProperties,noteColors} from './PianoNoteProperties'
@@ -6,7 +7,7 @@ import {pointerGesture} from './PointerGesture'
 import {timelineWidth,useTimelinePinch} from './TimelinePinch'
 import {useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
 
-export type Note={pitch:number;step:number;length:number;velocity:number;channelId?:string;muted?:boolean;volume?:number;pan?:number;groupId?:string;color?:number}
+export type Note={pitch:number;step:number;length:number;velocity:number;channelId?:string;muted?:boolean;volume?:number;pan?:number;groupId?:string;color?:number;glide?:NoteGlideMode}
 type EditTool='Draw'|'Select'|'Slice'|'Mute'|'Erase'
 const editModes=['Draw','Select','Slice','Mute'] as const
 const snapOptions=[['Off',0],['1/4',4],['1/8',2],['1/16',1],['1/16T',2/3],['1/32',.5],['1/64',.25]] as const
@@ -227,8 +228,9 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
    }
   })
  }
+ const isShiftSelect=(e:ReactPointerEvent<HTMLElement>)=>e.button===0&&e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey
  const selectBox=(e:ReactPointerEvent<HTMLButtonElement>)=>{
-  if(tool!=='Select'||e.button!==0)return
+  if(e.button!==0||(tool!=='Select'&&!isShiftSelect(e)))return
   const origin=e.currentTarget,grid=origin.closest<HTMLElement>('.piano-grid'),scroll=grid?.parentElement
   if(!grid||!scroll)return
   e.preventDefault();e.stopPropagation()
@@ -277,6 +279,17 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
    }})
  }
  const startNoteGesture=(e:ReactPointerEvent<HTMLElement>,n:Note,cell:number)=>{
+  if(isShiftSelect(e)){
+   // Temporary additive selection: keep the current tool and prevent its click/drag action.
+   e.preventDefault();e.stopPropagation();cancelGesture.current?.();blockClick.current=true
+   e.currentTarget.closest('.piano-grid')?.querySelector<HTMLElement>(`[data-piano-pitch="${n.pitch}"][data-piano-step="${Math.floor(cell)}"]`)?.focus({preventScroll:true})
+   cancelGesture.current=pointerGesture(e.nativeEvent,(_end,moved)=>{
+    if(!moved)toggleSelection(n)
+   },{capture:e.currentTarget,threshold:3,onEnd:()=>{
+    cancelGesture.current=null;window.setTimeout(()=>{if(!cancelGesture.current)blockClick.current=false},0)
+   }})
+   return
+  }
   if(tool==='Erase')return
   if(e.button===2||(e.button===0&&e.altKey)){editGesture(e,n,cell,'move',true);return}
   if(e.button!==0||(tool!=='Draw'&&tool!=='Select'))return
@@ -301,7 +314,7 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
   {propertyNote&&<PianoNoteProperties key={properties} note={propertyNote} steps={steps} close={()=>setProperties(null)} apply={patch=>Object.keys(patch).length===0||change(propertyNote,patch)}/>}
   <div className="panel-title">PIANO ROLL — {channelLabel} <span>{steps} STEPS / 1⁄16</span></div>
   <div className="piano-tools piano-edit-modes" aria-label="Note editing tools">
-   {editModes.map(t=>{const Icon=modeIcons[t];return <button type="button" aria-label={t} title={t==='Select'?'Select · drag a box from empty grid; Shift adds':t} aria-pressed={tool===t} key={t} onClick={()=>{setTool(t);setEditStatus('')}}><Icon size={14} aria-hidden="true"/><span>{t}</span></button>})}
+   {editModes.map(t=>{const Icon=modeIcons[t];return <button type="button" aria-label={t} title={t==='Select'?'Select · drag from empty grid · Shift+click or Shift+drag adds without switching tools':t} aria-pressed={tool===t} key={t} onClick={()=>{setTool(t);setEditStatus('')}}><Icon size={14} aria-hidden="true"/><span>{t}</span></button>})}
    <button type="button" disabled={!selectedNotes.length} onClick={muteSelection}>{selectedNotes.length>0&&selectedNotes.every(n=>n.muted)?'Unmute selected':'Mute selected'}</button>
    <span className="piano-edit-divider" aria-hidden="true"/>
    <button type="button" aria-label="Select all notes" title="Select all notes · ⌘/Ctrl+A" onClick={()=>{selectAll();setEditStatus('')}}><SquareDashed size={14} aria-hidden="true"/></button>
@@ -348,14 +361,15 @@ export function PianoRoll({notes,onChange,preview,step,steps,channelId,channelLa
     })}
     {byPitch.get(p)?.map(n=>{
      const selected=displaySelection.includes(keyOf(n))
-     return <span aria-hidden="true" key={'region:'+keyOf(n)} data-note-position={n.step} data-note-duration={n.length} data-note-pitch={n.pitch} data-note-group={n.groupId}
+     return <span aria-hidden="true" key={'region:'+keyOf(n)} data-note-position={n.step} data-note-duration={n.length} data-note-pitch={n.pitch} data-note-group={n.groupId} data-note-glide={n.glide}
       className={`piano-note-region${n.muted?' muted':''}${selected?' selected':''}`}
-      title={`${noteName(p)} · step ${+(n.step+1).toFixed(2)}${n.muted?' · muted':''}`}
+      title={`${noteName(p)} · step ${+(n.step+1).toFixed(2)}${n.muted?' · muted':''}${n.glide==='slide'?' · Slide target (no attack)':n.glide==='portamento'?' · Portamento':''}`}
       style={{left:`calc(${keyWidth}px + (100% - ${keyWidth}px) * ${n.step/steps})`,width:`calc((100% - ${keyWidth}px) * ${n.length/steps})`,backgroundColor:n.muted?undefined:`hsl(${noteColors[n.color??0]?.hue??146} 54% ${36+n.velocity*.18}%)`}}
       onPointerDown={e=>startNoteGesture(e,n,n.step)}
       onDoubleClick={e=>{if((tool==='Draw'||tool==='Select')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.stopPropagation();openProperties(n)}}}
       onClick={e=>{if(tool==='Slice'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){const row=e.currentTarget.parentElement?.getBoundingClientRect();if(row&&!blockClick.current){const x=(e.clientX-row.left-keyWidth)/(row.width-keyWidth)*steps;split(n,snapAt(x))}}
       else clickCell(p,Math.floor(n.step),n,e.shiftKey||e.metaKey||e.ctrlKey)}}>
+      {n.glide&&<i aria-hidden="true" className="piano-note-glide-mark">{n.glide==='slide'?'◢':'∿'}</i>}
       {(tool==='Draw'||tool==='Select')&&<><i className="note-edge note-edge-start" data-note-edge="start"/><i className="note-edge note-edge-end" data-note-edge="end"/></>}
      </span>
     })}

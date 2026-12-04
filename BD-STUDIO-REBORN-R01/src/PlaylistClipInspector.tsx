@@ -6,11 +6,12 @@ import {PlaylistWave} from './PlaylistWave'
 import {CLIP_GAIN_MIN_DB,CLIP_GAIN_MAX_DB,clipGainToDb,dbToClipGain} from './ClipGainLine'
 import {PLAYLIST_LENGTH,RATE_MIN,RATE_MAX} from './PlaylistClip'
 import {clipEffectBuffer,clipPan,type ClipSampleEffects} from './audio/ClipEffects'
+import {defaultClipMixerDestination} from './audio/ClipMixerDestination'
 import type {AudioClip} from './audio/AudioEngine'
 import './playlist-clip-inspector.css'
 
-type Patch=Partial<Pick<AudioClip,'gain'|'pan'|'muted'|'start'|'track'|'offset'|'duration'|'playbackRate'|'preservePitch'|'syncTempoBpm'|'sampleEffects'>>
-type Props={clip:AudioClip;tracks:string[];bpm:number;locked:boolean;onClose:()=>void;onChange:(patch:Patch)=>void}
+type Patch=Partial<Pick<AudioClip,'gain'|'pan'|'muted'|'start'|'mixerDestination'|'offset'|'duration'|'playbackRate'|'preservePitch'|'syncTempoBpm'|'sampleEffects'>>
+type Props={clip:AudioClip;tracks:string[];mixerTargets:readonly {id:string;name:string}[];bpm:number;locked:boolean;onClose:()=>void;onChange:(patch:Patch)=>void;onTreat?:()=>void}
 const finite=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(Math.max(lo,hi),v))
 const flags:[keyof ClipSampleEffects,string,string][]=[
  ['normalize','Normalize','Bring the rendered sample peak to −0.18 dBFS before clip gain.'],
@@ -40,7 +41,10 @@ function Dial({label,name,min,max,step,value,display,onValue}:{
 function Card({title,icon,children}:{title:string;icon:ReactNode;children:ReactNode}){
  return <section className="clip-inspector-card"><h3>{icon}{title}</h3>{children}</section>
 }
-export function PlaylistClipInspector({clip,tracks,bpm,locked,onClose,onChange}:Props){
+export function PlaylistClipInspector({clip,tracks,mixerTargets,bpm,locked,onClose,onChange,onTreat}:Props){
+ const automatic=defaultClipMixerDestination(clip)
+ const defaultName=mixerTargets.find(target=>target.id===automatic)?.name??tracks[clip.track]??'Playlist lane'
+ const missing=clip.mixerDestination&&!mixerTargets.some(target=>target.id===clip.mixerDestination)
  const rate=clip.playbackRate??1,src=clip.buffer.duration,sourceLength=Math.min(src-clip.offset,clip.duration*rate)
  const secondsPerBeat=60/bpm,maxTime=Math.max(.001,(PLAYLIST_LENGTH-clip.start)*secondsPerBeat),minSource=Math.min(.01,src)
  const gain=clipGainToDb(clip.gain),pan=clipPan(clip.pan),minimumRate=Math.min(rate,Math.max(RATE_MIN,sourceLength/maxTime))
@@ -61,11 +65,15 @@ export function PlaylistClipInspector({clip,tracks,bpm,locked,onClose,onChange}:
     </div>
     <div className="clip-inspector-grid">
      <Card title="Content & placement" icon={<AudioLines size={13}/>}>
-      <label className="clip-inspector-field">Playlist lane<select value={clip.track} onChange={e=>onChange({track:+e.currentTarget.value})}>{tracks.map((name,i)=><option key={i} value={i}>{i+1} · {name}</option>)}</select></label>
+      <label className="clip-inspector-field">Mixer destination<select value={clip.mixerDestination??''} onChange={e=>onChange({mixerDestination:e.currentTarget.value||undefined})}>
+       <option value="">Automatic · {defaultName}</option>
+       {missing&&<option value={clip.mixerDestination} disabled>Unavailable · using {defaultName}</option>}
+       {mixerTargets.map(target=><option key={target.id} value={target.id}>{target.name}</option>)}
+      </select></label>
       <Field label="Timeline start (beats)" value={clip.start} min={0} max={Math.max(0,PLAYLIST_LENGTH-clip.duration/secondsPerBeat)} onCommit={start=>onChange({start})}/>
       <Field label="Source start (s)" value={clip.offset} min={0} max={Math.max(0,src-minSource)} onCommit={offset=>onChange({offset,duration:Math.min(clip.duration,(src-offset)/rate),syncTempoBpm:undefined})}/>
       <Field label="Source length (s)" value={sourceLength} min={Math.min(minSource,src-clip.offset)} max={Math.min(src-clip.offset,maxTime*rate)} onCommit={length=>onChange({duration:length/rate,syncTempoBpm:undefined})}/>
-      <small>{clip.vocalSource!==undefined?'Vocal Mixer routing preserved.':'Audio routes to its Playlist lane.'}</small>
+      <small>Playlist lane: {clip.track+1} · {tracks[clip.track]??'Audio'}. Mixer routing does not move the clip.</small>
      </Card>
      <div className="clip-inspector-processing">
       <Card title="Time stretching" icon={<Clock3 size={13}/>}>
@@ -84,7 +92,7 @@ export function PlaylistClipInspector({clip,tracks,bpm,locked,onClose,onChange}:
     </div>
    </fieldset>
    <div className="clip-inspector-wave" role="img" aria-label={'Audio waveform of '+clip.name}><PlaylistWave clip={wave}/><span>Audio Clip</span><small>{clip.offset.toFixed(3)}s → {(clip.offset+sourceLength).toFixed(3)}s · SOURCE</small></div>
-   <footer><ToggleLeft size={11}/> Non-destructive · edits apply to this clip only{locked?' · Finish recording to edit':''}</footer>
+   <footer><ToggleLeft size={11}/> Non-destructive · edits apply to this clip only{locked?' · Finish recording to edit':''}{onTreat&&<button type="button" onClick={onTreat} disabled={locked}>Treat in Vocal Studio</button>}</footer>
   </section>
  </FloatingWindow>
 }

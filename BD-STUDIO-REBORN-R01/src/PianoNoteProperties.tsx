@@ -1,3 +1,4 @@
+import type {NoteGlideMode} from './audio/NoteGlide'
 import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import {X} from 'lucide-react'
 import {RotaryInput} from './RotaryInput'
@@ -10,10 +11,10 @@ export const noteColors=[
 ] as const
 const pitchClasses=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
 const formatPitch=(pitch:number)=>pitchClasses[pitch%12]+(Math.floor(pitch/12)-1)
-type Values={pitch:number;step:number;length:number;velocity:number;volume:number;pan:number;color:number;muted:boolean}
+type Values={pitch:number;step:number;length:number;velocity:number;volume:number;pan:number;color:number;muted:boolean;glide:NoteGlideMode|undefined}
 const read=(note:Note):Values=>({pitch:note.pitch,step:note.step,length:note.length,velocity:note.velocity,
  volume:Number.isFinite(note.volume)?note.volume!:100,pan:Number.isFinite(note.pan)?note.pan!:0,
- color:Number.isInteger(note.color)&&noteColors[note.color!]?note.color!:0,muted:note.muted===true})
+ color:Number.isInteger(note.color)&&noteColors[note.color!]?note.color!:0,muted:note.muted===true,glide:note.glide==='slide'||note.glide==='portamento'?note.glide:undefined})
 export function PianoNoteProperties({note,steps,close,apply}:{note:Note;steps:number;close:()=>void;apply:(value:Partial<Note>)=>boolean}){
  const ref=useRef<HTMLDialogElement>(null)
  const [value,setValue]=useState(()=>read(note)),[error,setError]=useState('')
@@ -32,6 +33,19 @@ export function PianoNoteProperties({note,steps,close,apply}:{note:Note;steps:nu
       <b>{label==='Velocity'?'VEL':label==='Volume'?'VOL':label.toUpperCase()}</b><output>{shown}</output>
      </div>
     })}</div>
+    <div className="note-property-glide" role="group" aria-label="Note glide">
+     <button type="button" className="note-glide-lamp" data-mode="slide" aria-label="Slide" aria-pressed={value.glide==='slide'}
+      title="Slide: bend an already sounding note on this channel over the marked duration. This target does not trigger a new note."
+      onClick={()=>update('glide',value.glide==='slide'?undefined:'slide')}>
+      <i aria-hidden="true"/><svg aria-hidden="true" viewBox="0 0 24 16"><path d="M2 14 22 2v12Z" fill="currentColor"/></svg><span>Slide</span>
+     </button>
+     <button type="button" className="note-glide-lamp" data-mode="portamento" aria-label="Portamento" aria-pressed={value.glide==='portamento'}
+      title="Portamento: glide into this note from the preceding touching or overlapping note on the same channel."
+      onClick={()=>update('glide',value.glide==='portamento'?undefined:'portamento')}>
+      <i aria-hidden="true"/><svg aria-hidden="true" viewBox="0 0 24 16"><path d="M2 13h5c5 0 5-10 10-10h5" fill="none" stroke="currentColor" strokeWidth="2.5"/></svg><span>Portamento</span>
+     </button>
+    </div>
+    {value.glide&&<small className="note-glide-hint">{value.glide==='slide'?'Silent target · bend the last note already sounding on this channel.':'Glide from a touching or overlapping note on this channel.'}</small>}
     <div className="note-property-meta"><label><input type="checkbox" checked={value.muted} onChange={e=>update('muted',e.target.checked)}/> Muted</label>
      <label>Color<select aria-label="Note color" style={{borderColor:noteColors[value.color].hex}} value={value.color} onChange={e=>update('color',+e.target.value)}>{noteColors.map((c,i)=><option value={i} key={c.name}>{c.name}</option>)}</select></label></div>
    </fieldset>

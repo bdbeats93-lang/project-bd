@@ -17,3 +17,13 @@
 .note-property-time label{display:grid;grid-template-columns:90px minmax(0,125px) auto;margin:3px 0 4px 4px}
 .note-property-time input{min-width:0;background:#632e3a;color:#ffe8b5;border:1px solid #9b5765;border-radius:4px;padding:4px}
 .piano-note-properties p[role=alert]{margin:4px 0;color:#ffbbb9}.piano-note-properties button[type=submit]{background:#255244}
+.note-property-glide{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.piano-note-properties .note-glide-lamp{display:inline-flex;align-items:center;gap:5px;padding:3px 6px}
+.note-glide-lamp>i{width:12px;height:12px;border-radius:50%;background:#162129;border:1px solid #6b828e;box-shadow:inset 0 0 0 2px #33444d}
+.note-glide-lamp>svg{width:19px;height:13px;color:#7ac8ec}
+.note-glide-lamp[data-mode=slide]>svg{color:#e4e6ed}
+.note-glide-lamp[aria-pressed=true]>i{background:#ff6750;box-shadow:0 0 5px #fc7958,inset 0 0 2px #ffc3a0}
+.note-glide-lamp[data-mode=portamento][aria-pressed=true]>i{background:#6fcef8;box-shadow:0 0 5px #3eaaed}
+.note-glide-hint{display:block;color:#a6c3d0;margin:0 0 5px}
+.piano-note-region>.piano-note-glide-mark{position:absolute;inset:auto 4px 1px auto;font:700 12px/1 ui-monospace,monospace;color:#122832;pointer-events:none}
+.piano-note-region[data-note-glide=slide]{outline:1px dashed #e2fbf2}

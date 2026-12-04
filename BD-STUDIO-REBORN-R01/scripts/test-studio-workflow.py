@@ -47,7 +47,8 @@ with sync_playwright() as pw:
     expect(btn('Ember Felt step 1')).to_have_attribute('aria-pressed','true')
 
     menu('VIEW','Vocal Studio')
-    vocal=page.locator('.vocal-studio')
+    btn('Legacy vocal editor').click()
+    vocal=page.get_by_role('dialog',name='Legacy vocal editor',exact=True).locator('.vocal-studio')
     vocal.locator('input[accept="audio/*"]').set_input_files(audio)
     wave=vocal.locator('.wave-clip')
     wave.wait_for()
@@ -65,6 +66,7 @@ with sync_playwright() as pw:
     assert 6.1<start<6.3,start
     if environ.get('BD_VOCAL_SCREEN'):
         page.screenshot(path=environ['BD_VOCAL_SCREEN'])
+    page.get_by_role('dialog',name='Legacy vocal editor',exact=True).get_by_role('button',name='Close window',exact=True).click()
     menu('FILE','Save')
     page.wait_for_function('window.savedOK===true')
     outcome=page.evaluate('({p:window.savedProject,n:window.pickerName,a:window.pickerActivated})')

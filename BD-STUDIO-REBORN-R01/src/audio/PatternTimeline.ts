@@ -1,9 +1,10 @@
+import {resolveNoteGlides,type NotePitchPlan} from './NoteGlide'
 import type {Note} from '../PianoRoll'
 import type {DrumChannel} from './AudioEngine'
 
 export type PatternClip={track:number;bar:number;pattern:string;id?:string;startBeat?:number;lengthBeats?:number;trimBeats?:number;stretchRate?:number;muted?:boolean}
 export type TimelinePattern={id:string;channels:DrumChannel[];notes:Note[]}
-export type PatternEvent={beat:number;pattern:string;channels:DrumChannel[];sourceChannel?:DrumChannel;sourceStep?:number;note?:Note;durationBeats?:number}
+export type PatternEvent={beat:number;pattern:string;channels:DrumChannel[];sourceChannel?:DrumChannel;sourceStep?:number;note?:Note;durationBeats?:number;pitchPlan?:NotePitchPlan;sourceNoteStep?:number;sourceStepsPerBeat?:number}
 const epsilon=1e-8
 const finite=(v:number|undefined,fallback:number)=>typeof v==='number'&&Number.isFinite(v)?v:fallback
 
@@ -28,6 +29,7 @@ export function createPatternTimeline(patterns:TimelinePattern[],clips:PatternCl
   else events.set(at,[event])
  }
  let lastBeat=0
+ const notePlans=new Map<TimelinePattern,ReturnType<typeof resolveNoteGlides>>()
  for(const clip of clips){
   const p=byPattern.get(clip.pattern)
   if(!p)continue
@@ -42,14 +44,15 @@ export function createPatternTimeline(patterns:TimelinePattern[],clips:PatternCl
     if(on&&source>=trim-epsilon&&source<sourceEnd-epsilon)append({beat:Math.max(start,start+(source-trim)/rate),pattern:p.id,channels:p.channels,sourceChannel:channel,sourceStep:step})
    })
   }
+  let plans=notePlans.get(p);if(!plans){plans=resolveNoteGlides(p.notes);notePlans.set(p,plans)}
   for(const n of p.notes){
-   if(n.muted)continue
+   if(n.muted||n.glide==='slide')continue
    const c=n.channelId?channels.get(n.channelId):undefined
    if(n.channelId&&(!c||c.muted))continue
    const noteStart=Math.max(n.step/4,trim),noteEnd=Math.min((n.step+n.length)/4,sourceEnd)
    if(noteEnd-noteStart<=epsilon)continue
    const t=start+(noteStart-trim)/rate
-   append({beat:t,pattern:p.id,channels:p.channels,sourceChannel:c,note:n,durationBeats:(noteEnd-noteStart)/rate})
+   append({beat:t,pattern:p.id,channels:p.channels,sourceChannel:c,note:n,durationBeats:(noteEnd-noteStart)/rate,pitchPlan:plans.get(n),sourceNoteStep:noteStart*4,sourceStepsPerBeat:rate*4})
   }
  }
  return {events,bars:Math.max(1,Math.ceil(lastBeat/4-epsilon))}
