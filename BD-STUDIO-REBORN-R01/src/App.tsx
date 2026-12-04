@@ -1,3 +1,4 @@
+import {customMixerIds} from './audio/MixerRoutes'
 import {PlaylistClipInspector} from './PlaylistClipInspector'
 import {TempoDrop} from './TempoDrop'
 import {RackNotePreview,type RackPreviewNote} from './RackNotePreview'
@@ -8,7 +9,7 @@ import {saveProjectFile} from './ProjectSave'
 import {MAX_PLAYLIST_TRACKS,playlistSwap,playlistSwapAddress,clipSelectionBox,overlapClipBox} from './PlaylistWorkspace'
 import {useLinkedSampleFolder} from './useLinkedSampleFolder'
 import {StudioThemes,useStudioTheme} from './StudioThemes'
-import {applySavedMix,type UserPreset} from './UserPresets'
+import {applySavedMix,insertProcessingPreset,type UserPreset} from './UserPresets'
 import type {InstalledPlugin} from './ExternalVst'
 import {ClipClipboardToolbar,clipEditorShortcut} from './ClipClipboard'
 import {RackLevel} from './RackLevel'
@@ -261,7 +262,9 @@ function App() {
     setPlaylistTrackNames(old=>old.map((_,i)=>old[remap(i)]))
     setClips(old=>old.map(remapPattern));setAudioClips(old=>old.map(remapAudio))
     setClipSelection(clips.filter(c=>clipSelection.includes(clipKey(c))).map(c=>clipKey(remapPattern(c))))
-    setMix(old=>Object.fromEntries(Object.entries(old).map(([key,state])=>[address(key),state])))
+    setMix(old=>Object.fromEntries(Object.entries(old).map(([key,state])=>[
+      address(key),state?.routes&&typeof state.routes==='object'?{...state,routes:Object.fromEntries(Object.entries(state.routes).map(([target,amount])=>[address(target),amount]))}:state,
+    ])))
     setLanes(old=>old.map(l=>({...l,target:address(l.target)})))
     setPlaylistClipboard(old=>old?{...old,patterns:old.patterns.map(remapPattern),audio:old.audio.map(remapAudio)}:old)
     setSelectedPlaylistTrack(to)
@@ -305,7 +308,10 @@ function App() {
   const playlistAudio=audioClips.filter(c=>c.region==='playlist')
   const vocalAudio=audioClips.filter(c=>c.region!=='playlist')
   const replaceVocalAudio=(next:AudioClip[])=>setAudioClips(old=>[...old.filter(c=>c.region==='playlist'),...next])
-  const usedPlaylistStrips=trackLabels.flatMap((name,track)=>playlistAudio.some(c=>c.track===track&&c.vocalSource===undefined)?[{id:'playlist-'+track,name:'Audio · '+name}]:[])
+  const usedPlaylistStrips=trackLabels.flatMap((name,track)=>{
+    const id='playlist-'+track
+    return (playlistAudio.some(c=>c.track===track&&c.vocalSource===undefined)||!!mix[id]||Object.values(mix).some(s=>s?.routes&&Object.hasOwn(s.routes,id)))?[{id,name:'Audio · '+name}]:[]
+  })
   const clearArrangement=()=>{if(confirm('Clear arrangement patterns and Playlist audio?')){stop();setClips([]);setAudioClips(old=>old.filter(c=>c.region!=='playlist'));clearClipSelection()}}
   const sendVocalToPlaylist=(id:string)=>{const clip=vocalAudio.find(c=>c.id===id);if(!clip)return;if(clip.start>=64){showToast('Move the vocal inside the first 16 bars before sending to Playlist.');return}stop();setAudioClips(old=>old.map(c=>c.id===id?{...c,region:'playlist',track:c.track===3?5:4,vocalSource:c.track}:c));setClipSelection([]);setAudioSelection([id]);setSong(true);setActivePanel('Playlist');showToast('Vocal moved to Playlist with its Mixer effects.')}
   const chooseLoopRange=(range:PlaylistRange)=>{if(loopEnabled&&playing)stop();setLoopRange(range);markRange(true)}
@@ -1018,7 +1024,7 @@ function App() {
         return
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject() }
-      if (e.code === 'Space' && !target.closest('.piano-edit-modes button, .piano-ruler button, .clip-clipboard-tools button, .piano-expression-modes button, .bd-factory-presets button, .playlist-track-add, .transport .stop-btn, .rack-note-preview, .rack-note-target') && !target.isContentEditable && !target.closest('textarea,input:not([type=range]):not([type=checkbox]):not([type=button]),select')) { e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat)togglePlay() }
+      if (e.code === 'Space' && !target.closest('.piano-edit-modes button, .piano-ruler button, .clip-clipboard-tools button, .piano-expression-modes button, .bd-factory-presets button, .playlist-track-add, .transport .stop-btn, .rack-note-preview, .rack-note-target, .mixer-route-port button, .mixer-add-insert, .mixer-rename-trigger, .pro-mixer .strip-name') && !target.isContentEditable && !target.closest('textarea,input:not([type=range]):not([type=checkbox]):not([type=button]),select')) { e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat)togglePlay() }
       if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'&&target.closest('.rack-panel')&&!target.closest('input,textarea')) {e.preventDefault();setAllChannels(true)}
       if (e.key === 'Escape') {setFileMenu(null);setAllChannels(false);cancelGesture.current();finishSampleDrag()}
     }
@@ -1199,7 +1205,8 @@ function App() {
   const centiseconds=Math.floor(elapsedSteps*1500/bpm);
   const position=`${Math.floor(centiseconds/6000)}:${String(Math.floor(centiseconds/100)%60).padStart(2,'0')}.${String(centiseconds%100).padStart(2,'0')}`;
   const vocalStrips=[{id:"vocals",name:"Vocals"},...["Lead vocal","Doubles","Ad-libs","Audio / FX"].map((name,i)=>({id:"vocal-"+i,name}))]
-  const pluginTargets=[{id:'master',name:'Master'},...channels.map(c=>({id:c.id,name:c.name})),{id:'keys',name:'BD Keys'},...vocalStrips,...usedPlaylistStrips]
+  const customPluginTargets=customMixerIds(mix).map(id=>({id,name:mix[id].busName!.trim().slice(0,48)}))
+  const pluginTargets=[{id:'master',name:'Master'},...channels.map(c=>({id:c.id,name:c.name})),{id:'keys',name:'BD Keys'},...vocalStrips,...usedPlaylistStrips,...customPluginTargets]
   const insertLibraryPlugin=(kind:FXKind,target:string,preset?:FXSlot)=>{
     const settings=mix[target]??defaultStrip()
     const slots=Array.from({length:10},(_,i)=>settings.slots?.[i]??null)
@@ -1241,8 +1248,8 @@ function App() {
       case 'plugin':insertLibraryPlugin(preset.slot.kind,target,preset.slot);break
       case 'mix':{const result=applySavedMix(preset.strips,pluginTargets,mix,setMix);if(result)showToast(result);break}
       case 'strip':
-        if(window.confirm(`Replace all settings and inserts on ${channel?.name??'this Mixer channel'}?`)){
-          setMix(old=>({...old,[target]:structuredClone(preset.settings)}));showToast('Channel preset applied.')
+        if(window.confirm(`Replace processing and inserts on ${channel?.name??'this Mixer channel'}? Routing stays unchanged.`)){
+          setMix(old=>({...old,[target]:insertProcessingPreset(preset.settings,old[target])}));showToast('Channel preset applied.')
         }
         break
       case 'eq':setMix(old=>({...old,[target]:{...(old[target]??defaultStrip()),eq:structuredClone(preset.bands)}}));showToast('EQ preset applied.');break

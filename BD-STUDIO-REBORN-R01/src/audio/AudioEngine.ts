@@ -1,4 +1,5 @@
 import {clipEffectBuffer,clipPan,type ClipSampleEffects} from './ClipEffects'
+import {auditionMixerRoutes,compileMixerRoutes} from './MixerRoutes'
 import {midiReceivers} from './MidiRoutes'
 import {bassKnobs} from './Subforge'
 import {channelTrapVoice,findTrapPatch,voiceKnobs,type TrapVoiceOverrides} from './TrapBank'
@@ -35,7 +36,6 @@ export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;tra
 const usesVocalBus=(clip:AudioClip)=>clip.region!=='playlist'||(Number.isInteger(clip.vocalSource)&&clip.vocalSource!>=0&&clip.vocalSource!<4)
 const clipBus=(clip:AudioClip)=>usesVocalBus(clip)?'vocal-'+(clip.region==='playlist'?clip.vocalSource:clip.track):'playlist-'+clip.track
 type RackStage={id:string;pattern:string|null;gain:GainNode;pan:StereoPannerNode;output:GainNode;volume:number;balance:number;pannerActive:boolean}
-const clipInStem=(clip:AudioClip,stem?:string)=>!stem||clipBus(clip)===stem||(stem==='vocals'&&usesVocalBus(clip))
 export class AudioEngine {
  private audioClips:AudioClip[]=[]
  private audioSources=new Set<AudioBufferSourceNode>()
@@ -55,7 +55,8 @@ export class AudioEngine {
  setAudioClips(c:AudioClip[]){
   if(c===this.audioClips)return
   const previous=new Map(this.audioClips.map(item=>[item.id,item.gain]));
-  this.audioClips=c;for(const old of this.preparedAudio.keys())if(!c.includes(old))this.preparedAudio.delete(old);
+  const routingChanged=c.length!==this.audioClips.length||c.some((clip,i)=>!this.audioClips[i]||clipBus(clip)!==clipBus(this.audioClips[i]));
+  this.audioClips=c;if(routingChanged)this.refreshMix();for(const old of this.preparedAudio.keys())if(!c.includes(old))this.preparedAudio.delete(old);
   for(const clip of c)if(clip.gain!==previous.get(clip.id)){this.clipGainPreview.delete(clip.id);this.applyClipGain(clip.id,clip.gain)}
   for(const id of this.clipGainPreview.keys())if(!c.some(clip=>clip.id===id))this.clipGainPreview.delete(id);
  }
@@ -111,6 +112,9 @@ export class AudioEngine {
   private buses=new Map<string,MixerBus>()
   private mix:Record<string,StripSettings>={}
   private masterBus:MixerBus|null=null
+  private sends=new Map<string,Map<string,GainNode>>()
+  private mixerAudible=new Set<string>()
+  private renderStem?:string
   private masterLevel=.78
   private lanes:Lane[]=[]
   setAutomation(lanes:Lane[]){
@@ -126,7 +130,6 @@ export class AudioEngine {
    for(const rack of this.rackStages.values())this.wireRackPan(rack)
   }
   private automate(step:number,time:number){
-   const solo=Object.entries(this.mix).some(([id,s])=>id!=='master'&&s.solo)
    for(const lane of this.lanes){
     if(!lane||!Array.isArray(lane.points)||typeof lane.target!=='string'||typeof lane.parameter!=='string')continue
     let value=valueAt(lane.points,step);if(value===undefined)continue
@@ -142,8 +145,8 @@ export class AudioEngine {
      continue
     }
     if(lane.parameter==='level'){
-     const id=lane.target, isVocalChild=id.startsWith('vocal-'), childSolo=Object.entries(this.mix).some(([k,v])=>k.startsWith('vocal-')&&v.solo)
-     if(this.mix[id]?.mute||(id!=='master'&&solo&&!this.mix[id]?.solo&&!(id==='vocals'&&childSolo)&&!(isVocalChild&&this.mix.vocals?.solo)))continue
+     if(this.mix[lane.target]?.mute)continue
+     if(lane.target!=='master'){this.bus(lane.target);if(!this.mixerAudible.has(lane.target))continue}
     }
     if(lane.parameter.startsWith('voice:'))continue
     const bus=lane.target==='master'?this.masterBus:(this.bus(lane.target),this.buses.get(lane.target))
@@ -162,8 +165,66 @@ export class AudioEngine {
   }
 
   setMix(mix:Record<string,StripSettings>){this.mix=mix;this.refreshMix()}
-  private refreshMix(){const solo=Object.entries(this.mix).some(([id,s])=>id!=='master'&&s.solo);for(const [id,b] of this.buses){const s=this.mix[id]||defaultStrip();b.apply(s,solo&&!s.solo&&!(id==="vocals"&&Object.entries(this.mix).some(([k,v])=>k.startsWith("vocal-")&&v.solo))&&!(id.startsWith("vocal-")&&this.mix.vocals?.solo),this.bpm)}this.masterBus?.apply(this.mix.master||defaultStrip(),false,this.bpm)}
-  private bus(id:string):GainNode{let b=this.buses.get(id);if(!b){b=new MixerBus(this.context!,id.startsWith("vocal-")?this.bus("vocals"):this.master!);this.buses.set(id,b);this.refreshMix()}return b.input}
+  private makeMixerBus(id:string){
+   let bus=this.buses.get(id)
+   if(!bus){bus=new MixerBus(this.context!);this.buses.set(id,bus)}
+   return bus
+  }
+  private refreshMix(){
+   const ctx=this.context,master=this.master
+   if(!ctx||!master)return
+   const compiled=compileMixerRoutes(this.mix,[...this.channels.map(c=>c.id),...this.patterns.flatMap(p=>p.channels.map(c=>c.id)),...this.audioClips.map(clipBus)])
+   // Retired runtime buses still retain their AudioNodes while scheduled notes finish,
+   // but they are not valid send destinations unless their insert definition still exists.
+   const focus=this.renderStem&&this.renderStem!=='master'?[this.renderStem]:this.renderStem?[]:Object.keys(compiled).filter(id=>id!=='master'&&this.mix[id]?.solo)
+   const {graph,audible,inputs}=auditionMixerRoutes(compiled,focus)
+   this.mixerAudible=audible
+   // First remove every retired connection so rewiring cannot create even a transient cycle.
+   for(const [id,destinations] of this.sends){
+    const from=this.buses.get(id)
+    for(const [dest,send] of destinations)if(!(graph[id]?.[dest]>0)){
+     from?.meter.disconnect(send);send.disconnect();destinations.delete(dest)
+    }
+    if(!destinations.size)this.sends.delete(id)
+   }
+   const pending=[...this.buses.keys()],seen=new Set<string>()
+   while(pending.length){
+    const id=pending.pop()!
+    if(seen.has(id))continue
+    seen.add(id)
+    const bus=this.buses.get(id)!
+    const destinations=this.sends.get(id)??new Map<string,GainNode>()
+    for(const [dest,amount] of Object.entries(graph[id]??{})){
+     if(amount<=0)continue
+     let send=destinations.get(dest)
+     if(!send){
+      const target=dest==='master'?master:this.makeMixerBus(dest).input
+      if(dest!=='master')pending.push(dest)
+      send=ctx.createGain();send.gain.value=amount/100
+      bus.meter.connect(send);send.connect(target);destinations.set(dest,send)
+     }else{
+      const now=ctx.currentTime
+      send.gain.cancelScheduledValues(now)
+      if(ctx instanceof OfflineAudioContext)send.gain.setValueAtTime(amount/100,now)
+      else send.gain.setTargetAtTime(amount/100,now,.015)
+     }
+    }
+    if(destinations.size)this.sends.set(id,destinations)
+    const direct=inputs.has(id)?1:0
+    if(ctx instanceof OfflineAudioContext)bus.source.gain.setValueAtTime(direct,ctx.currentTime)
+    else bus.source.gain.setTargetAtTime(direct,ctx.currentTime,.015)
+    bus.apply(this.mix[id]||defaultStrip(),!audible.has(id),this.bpm)
+   }
+   this.masterBus?.apply(this.mix.master||defaultStrip(),false,this.bpm)
+  }
+  private bus(id:string):GainNode{
+   if(id==='master')return this.master!
+   const existing=this.buses.get(id)
+   if(existing)return existing.source
+   const newBus=this.makeMixerBus(id)
+   this.refreshMix()
+   return newBus.source
+  }
   private rackStages=new Map<string,RackStage>()
   private wireRackPan(rack:RackStage){
    const active=rack.balance!==0||rack.pattern!==null&&this.lanes.some(l=>l?.target===rack.id&&l.parameter==='rack:pan'&&l.points?.length)
@@ -235,7 +296,7 @@ export class AudioEngine {
   setBarListener(fn:(bar:number)=>void){this.onBar=fn}
   setArrangement(song:boolean,patterns:TimelinePattern[],clips:PatternClip[]){
    this.song=song
-   if(this.patterns!==patterns||this.clips!==clips){this.patterns=patterns;this.clips=clips;this.timeline=createPatternTimeline(patterns,clips);this.refreshRack()}
+   if(this.patterns!==patterns||this.clips!==clips){this.patterns=patterns;this.clips=clips;this.timeline=createPatternTimeline(patterns,clips);this.refreshRack();this.refreshMix()}
   }
 
   private channels: DrumChannel[] = []
@@ -279,7 +340,7 @@ export class AudioEngine {
   setMasterVolume(value: number) { this.masterLevel=value; if (this.master) this.master.gain.value = value }
   setBeatListener(callback: (beat: number) => void) { this.onBeat = callback }
   setStepListener(callback: (step: number) => void) { this.onStep = callback }
-  setChannels(channels: DrumChannel[]) { this.channels = channels;this.refreshRack() }
+  setChannels(channels: DrumChannel[]) { this.channels = channels;this.refreshRack();this.refreshMix() }
 
   private trigger(channel: DrumChannel, time: number, songStep?:number, sourceStep?:number,pattern:string|null=null,scale?:number) {
     if (!this.context || !this.master || channel.muted) return
@@ -526,15 +587,16 @@ export class AudioEngine {
     if(Object.values(this.mix).some(strip=>strip.slots?.some(slot=>slot?.enabled&&isVocalCleanup(slot.kind)))) {
      try{await prepareVocalCleanup(ctx)}catch{throw Error('SILENCE / SIBILANCE unavailable during WAV export in this browser. Bypass those inserts or use a browser with AudioWorklet.')}
     }
-    e.context=ctx;e.master=ctx.createGain();e.master.gain.value=this.masterLevel;e.masterBus=new MixerBus(ctx,ctx.destination);e.master.connect(e.masterBus.input);e.bpm=this.bpm;e.mix=stem?Object.fromEntries([...new Set([...Object.keys(this.mix),...this.channels.map(c=>c.id),...this.audioClips.map(clipBus),...this.patterns.flatMap(p=>p.channels.map(c=>c.id)),"keys","vocals","vocal-0","vocal-1","vocal-2","vocal-3","master"])].map(id=>[id,{...defaultStrip(),...this.mix[id],solo:false,mute:id!=="master"&&((id!==stem&&!(stem==="vocals"&&id.startsWith("vocal-"))&&!(stem.startsWith("vocal-")&&id==="vocals"))||!!this.mix[id]?.mute)}])):this.mix;e.lanes=this.lanes;e.instrument=this.instrument;e.instrumentSample=this.instrumentSample;e.refreshMix();
-    e.channels=this.channels;e.notes=this.notes
+    e.context=ctx;e.master=ctx.createGain();e.master.gain.value=this.masterLevel;e.masterBus=new MixerBus(ctx,ctx.destination);e.master.connect(e.masterBus.input)
+    e.bpm=this.bpm;e.mix=this.mix;e.renderStem=stem;e.lanes=this.lanes;e.instrument=this.instrument;e.instrumentSample=this.instrumentSample
+    e.channels=this.channels;e.notes=this.notes;e.patterns=this.patterns;e.audioClips=this.audioClips;e.refreshMix()
     await this.preparePitchedSamples(this.pitchedChannels())
     if(this.song)e.prepareSongBuses(this.audioClips,e.lanes,this.channels,this.patterns,this.clips)
-    for(let i=0;i<total;i++){const t=i*interval;if(this.song){e.automate(i,t);e.playSongStep(this.timeline,i,t,interval,undefined,stem)}else e.playPatternStep(i,t,interval,stem)}
+    for(let i=0;i<total;i++){const t=i*interval;if(this.song){e.automate(i,t);e.playSongStep(this.timeline,i,t,interval)}else e.playPatternStep(i,t,interval)}
     if(this.song){
-     for(const c of this.audioClips){if(c.muted||!clipInStem(c,stem))continue;const rendered=await prepareStretch(c);const ready=this.playbackClip(c,rendered);if(ready)e.playClip(ready,c.start*interval*4)}
+     for(const c of this.audioClips){if(c.muted)continue;const rendered=await prepareStretch(c);const ready=this.playbackClip(c,rendered);if(ready)e.playClip(ready,c.start*interval*4)}
     }
     return ctx.startRendering();
   }
-  dispose() { this.stopLibraryPreview(); this.releaseComputerNotes(); this.stop(); if(this.context instanceof AudioContext) void this.context.close(); this.context = null; this.master = null; this.buses.clear();this.rackStages.clear();this.masterBus=null;this.preparedAudio.clear() }
+  dispose() { this.stopLibraryPreview(); this.releaseComputerNotes(); this.stop(); if(this.context instanceof AudioContext) void this.context.close(); this.context = null; this.master = null; this.buses.clear();this.sends.clear();this.mixerAudible.clear();this.rackStages.clear();this.masterBus=null;this.preparedAudio.clear() }
 }

@@ -1,0 +1,25 @@
+.pro-mixer .mix-subhead .mixer-insert-tools{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.pro-mixer .mix-subhead button,.pro-mixer .mix-head-actions .mixer-add-insert{min-height:18px;padding:1px 5px;font:700 9px ui-monospace,Menlo,monospace;white-space:nowrap;letter-spacing:0;border:1px solid #536e65;color:#d0f7df;background:#25403a;cursor:pointer}
+.pro-mixer .mix-subhead{align-items:center;gap:6px;min-width:0}
+.pro-mixer .mix-subhead .mixer-routing-status{display:flex;align-items:center;gap:3px;letter-spacing:0;min-width:0;color:#a6e2bf}
+.mixer-routing-status>svg{flex:none}
+.mixer-routing-status>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pro-mixer .strips .mixer-route-layout{position:relative;display:flex;align-items:flex-start;gap:inherit;min-width:max-content;flex:1;padding-bottom:44px}
+.pro-mixer .mixer-route-layout>.strip{align-self:stretch}
+.mixer-route-port{display:flex;align-items:center;flex-direction:column;justify-content:space-between;gap:3px;width:100%;height:44px;margin-top:auto;padding-top:4px;position:relative}
+.pro-mixer .mixer-route-port button{display:grid;place-items:center;min-height:16px;width:19px;padding:0;cursor:pointer;color:#92a7a9;background:#15282e;border:1px solid #40565b}
+.pro-mixer .mixer-route-port button[aria-pressed=true]{color:#aaffe0;border-color:#70d1a2;background:#214635}
+.pro-mixer .mixer-route-port button[aria-disabled=true]{cursor:not-allowed;color:#607176;background:#19262c;border-style:dashed}
+.mixer-route-source{position:absolute;inset:auto 0 0;display:grid;place-items:center;color:#91ffc1}
+.mixer-send-knob{position:relative;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;box-sizing:border-box;background:conic-gradient(from 225deg,#8ff6b4 var(--send-arc),#14282b 0);box-shadow:0 2px 3px #000b}
+.mixer-send-knob>span{width:16px;height:16px;border:1px solid #75938a;box-sizing:border-box;border-radius:50%;background:radial-gradient(circle at 34% 30%,#607f7c,#293a3e 62%,#122220);transform:rotate(var(--send-angle))}
+.mixer-send-knob>span::after{content:'';position:absolute;top:2px;left:calc(50% - 1px);width:2px;height:5px;border-radius:1px;background:#caeedd}
+.mixer-send-knob>input.bd-rotary-input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
+.mixer-send-knob:focus-within{outline:2px solid #aaffcd;outline-offset:2px}
+.pro-mixer .mixer-route-wires{position:absolute;bottom:0;left:0;width:100%;height:50px;overflow:visible;pointer-events:none;z-index:1}
+.mixer-route-wires path{stroke:#82efa9;stroke-width:1.55;fill:none;stroke-linecap:round;filter:drop-shadow(0 1px 2px #5fe18a70)}
+.mixer-route-wires path[data-silent=true]{stroke-dasharray:3 3;opacity:.5}
+.pro-mixer .mixer-rename-form{padding:4px;display:flex;gap:4px;align-items:center}
+.pro-mixer .mixer-rename-form input{flex:1;min-width:0}
+.pro-mixer .mixer-rename-form button{padding:2px 4px;white-space:nowrap}
+.signature-workspace .mixer-dock > .mixer-maximized .strips .mixer-route-layout{align-items:flex-start}

@@ -52,9 +52,16 @@ export function presetType(p:UserPreset){
   case 'voice':return p.settings.instrument
  }
 }
+// Insert settings are portable; a project's output topology and custom bus
+// identity are not. Preserve them on the receiving strip.
+export function insertProcessingPreset(preset:StripSettings,current?:StripSettings):StripSettings {
+ const {routes: _routes,busName: _name,...processing}=preset
+ return {...structuredClone(processing),...(current?.busName!==undefined?{busName:current.busName}:{}),
+  ...(current?.routes!==undefined?{routes:structuredClone(current.routes)}:{})}
+}
 export function captureMix(channels:readonly NamedStrip[],mix:Record<string,StripSettings>):MixStrip[]{
  const names=new Map(channels.map(c=>[c.id,c.name]))
- return [...new Set([...names.keys(),...Object.keys(mix)])].map(id=>({id,name:names.get(id)??'',settings:mix[id]??defaultStrip()}))
+ return [...new Set([...names.keys(),...Object.keys(mix)])].map(id=>({id,name:names.get(id)??'',settings:insertProcessingPreset(mix[id]??defaultStrip())}))
 }
 export function matchMix(preset:MixStrip[],channels:readonly NamedStrip[],mix:Record<string,StripSettings>){
  const matching=new Map<string,StripSettings>()
@@ -73,9 +80,9 @@ export function matchMix(preset:MixStrip[],channels:readonly NamedStrip[],mix:Re
 export function applySavedMix(strips:MixStrip[],channels:readonly NamedStrip[],mix:Record<string,StripSettings>,onApply:(next:Record<string,StripSettings>)=>void){
  const matching=matchMix(strips,channels,mix)
  if(!matching.size)return 'No Mixer channels match this preset.'
- if(!window.confirm(`Apply saved settings to ${matching.size} Mixer channel(s)? Existing settings and inserts on matched channels will be replaced. Other channels and automation stay unchanged.`))return ''
- const next=Object.fromEntries(matching.entries())
- onApply({...mix,...structuredClone(next)})
+ if(!window.confirm(`Apply saved settings to ${matching.size} Mixer channel(s)? Processing and inserts on matched channels will be replaced. Routing, bus names, other channels and automation stay unchanged.`))return ''
+ const next=Object.fromEntries([...matching].map(([id,preset])=>[id,insertProcessingPreset(preset,mix[id])]))
+ onApply({...mix,...next})
  return `Applied mix preset to ${matching.size} channel(s).`
 }
 export function PresetControls({label,capture,match,apply}:{label:string;capture:()=>Payload;match:(preset:UserPreset)=>boolean;apply:(preset:UserPreset)=>string|void}){
