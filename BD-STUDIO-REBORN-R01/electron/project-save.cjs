@@ -2,6 +2,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { APP_URL } = require('./app-protocol.cjs')
+const {stampMacProjectIcon}=require('./project-icon.cjs')
 
 function attachProjectSave({win,ipcMain,dialog,dev}){
  const channel='bd:project:save'
@@ -17,7 +18,7 @@ function attachProjectSave({win,ipcMain,dialog,dev}){
   if(canceled||!filePath)return false
   // Write beside the selected destination, then replace atomically. No paths come from the renderer.
   const temp=path.join(path.dirname(filePath),'.bd-studio-'+randomUUID()+'.tmp')
-  try{await fs.writeFile(temp,content,{encoding:'utf8',mode:0o600,flag:'wx'});await fs.rename(temp,filePath)}
+  try{await fs.writeFile(temp,content,{encoding:'utf8',mode:0o600,flag:'wx'});if(path.extname(filePath).toLowerCase()==='.bdstudio')await stampMacProjectIcon(temp);await fs.rename(temp,filePath)}
   finally{await fs.unlink(temp).catch(()=>{})}
   return true
  })
