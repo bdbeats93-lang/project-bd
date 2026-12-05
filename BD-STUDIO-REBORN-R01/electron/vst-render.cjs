@@ -5,6 +5,7 @@ const path = require('node:path')
 const { APP_URL } = require('./app-protocol.cjs')
 const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = require('node:fs').constants
 const { randomUUID } = require('node:crypto')
+const { vstModuleForHost } = require('./vst-module.cjs')
 const { startNativeLive,validMidi } = require('./vst-live.cjs')
 const { discoverVst3 } = require('./vst-library.cjs')
 
@@ -130,7 +131,7 @@ async function renderInstrument(pluginPath, request, host = runHost, preset) {
   try {
     const input = path.join(dir,'notes.json'), output = path.join(dir,'output.pcm')
     await fs.writeFile(input, JSON.stringify(clip), { flag:'wx', mode:0o600 })
-    const args = ['--instrument', pluginPath, input, output, String(frames), String(sampleRate)]
+    const args = ['--instrument', await vstModuleForHost(pluginPath), input, output, String(frames), String(sampleRate)]
     if (preset) {
       const stateFile = path.join(dir,'state.vstpreset'); await fs.writeFile(stateFile,preset,{flag:'wx',mode:0o600}); args.push(stateFile)
     }
@@ -145,7 +146,7 @@ async function renderAudio(pluginPath, request, host = runHost) {
   try {
     const input = path.join(dir, 'input.pcm'), output = path.join(dir, 'output.pcm')
     await fs.writeFile(input, audio, { flag: 'wx', mode: 0o600 })
-    await host([pluginPath, input, output, String(channels), String(sampleRate)])
+    await host([await vstModuleForHost(pluginPath), input, output, String(channels), String(sampleRate)])
     return await readPcm(output, audio.byteLength)
   } finally { await fs.rm(dir, { recursive: true, force: true }) }
 }
@@ -156,8 +157,9 @@ async function runEditor(session) {
     const input=path.join(temp,'input.vstpreset'), output=path.join(temp,'output.vstpreset')
     if (session.preset) await fs.writeFile(input,session.preset,{flag:'wx',mode:0o600})
     if (session.cancelled) throw new Error('Editor cancelled.')
+    const module=await vstModuleForHost(session.path)
     await new Promise((resolve,reject)=>{
-      const child=spawn(selectVstPython(),['-I', path.join(__dirname,'vst-render.py'),'--editor',session.path,input,output], {
+      const child=spawn(selectVstPython(),['-I', path.join(__dirname,'vst-render.py'),'--editor',module,input,output], {
         cwd:temp,env:hostEnv,shell:false,windowsHide:true,stdio:['ignore','pipe','ignore']
       })
       session.child=child

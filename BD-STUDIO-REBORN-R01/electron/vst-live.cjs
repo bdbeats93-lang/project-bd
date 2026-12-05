@@ -2,6 +2,7 @@ const {spawn}=require('node:child_process')
 const fs=require('node:fs/promises')
 const os=require('node:os')
 const path=require('node:path')
+const {vstModuleForHost}=require('./vst-module.cjs')
 const MAGIC=Buffer.from('BDVLIVE1')
 const BLOCK_BYTES=8192
 
@@ -17,7 +18,8 @@ async function startNativeLive(session, executable, env, onDiagnostic) {
     const state=path.join(temp,'state.vstpreset')
     if(session.preset) await fs.writeFile(state,session.preset,{flag:'wx',mode:0o600})
     if(session.cancelled)throw Error('Live VST3 cancelled.')
-    child=spawn(executable,['-I',path.join(__dirname,'vst-live.py'),session.path,state],{
+    const plugin=await vstModuleForHost(session.path)
+    child=spawn(executable,['-I',path.join(__dirname,'vst-live.py'),plugin,state],{
       env,cwd:temp,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']
     })
     child.stderr.on('data',data=>{if(onDiagnostic)onDiagnostic(data.toString('utf8').slice(0,2000))})
