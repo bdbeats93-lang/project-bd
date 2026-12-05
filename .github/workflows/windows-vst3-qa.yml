@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/windows-vst3-qa.yml"
       - "BD-STUDIO-REBORN-R01/tests/windows-vst-audio.cjs"
+      - "BD-STUDIO-REBORN-R01/electron/win-vst-runtime.cjs"
       - "BD-STUDIO-REBORN-R01/electron/vst-render.cjs"
       - "BD-STUDIO-REBORN-R01/electron/vst-live.cjs"
       - "BD-STUDIO-REBORN-R01/electron/vst-module.cjs"
@@ -26,13 +27,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          architecture: x64
-      - name: Install pinned QA host dependencies
+      - name: Install and verify the private VST3 runtime twice without system Python
         run: |
-          python -m pip install --only-binary=:all: "numpy==2.2.6" "pedalboard==0.9.26"
+          Remove-Item Env:BD_STUDIO_PYTHON -ErrorAction SilentlyContinue
+          node electron/win-vst-runtime.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node electron/win-vst-runtime.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Verify the official OB-Xf installer and install only on the QA runner
         run: |
@@ -48,9 +48,7 @@ jobs:
           $vstRoot = Join-Path $common 'VST3'
           $plugin = Get-ChildItem -LiteralPath $vstRoot -Directory -Filter 'OB-Xf.vst3' -Recurse | Select-Object -First 1
           if (-not $plugin) { throw 'OB-Xf VST3 bundle was not found' }
-          $python = (Get-Command python.exe).Source
           "BD_QA_OBXF=$($plugin.FullName)" >> $env:GITHUB_ENV
-          "BD_STUDIO_PYTHON=$python" >> $env:GITHUB_ENV
       - name: Verify live stereo audio, note release, Stop, replay and offline render
         run: |
           node --test tests/windows-vst-audio.cjs

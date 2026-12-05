@@ -35,6 +35,7 @@ def prepare(zip_path, official_checksums, app):
         if stream.read(6) != b"PE\x00\x00\x64\x86":
             raise ValueError("Electron executable is not Windows AMD64")
     exe.rename(app / APP_EXE)
+    shutil.copy2(ROOT / "scripts" / "setup-vst3.cmd", app / "setup-vst3.cmd")
     resources = app / "resources"
     (resources / "default_app.asar").unlink(missing_ok=True)
     package = resources / "app"
@@ -108,6 +109,7 @@ Section "BD STUDIO QA"
  File /r {quote(str(app / "*"))}
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  CreateShortcut "$SMPROGRAMS\BD STUDIO QA.lnk" "$INSTDIR\{APP_EXE}" "" {shortcut_icon}
+ CreateShortcut "$SMPROGRAMS\BD STUDIO QA - Motor VST3.lnk" "$INSTDIR\setup-vst3.cmd"
  WriteRegStr HKCU "{UNINSTALL_KEY}" "DisplayName" "BD STUDIO QA (teste local)"
  WriteRegStr HKCU "{UNINSTALL_KEY}" "DisplayVersion" "{version}"
  WriteRegStr HKCU "{UNINSTALL_KEY}" "Publisher" "BD Audio Lab"
@@ -120,6 +122,7 @@ SectionEnd
 
 Section "Uninstall"
  Delete "$SMPROGRAMS\BD STUDIO QA.lnk"
+ Delete "$SMPROGRAMS\BD STUDIO QA - Motor VST3.lnk"
  {remove_files}
  Delete "$INSTDIR\Uninstall.exe"
  {remove_dirs}

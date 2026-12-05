@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/windows-desktop-qa.yml"
       - "BD-STUDIO-REBORN-R01/scripts/package-windows-qa.py"
+      - "BD-STUDIO-REBORN-R01/scripts/setup-vst3.cmd"
+      - "BD-STUDIO-REBORN-R01/electron/win-vst-runtime.cjs"
       - "BD-STUDIO-REBORN-R01/tests/external-vst.cjs"
       - "BD-STUDIO-REBORN-R01/electron/vst-module.cjs"
       - "BD-STUDIO-REBORN-R01/electron/vst-live.cjs"
@@ -75,6 +77,9 @@ jobs:
           }
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'BD STUDIO QA.lnk'
           if (-not (Test-Path $shortcut)) { throw 'Start menu shortcut missing' }
+          $launcher = Join-Path ([Environment]::GetFolderPath('Programs')) 'BD STUDIO QA - Motor VST3.lnk'
+          if (-not (Test-Path $launcher)) { throw 'Optional VST3 setup shortcut missing' }
+          if (-not (Test-Path (Join-Path $path 'setup-vst3.cmd'))) { throw 'Optional VST3 setup missing' }
           $session = Start-Process -FilePath $exe -ArgumentList '--disable-gpu','--remote-debugging-address=127.0.0.1','--remote-debugging-port=49374' -PassThru
           try {
             $found = $false
@@ -97,7 +102,7 @@ jobs:
           $sentinel = Join-Path $path 'user-file-do-not-delete.txt'
           Set-Content -Path $sentinel -Value 'keep me'
           $remove = Start-Process -FilePath $uninstall -ArgumentList '/S' -Wait -PassThru
-          if ($remove.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path $shortcut) -or -not (Test-Path $sentinel)) {
+          if ($remove.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path $shortcut) -or (Test-Path $launcher) -or -not (Test-Path $sentinel)) {
             throw "Uninstall check failed: $($remove.ExitCode)"
           }
           Write-Host 'PASS: current-user setup/uninstall; unknown user file retained. VST3 audio not exercised.'

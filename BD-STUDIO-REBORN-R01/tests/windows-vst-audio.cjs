@@ -2,7 +2,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {stat}=require('node:fs/promises')
 const {startNativeLive}=require('../electron/vst-live.cjs')
-const {renderInstrument}=require('../electron/vst-render.cjs')
+const {renderInstrument,selectVstPython}=require('../electron/vst-render.cjs')
 
 function signal(bytes){
  const f=new Float32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4)
@@ -18,8 +18,10 @@ test('Windows native OB-Xf produces stereo live MIDI and starts again after Stop
  assert.equal(process.platform,'win32')
  assert.equal(process.arch,'x64')
  const plugin=process.env.BD_QA_OBXF
- const python=process.env.BD_STUDIO_PYTHON
+ const python=selectVstPython()
  assert.ok(plugin&&python)
+ assert.ok(python.includes('VST3 Runtime'), 'Expected the private runtime, not system Python')
+ assert.ok((await stat(python)).isFile())
  assert.ok((await stat(plugin)).isDirectory()||(await stat(plugin)).isFile())
  const live=await startNativeLive({path:plugin},python,process.env,line=>console.log('Native worker:',line))
  try{
