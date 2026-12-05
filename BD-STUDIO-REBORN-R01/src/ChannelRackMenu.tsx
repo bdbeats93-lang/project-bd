@@ -18,7 +18,7 @@ const columns: ReadonlyArray<ReadonlyArray<ReadonlyArray<[RackMenuAction,string]
 ]
 
 function instrumentName(channel:DrumChannel){
- return channel.sample ? channel.sampleName||'Custom sample' :
+ return channel.nativeVst?'VST3 · Live instrument':channel.sample ? channel.sampleName||'Custom sample' :
   findTrapPatch(channel.instrumentPresetId)?.name||channel.factorySoundName||factoryVoiceName(channel.name)||'Synth channel'
 }
 export function rackInstrumentLabel(channel:DrumChannel){
@@ -31,7 +31,7 @@ export function RackChannelLabel({channel,onMenu,onSelect}:{channel:DrumChannel;
  const color=/^#[0-9a-f]{6}$/i.test(channel.rackColor??'')?channel.rackColor:undefined
  return <><button type="button" className="channel-name rack-channel-label" style={{borderInlineStartColor:color}} title={rackInstrumentLabel(channel)}
      onClick={e=>{e.stopPropagation();onSelect()}} onContextMenu={onMenu} onKeyDown={e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')onMenu(e)}}>
-     <b>{Icon&&<Icon aria-hidden="true" size={11}/>}<span>{channel.name}</span></b><small data-assigned={Boolean(channel.sampleName)} title={rackInstrumentLabel(channel)}>{instrumentName(channel)}</small>
+     <b>{Icon&&<Icon aria-hidden="true" size={11}/>}<span>{channel.name}</span></b><small data-assigned={Boolean(channel.sampleName||channel.nativeVst)} title={rackInstrumentLabel(channel)}>{instrumentName(channel)}</small>
    </button><button type="button" className="rack-channel-menu-trigger" title="Channel options" aria-label={`Channel options: ${channel.name}`} aria-haspopup="dialog" onClick={onMenu}><Ellipsis size={13}/></button></>
 }
 

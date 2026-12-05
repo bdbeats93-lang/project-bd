@@ -12,7 +12,7 @@ export function setVstProjectBinding(engine,value){
   boundId=null
   binding=value?.version===1&&typeof value.pluginFile==='string'&&value.pluginFile.length<=180&&
       typeof value.presetName==='string'&&value.presetName.length<=160&&typeof value.presetBase64==='string'&&value.presetBase64.length<=2796204
-    ? {version:1,pluginFile:value.pluginFile,presetName:value.presetName,presetBase64:value.presetBase64}:null
+    ? {version:1,pluginFile:value.pluginFile,presetName:value.presetName,presetBase64:value.presetBase64,...(typeof value.rackChannelId==='string'&&value.rackChannelId.length<=100?{rackChannelId:value.rackChannelId}:{})}:null
   if(binding)announce(binding.pluginFile+' saved · restore in External instruments')
 }
 export async function collectVstProjectBinding(){
@@ -20,7 +20,7 @@ export async function collectVstProjectBinding(){
   if(!window.bdVst?.projectState)return binding||undefined
   const result=await window.bdVst.projectState(boundId)
   if(result?.error)throw Error(result.error)
-  binding=result
+  binding={...result,...(binding?.rackChannelId?{rackChannelId:binding.rackChannelId}:{})}
   return binding
 }
 export function forgetVstProjectBinding(engine){setVstProjectBinding(engine,null)}
@@ -33,7 +33,7 @@ function reset(p){
 export function stopVstTransport(engine) {
   if(live?.engine!==engine)return
   reset(live)
-  announce(live.name+' · ready on BD Keys')
+  announce(live.name+' · ready on '+(live.rackChannelId?'Channel Rack':'BD Keys'))
 }
 export function stopVstLive(engine) {
   ++sequence
@@ -45,24 +45,26 @@ export function stopVstLive(engine) {
   void window.bdVst.stopLive(p.id).catch(()=>{})
   announce('Live VST3 off')
 }
-export async function beginVstLive(engine, selected) {
+export async function beginVstLive(engine, selected, channel) {
   stopVstLive(engine)
   const generation=sequence
-  const {ctx,bus}=await engine.openVstLivePort()
+  const {ctx,bus}=await engine.openVstLivePort(channel)
   if(!(ctx instanceof AudioContext)||!bus) throw Error('BD Keys Mixer output is not available.')
   const saved=await window.bdVst.projectState(selected.id)
   if(saved?.error)throw Error(saved.error)
   const ack=await window.bdVst.startLive(selected.id)
   if(ack?.error)throw Error(ack.error)
   if(generation!==sequence){void window.bdVst.stopLive(selected.id);return}
-  binding=saved;boundId=selected.id
-  live={...selected,ctx,bus,nodes:new Set(),events:[],voices:new Map(),epoch:0,mode:null,target:null,cursor:null,until:0,running:false,reset:true,signalled:false,engine}
-  announce(selected.name+' · ready on BD Keys')
+  const rackChannelId=channel?.id
+  binding={...saved,...(rackChannelId?{rackChannelId}:{})};boundId=selected.id
+  live={...selected,rackChannelId,ctx,bus,nodes:new Set(),events:[],voices:new Map(),epoch:0,mode:null,target:null,cursor:null,until:0,running:false,reset:true,signalled:false,engine}
+  announce(selected.name+' · ready on '+(rackChannelId?'Channel Rack':'BD Keys'))
 }
-function enqueue(p,pitch,duration,velocity,time,mode) {
+function enqueue(p,pitch,duration,velocity,time,mode,target=p.bus) {
   if(!Number.isInteger(pitch)||pitch<0||pitch>127||!Number.isFinite(duration)||duration<=0||!Number.isFinite(velocity)||!Number.isFinite(time))return true
   if(mode==='preview'&&p.mode==='transport')return true
-  if(p.mode!==mode){reset(p);p.mode=mode;p.target=mode==='transport'?p.engine.vstTransportOutput(p.bus):p.bus}
+  if(p.mode!==mode){reset(p);p.mode=mode}
+  p.target=mode==='transport'?p.engine.vstTransportOutput(target):target
   const start=Math.max(Math.round(time*RATE),Math.ceil((p.ctx.currentTime+.006)*RATE),p.cursor??0)
   const end=start+Math.max(1,Math.round(duration*RATE))
   const token=Symbol()
@@ -78,11 +80,16 @@ function enqueue(p,pitch,duration,velocity,time,mode) {
 }
 export function auditionVstLive(engine,note) {
   const p=live
-  return p?.engine===engine?enqueue(p,note,.36,80,p.ctx.currentTime+.04,'preview'):failedEngine===engine
+  return p?.engine===engine&&!p.rackChannelId?enqueue(p,note,.36,80,p.ctx.currentTime+.04,'preview'):failedEngine===engine&&!binding?.rackChannelId
 }
 export function scheduleVstLive(engine,note,duration,velocity,when) {
   const p=live
-  return engine.isVstTransportScheduling()&&(p?.engine===engine?enqueue(p,note,duration,velocity,when,'transport'):failedEngine===engine)
+  return engine.isVstTransportScheduling()&&(p?.engine===engine&&!p.rackChannelId?enqueue(p,note,duration,velocity,when,'transport'):failedEngine===engine&&!binding?.rackChannelId)
+}
+export function scheduleRackVst(engine,channelId,note,duration,velocity,when,target) {
+  const p=live
+  if(p?.engine!==engine||p.rackChannelId!==channelId)return false
+  return enqueue(p,note,duration,velocity,when,engine.isVstTransportScheduling()?'transport':'preview',target)
 }
 async function pump(p) {
   p.running=true

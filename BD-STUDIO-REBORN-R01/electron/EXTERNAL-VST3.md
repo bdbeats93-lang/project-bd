@@ -65,3 +65,9 @@ The first proof of concept is limited to OB-Xf on Apple Silicon. Attach the plug
 Acceptance: the original OB-Xf controls are visible and interactive inside BD STUDIO; the panel follows app show/hide, moves, focus, resize and HiDPI; close/reopen releases native UI resources; changing a control affects the same live instrument instance and saved preset; Stop does not leave stuck MIDI notes; and the signed local app still reopens without creating files inside its bundle. Test DecentSampler separately after OB-Xf.
 
 References: [Pedalboard editor behavior](https://spotify.github.io/pedalboard/reference/pedalboard.html), [Steinberg IPlugView](https://steinbergmedia.github.io/vst3_doc/base/classSteinberg_1_1IPlugView.html) and [Electron native window handles](https://www.electronjs.org/docs/latest/api/browser-window/).
+
+## Experimental Rack routing branch
+
+In the desktop Browser, `Plugins → VST Lite → Open OB-Xf VST3` requests native trust once and adds a live VST3 channel, not a WAV. The Rack and Piano Roll reopen the instrument-management panel. You can change the instrument in that same channel, preserving the channel identity and its notes. The existing worker supports one live Rack instrument per project in this preview. PCM supplied by that worker goes through the Rack’s normal audio path; an offline export containing that channel is rejected rather than silently converted or dropped.
+
+The original editor in this branch **still opens as a separate window**. The management panel is not the original editor. The regression test `tests/vst-rack-flow.py` uses an injected test desktop bridge to exercise Browser selection, switching and MIDI event delivery to the native boundary. It does not certify third-party audio or native window embedding; those need a real Mac test.

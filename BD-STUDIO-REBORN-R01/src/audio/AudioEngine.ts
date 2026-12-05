@@ -35,13 +35,14 @@ export type DrumChannel = PitchedSampleSettings & {
   rackIcon?: 'none'|'drum'|'piano'|'audio'|'mic'|'disc'|'synth'
   sample?: AudioBuffer
   sampleName?: string
+  nativeVst?: true
   instrumentPresetId?: string
   instrumentVoice?: TrapVoiceOverrides
 }
 
 export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;mixerDestination?:string;playbackRate?:number;muted?:boolean;preservePitch?:boolean;sourceBpm?:number;syncTempoBpm?:number;pan?:number;sampleEffects?:ClipSampleEffects;originalVocalBuffer?:AudioBuffer;vocalWave?:VocalWaveMetadata}
 type RackStage={id:string;pattern:string|null;gain:GainNode;pan:StereoPannerNode;output:GainNode;volume:number;balance:number;pannerActive:boolean}
-import {scheduleVstLive,stopVstTransport} from '../VstLivePreview'
+import {scheduleRackVst,scheduleVstLive,stopVstTransport} from '../VstLivePreview'
 
 export class AudioEngine {
  private audioClips:AudioClip[]=[]
@@ -443,6 +444,7 @@ export class AudioEngine {
     if (!this.context || !this.master || channel.muted) return
     const stored=sourceStep===undefined?undefined:channel.stepVelocity?.[sourceStep]
     const velocity=100*(scale??(typeof stored==='number'&&Number.isFinite(stored)?Math.min(100,Math.max(1,stored))/100:1))
+    if(channel.nativeVst){scheduleRackVst(this,channel.id,60,.23,velocity,time,this.rackInput(channel,pattern));return}
     const ctx = this.context,output=this.transportOutput(this.rackInput(channel,pattern))
     if (channel.sample) {
       const src = ctx.createBufferSource(); const gain = ctx.createGain()
@@ -458,9 +460,9 @@ export class AudioEngine {
    return sets.flatMap(p=>{const ids=new Set(p.notes.filter(n=>!n.muted).flatMap(n=>n.channelId?[n.channelId,...midiReceivers(p.channels,n.channelId).map(c=>c.id)]:[]));return p.channels.filter(c=>ids.has(c.id))})
   }
   async preparePianoRollPlayback(){await this.preparePitchedSamples(this.pitchedChannels())}
-  async openVstLivePort(){
+  async openVstLivePort(channel?:DrumChannel){
     const ctx=await this.initialize()
-    return {ctx,bus:this.bus('keys')}
+    return {ctx,bus:channel?this.rackInput(channel):this.bus('keys')}
   }
   vstTransportOutput(output:AudioNode){return this.transportOutput(output)}
   isVstTransportScheduling(){return this.schedulingTransport}
@@ -664,10 +666,11 @@ export class AudioEngine {
     voice(this.context,this.transportOutput(this.bus("keys")),musicalStep===undefined?this.instrument:this.instrumentAt(musicalStep),pitch,duration,velocity,time,this.instrumentSample,pan,pitchEnvelope)
   }
   async preparePitchedSamples(channels:DrumChannel[]){
-   await Promise.all(channels.filter(c=>c.sample||!findTrapPatch(c.instrumentPresetId)).map(preparePitchedSample))
+   await Promise.all(channels.filter(c=>!c.nativeVst&&(c.sample||!findTrapPatch(c.instrumentPresetId))).map(preparePitchedSample))
   }
   playChannelNote(channel:DrumChannel,pitch:number,duration:number,velocity:number,time:number,songStep?:number,pattern:string|null=null,pan=0,pitchEnvelope?:NotePitchEnvelope){
    if(!this.context||!this.master||channel.muted)return
+   if(channel.nativeVst){scheduleRackVst(this,channel.id,pitch,duration,velocity,time,this.rackInput(channel,pattern));return}
    const patch=channel.sample?undefined:channelTrapVoice(channel.instrumentPresetId,channel.instrumentVoice)
    if(patch){
     voice(this.context,this.transportOutput(this.rackInput(channel,pattern)),songStep===undefined?patch:this.instrumentAt(songStep,channel.id,patch),pitch,duration,velocity,time,undefined,pan,pitchEnvelope)
@@ -708,6 +711,7 @@ export class AudioEngine {
       try{
        const at=ctx.currentTime
        for(const target of targets){
+        if(target.nativeVst){scheduleRackVst(this,target.id,pitch,.35,80,at,this.rackInput(target));continue}
         const patch=target.sample?undefined:channelTrapVoice(target.instrumentPresetId,target.instrumentVoice)
         if(patch){const release=voice(ctx,this.rackInput(target),patch,pitch,null,80,at);if(release)releases.push(release);continue}
         const buffer=pitchedSampleBuffer(target)
@@ -743,6 +747,18 @@ export class AudioEngine {
   }
   async renderWav(rate=44100,tail=3,stem?:string,scope?:'playlist'|'pattern'){
     const renderSong=scope===undefined?this.song:scope==='playlist'
+    // No implicit WAV bounce: an offline context cannot call the native live host.
+    const sources=renderSong?this.patterns.filter(pattern=>this.clips.some(clip=>clip.pattern===pattern.id&&!clip.muted)):[{channels:this.channels,notes:this.notes}]
+    for(const entry of sources){
+      const nativeIds=new Set(entry.channels.filter(c=>c.nativeVst&&!c.muted&&(!stem||stem===c.id)).map(c=>c.id))
+      if(!nativeIds.size)continue
+      const routesToNative=(id:string)=>nativeIds.has(id)||midiReceivers(entry.channels,id).some(c=>nativeIds.has(c.id))
+      if(entry.channels.some(c=>!c.muted&&c.steps.some(Boolean)&&routesToNative(c.id))||
+         entry.notes.some(n=>!!n.channelId&&!n.muted&&n.glide!=='slide'&&n.velocity>0&&n.volume!==0&&
+           entry.channels.some(c=>c.id===n.channelId&&!c.muted)&&routesToNative(n.channelId))){
+        throw Error('This export includes a live VST3 Rack channel. Offline export does not support it yet; the instrument has not been converted to WAV.')
+      }
+    }
     const interval=60/this.bpm/4,total=renderSong?this.audioLength()*16:this.patternLength({channels:this.channels,notes:this.notes});
     const spatialTail=Math.max(0,...Object.entries(this.mix).filter(([id])=>!stem||id===stem||id==='master').flatMap(([,strip])=>
      (strip.slots??[]).map(slot=>slot?.enabled&&(slot.kind==='infernoSpatial'||slot.kind==='bdThrowSpace')?infernoSpatialTail(slot.infernoSpatial,this.bpm):slot?.enabled&&slot.kind==='bdVintageRoom'&&slot.amount>0?bdVintageRoomTail(slot.bdVintageRoom):0)))

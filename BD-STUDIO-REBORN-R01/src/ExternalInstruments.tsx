@@ -13,6 +13,9 @@ type Props={
  onMidi:()=>void
  onImport:()=>void
  initialCandidate?:InstalledPlugin
+ initialPlugin?:PluginSelection
+ rackMode:boolean
+ onRackLive:(selection:PluginSelection,savedChannel?:string)=>Promise<void>
  canAddSample:boolean
  onSample:(name:string,buffer:AudioBuffer)=>void
  onRendered:(name:string,buffer:AudioBuffer,track:number,bar:number)=>void
@@ -21,14 +24,15 @@ type Props={
  tracks:readonly string[]
 }
 
-export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,onSample,initialCandidate,canAddSample,notes,bpm,tracks}:Props) {
+export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,onSample,initialCandidate,initialPlugin,rackMode,onRackLive,canAddSample,notes,bpm,tracks}:Props) {
  const dialog=useRef<HTMLDialogElement>(null)
- const [plugin,setPlugin]=useState<PluginSelection|null>(null)
+ const [plugin,setPlugin]=useState<PluginSelection|null>(initialPlugin??null)
  const [editor,setEditor]=useState<VstEditorState|null>(null)
  const [track,setTrack]=useState(7),[bar,setBar]=useState(0),[tail,setTail]=useState(1.5)
  const [installed,setInstalled]=useState<InstalledPlugin[]|null>(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  const [query,setQuery]=useState('')
+ const pickedCandidate=useRef<string>()
  const matches=directory.filter(item=>query.trim().toLowerCase().split(/\s+/).every(term=>[item.name,item.sound,item.edition].join(' ').toLowerCase().includes(term)))
  const available=window.bdVst
  const saved=savedVstBinding()
@@ -62,10 +66,15 @@ export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,o
   setBusy(true);setError('')
   try{
    const selected=await available.choose('instrument',candidateId)
-   if(selected){if('error' in selected)setError(selected.error);else setPlugin(selected)}
-  }catch{setError('The desktop plug-in picker could not open.')}
+   if(selected){if('error' in selected)setError(selected.error);else{setPlugin(selected);if(rackMode)await onRackLive(selected)}}
+  }catch(problem){setError(problem instanceof Error?problem.message:'The desktop plug-in picker could not open.')}
   finally{setBusy(false)}
  }
+ useEffect(()=>{
+  if(!initialCandidate||pickedCandidate.current===initialCandidate.id)return
+  pickedCandidate.current=initialCandidate.id
+  void pick(initialCandidate.id)
+ },[initialCandidate])
  const showEditor=async()=>{
   if(!available?.openEditor||!plugin)return
   setError('')
@@ -77,8 +86,8 @@ export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,o
   setBusy(true);setError('')
   try{
    const response=await available.loadPreset(plugin.id)
-   if(response){if('error' in response)setError(response.error);else stopVstLive(engine)}
-  }catch{setError('Could not load the VST3 preset.')}
+   if(response){if('error' in response)setError(response.error);else if(rackMode)await onRackLive(plugin);else stopVstLive(engine)}
+  }catch(problem){setError(problem instanceof Error?problem.message:'Could not load the VST3 preset.')}
   finally{setBusy(false)}
  }
  const enableLive=async(restore=false)=>{
@@ -94,7 +103,9 @@ export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,o
     setPlugin(response);selected=response
    }
    if(!selected)return
-   await beginVstLive(engine,selected)
+   if(restore&&saved?.rackChannelId)await onRackLive(selected,saved.rackChannelId)
+   else if(rackMode)await onRackLive(selected)
+   else await beginVstLive(engine,selected)
    onClose()
   }catch(problem){setError(problem instanceof Error?problem.message:'The native instrument could not start.')}
   finally{setBusy(false)}
@@ -125,7 +136,7 @@ export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,o
   <div className="project-vault-body">
    {available?.renderInstrument&&<section className="external-workflow" aria-label="Desktop instrument render">
     <strong>Desktop · VST3 instruments</strong>
-    <p>Open the original editor, then close it before playing through BD Keys in Pattern and Song. Render to Playlist remains a separate option.</p>
+    <p>{rackMode?'This instrument is added as live VST3, not a WAV. The original editor is still an external native window in this build. Close it and click Resume Rack instrument to hear its edited preset.':'Choose an instrument to play it through BD Keys. The original editor opens in a separate native window.'}</p>
     {available.scanInstalled&&<div className="installed-vst">
      <button type="button" disabled={busy} onClick={()=>void scan()}>{installed?'Rescan installed VST3':'Scan installed VST3'}</button>
      {installed!==null&&(installed.length?<ul aria-label="Installed VST3 plug-ins">{installed.map(item=><li key={item.id}>
@@ -136,9 +147,9 @@ export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,o
      {initialCandidate&&!plugin&&<button type="button" onClick={()=>void pick(initialCandidate.id)} disabled={busy}>Choose {initialCandidate.name}</button>}
      <button type="button" onClick={()=>void pick()} disabled={busy}>{plugin?'Change VST3 instrument':'Choose VST3 instrument'}</button>
      {plugin&&<small>{plugin.name}</small>}
-     {plugin&&available.openEditor&&<button type="button" disabled={busy||editor?.open} onClick={()=>void showEditor()}>Open plug-in window</button>}
+     {plugin&&available.openEditor&&<button type="button" disabled={busy||editor?.open} onClick={()=>void showEditor()}>Open original editor · external window</button>}
      {plugin&&available.loadPreset&&<button type="button" disabled={busy||editor?.open} onClick={()=>void loadPreset()}>Load VST3 preset…</button>}
-     {plugin&&available.startLive&&<button type="button" disabled={busy||editor?.open} onClick={()=>void enableLive()}>{busy?'Preparing native instrument…':'Enable live BD Keys (Pattern / Song)'}</button>}
+     {plugin&&available.startLive&&<button type="button" disabled={busy||editor?.open} onClick={()=>void enableLive()}>{busy?'Preparing native instrument…':rackMode?'Resume Rack instrument':'Enable live BD Keys (Pattern / Song)'}</button>}
      {available.stopLive&&<button type="button" disabled={busy} onClick={()=>stopVstLive(engine)}>Disable live preview</button>}
      {editor&&<small role="status">{editor.visible?plugin?.name+' editor visible':editor.open?'Opening native editor…':editor.presetName?'Preset ready: '+editor.presetName:editor.retained?'Editor settings ready':''}</small>}
     </div>
@@ -147,7 +158,7 @@ export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,o
      <button type="button" disabled={busy} onClick={()=>void enableLive(true)}>{busy?'Preparing native instrument…':'Restore project VST3'}</button>
      <button type="button" disabled={busy} onClick={()=>{forgetVstProjectBinding(engine);onClose()}}>Remove project VST3</button>
     </div>}
-    <div className="external-actions">
+    {!rackMode&&<><div className="external-actions">
      <label>Track <select aria-label="VST3 destination track" disabled={busy} value={track} onChange={e=>setTrack(+e.target.value)}>{tracks.map((label,i)=><option key={i} value={i}>{label}</option>)}</select></label>
      <label>Bar <select aria-label="VST3 destination bar" disabled={busy} value={bar} onChange={e=>setBar(+e.target.value)}>{Array.from({length:16},(_,i)=><option key={i} value={i}>{i+1}</option>)}</select></label>
      <label>Tail <select aria-label="VST3 effect tail" disabled={busy} value={tail} onChange={e=>setTail(+e.target.value)}>{[0,1.5,4].map(t=><option key={t} value={t}>{t} s</option>)}</select></label>
@@ -156,7 +167,7 @@ export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,o
     <div className="external-actions">
      <button type="button" disabled={busy||!plugin||!canAddSample} onClick={()=>void bounce(true)}>Sample to Rack</button>
      <small>Records one C4 note as a pitched sampler channel. It does not host the plug-in live.</small>
-    </div>
+    </div></>}
     {error&&<p className="is-error" role="alert">{error}</p>}
    </section>}
    <p className="project-vault-intro">These third-party plug-ins are not included. Install and license them separately from their developers.</p>

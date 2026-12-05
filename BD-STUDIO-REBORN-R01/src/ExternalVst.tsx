@@ -2,7 +2,7 @@ import {useState} from 'react'
 import type {AudioClip} from './audio/AudioEngine'
 
 export type PluginSelection={id:string;name:string}
-export type VstProjectBinding={version:1;pluginFile:string;presetName:string;presetBase64:string}
+export type VstProjectBinding={version:1;pluginFile:string;presetName:string;presetBase64:string;rackChannelId?:string}
 export type VstEditorState={open:boolean;visible:boolean;retained:boolean;presetName:string}
 type LiveMidi=[128|144,number,number,number]
 export type InstalledPlugin={id:string;name:string;scope:string}
