@@ -1,0 +1,94 @@
+name: Windows desktop QA
+on:
+  push:
+    branches: [feature/bd-studio-r13-signature]
+    paths:
+      - ".github/workflows/windows-desktop-qa.yml"
+      - "BD-STUDIO-REBORN-R01/scripts/package-windows-qa.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  setup-smoke:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: BD-STUDIO-REBORN-R01
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build source and run desktop regression tests
+        run: |
+          $env:ELECTRON_SKIP_BINARY_DOWNLOAD = '1'
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --test tests/external-vst.cjs tests/project-save-icon.cjs tests/vst-project-state.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build a test installer without uploading or releasing it
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nsis = Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'NSIS\makensis.exe'
+          if (-not (Test-Path $nsis)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          if (-not (Test-Path $nsis)) { throw 'NSIS compiler was not found' }
+          $dir = Join-Path $env:RUNNER_TEMP 'bd-desktop-qa'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $base = 'https://github.com/electron/electron/releases/download/v33.4.11'
+          $zip = Join-Path $dir 'electron-v33.4.11-win32-x64.zip'
+          $sum = Join-Path $dir 'SHASUMS256.txt'
+          Invoke-WebRequest "$base/electron-v33.4.11-win32-x64.zip" -OutFile $zip
+          Invoke-WebRequest "$base/SHASUMS256.txt" -OutFile $sum
+          python scripts/package-windows-qa.py --electron-zip $zip --checksums $sum --output (Join-Path $dir 'Setup.exe') --makensis $nsis
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install, verify app launches, and uninstall on genuine Windows
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'bd-desktop-qa\Setup.exe'
+          $path = Join-Path $env:LOCALAPPDATA 'Programs\BD STUDIO QA'
+          $exe = Join-Path $path 'BD STUDIO QA.exe'
+          $uninstall = Join-Path $path 'Uninstall.exe'
+          $install = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0 -or -not (Test-Path $exe) -or -not (Test-Path $uninstall)) {
+            throw "Install failed: $($install.ExitCode)"
+          }
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'BD STUDIO QA.lnk'
+          if (-not (Test-Path $shortcut)) { throw 'Start menu shortcut missing' }
+          $session = Start-Process -FilePath $exe -ArgumentList '--disable-gpu','--remote-debugging-address=127.0.0.1','--remote-debugging-port=49374' -PassThru
+          try {
+            $found = $false
+            for ($n=0; $n -lt 45; $n++) {
+              if ($session.HasExited) { throw "App exited: $($session.ExitCode)" }
+              try {
+                $tabs = Invoke-RestMethod 'http://127.0.0.1:49374/json/list' -TimeoutSec 2
+                if ($tabs | Where-Object { $_.url -eq 'bd-studio://app/index.html' -and $_.title -eq 'BD STUDIO | BD BEATS' }) {
+                  $found = $true
+                  break
+                }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $found) { throw 'BD STUDIO renderer did not open' }
+            Write-Host 'PASS: Electron starts BD STUDIO renderer on Windows.'
+          } finally {
+            if (-not $session.HasExited) { taskkill.exe /PID $session.Id /T /F | Out-Null }
+          }
+          $sentinel = Join-Path $path 'user-file-do-not-delete.txt'
+          Set-Content -Path $sentinel -Value 'keep me'
+          $remove = Start-Process -FilePath $uninstall -ArgumentList '/S' -Wait -PassThru
+          if ($remove.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path $shortcut) -or -not (Test-Path $sentinel)) {
+            throw "Uninstall check failed: $($remove.ExitCode)"
+          }
+          Write-Host 'PASS: current-user setup/uninstall; unknown user file retained. VST3 audio not exercised.'
