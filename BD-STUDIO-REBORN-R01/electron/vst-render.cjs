@@ -92,7 +92,7 @@ function selectVstPython() {
 }
 function runHost(args, executable = selectVstPython()) {
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, ['-I', path.join(__dirname, 'vst-render.py'), ...args], {
+    const child = spawn(executable, ['-I','-B', path.join(__dirname, 'vst-render.py'), ...args], {
       shell: false, windowsHide: true, cwd: os.tmpdir(),
       env: hostEnv,
       stdio: ['ignore', 'ignore', 'pipe']
@@ -165,7 +165,7 @@ async function runEditor(session) {
     if (session.cancelled) throw new Error('Editor cancelled.')
     const module=await vstModuleForHost(session.path)
     await new Promise((resolve,reject)=>{
-      const child=spawn(selectVstPython(),['-I', path.join(__dirname,'vst-render.py'),'--editor',module,input,output], {
+      const child=spawn(selectVstPython(),['-I','-B', path.join(__dirname,'vst-render.py'),'--editor',module,input,output], {
         cwd:temp,env:hostEnv,shell:false,windowsHide:true,stdio:['ignore','pipe','ignore']
       })
       session.child=child
