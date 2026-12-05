@@ -730,8 +730,9 @@ export class AudioEngine {
     osc.onended=()=>{osc.disconnect();amp.disconnect();vibrato.disconnect();depth.disconnect()}
     osc.start(start);vibrato.start(start);osc.stop(start+span);vibrato.stop(start+span)
   }
-  async renderWav(rate=44100,tail=3,stem?:string){
-    const interval=60/this.bpm/4,total=this.song?this.audioLength()*16:this.patternLength({channels:this.channels,notes:this.notes});
+  async renderWav(rate=44100,tail=3,stem?:string,scope?:'playlist'|'pattern'){
+    const renderSong=scope===undefined?this.song:scope==='playlist'
+    const interval=60/this.bpm/4,total=renderSong?this.audioLength()*16:this.patternLength({channels:this.channels,notes:this.notes});
     const spatialTail=Math.max(0,...Object.entries(this.mix).filter(([id])=>!stem||id===stem||id==='master').flatMap(([,strip])=>
      (strip.slots??[]).map(slot=>slot?.enabled&&(slot.kind==='infernoSpatial'||slot.kind==='bdThrowSpace')?infernoSpatialTail(slot.infernoSpatial,this.bpm):slot?.enabled&&slot.kind==='bdVintageRoom'&&slot.amount>0?bdVintageRoomTail(slot.bdVintageRoom):0)))
     const frames=Math.ceil((total*interval+(tail===0?0:Math.max(tail,spatialTail)))*rate),pitch=stem?0:this.pitchValue,latency=pitch?MASTER_PITCH_LATENCY:0
@@ -751,9 +752,9 @@ export class AudioEngine {
     e.bpm=this.bpm;e.mix=this.mix;e.renderStem=stem;e.lanes=this.lanes;e.instrument=this.instrument;e.instrumentSample=this.instrumentSample
     e.channels=this.channels;e.setNotes(this.notes);e.patterns=this.patterns;e.audioClips=this.audioClips;e.refreshMix()
     await this.preparePitchedSamples(this.pitchedChannels())
-    if(this.song)e.prepareSongBuses(this.audioClips,e.lanes,this.channels,this.patterns,this.clips)
-    for(let i=0;i<total;i++){const t=i*interval;if(this.song){e.automate(i,t);e.playSongStep(this.timeline,i,t,interval)}else e.playPatternStep(i,t,interval)}
-    if(this.song){
+    if(renderSong)e.prepareSongBuses(this.audioClips,e.lanes,this.channels,this.patterns,this.clips)
+    for(let i=0;i<total;i++){const t=i*interval;if(renderSong){e.automate(i,t);e.playSongStep(this.timeline,i,t,interval)}else e.playPatternStep(i,t,interval)}
+    if(renderSong){
      for(const c of this.audioClips){if(c.muted)continue;const rendered=await prepareStretch(c);const ready=this.playbackClip(c,rendered);if(ready)e.playClip(ready,c.start*interval*4)}
     }
     const rendered=await ctx.startRendering()

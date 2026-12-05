@@ -9,10 +9,10 @@ function attachProjectSave({win,ipcMain,dialog,dev}){
   const frame=event.senderFrame, trusted=frame&&event.sender===win.webContents&&frame===win.webContents.mainFrame&&
     (dev ? /^http:\/\/127\.0\.0\.1:5173\/(?:[?#].*)?$/.test(frame.url) : frame.url===APP_URL)
   if(!trusted)throw Error('Project save is only available to BD STUDIO.')
-  if(typeof filename!=='string'||filename.length>160||!filename.endsWith('.bdstudio.json')||/[\x00-\x1f<>:"/\\|?*]/.test(filename)||
+  if(typeof filename!=='string'||filename.length>160||!filename.endsWith('.bdstudio')||/[\x00-\x1f<>:"/\\|?*]/.test(filename)||
     typeof content!=='string'||content.length>512*1024*1024||!content.startsWith('{'))throw Error('Invalid project file.')
   const {canceled,filePath}=await dialog.showSaveDialog(win,{
-   title:'Save BD STUDIO project',defaultPath:filename,filters:[{name:'BD STUDIO project',extensions:['json']}],
+   title:'Save BD STUDIO project',defaultPath:filename,filters:[{name:'BD STUDIO project',extensions:['bdstudio']}],
   })
   if(canceled||!filePath)return false
   // Write beside the selected destination, then replace atomically. No paths come from the renderer.

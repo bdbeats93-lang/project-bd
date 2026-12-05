@@ -66,7 +66,7 @@ const fs=require('node:fs/promises')
   const [file]=await Promise.all([p.waitForEvent('download'),menu('FILE','Save')])
   return JSON.parse(await fs.readFile(await file.path(),'utf8'))
  }
- const openProject=async project=>p.locator('input[accept=".json"]').setInputFiles({name:'playlist.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
+ const openProject=async project=>p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'playlist.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
  const data=await saveProject()
  assert.equal(data.playlistTrackNames.length,9)
  assert.ok(data.clips.some(c=>c.track===8))

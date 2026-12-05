@@ -14,7 +14,7 @@ const {chromium}=require(process.env.BD_PLAYWRIGHT_MODULE||'playwright')
    channels:[{id:'kick',name:'Kik',steps:Array(16).fill(false),volume:70},{id:'clap',name:'Clap',steps:Array(16).fill(false),volume:80}],notes:[],
    audioClips:[{id:'test',name:'Tone',region:'playlist',start:0,track:0,offset:0,duration:16,gain:1,buffer:{rate,channels:[Buffer.from(pcm.buffer).toString('base64')]}}],
    mix:{kick:{level:100,pan:0,mute:false,solo:false,low:0,mid:0,high:0,compressor:false,reverb:0,delay:0,limiter:false,slots:[{kind:'gain',enabled:true,amount:50},{kind:'filter',enabled:true,amount:65}]}}}
-  await p.locator('input[accept=".json"]').setInputFiles({name:'reorder.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))})
+  await p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'reorder.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))})
   await p.getByText('Live reorder check',{exact:true}).first().waitFor()
   await p.evaluate(async()=>{
     const {AudioEngine}=await import('/src/audio/AudioEngine.ts')

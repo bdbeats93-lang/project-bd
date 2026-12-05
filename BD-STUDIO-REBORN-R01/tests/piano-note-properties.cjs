@@ -73,7 +73,7 @@ const {chromium}=require(process.env.BD_PLAYWRIGHT_MODULE||'playwright')
  const first=data.notes.find(n=>n.pitch===78&&n.step===4)
  assert.equal(first.pan,-56);assert.equal(first.volume,64);assert.equal(first.velocity,59);assert.equal(first.color,2);assert.equal(first.groupId,group)
  await p.reload()
- await p.locator('input[accept=".json"]').setInputFiles({name:'notes.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+ await p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'notes.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
  await p.waitForFunction(()=>document.querySelectorAll('.piano-note-region[data-note-group]').length===4)
  console.log('PASS double-click note Properties, valid expression and timing, atomic Undo/Redo, cancel/Reset, Shift+G/H without QWERTY, group dragging, fresh paste groups, saved project reopen')
  }finally{await b.close()}

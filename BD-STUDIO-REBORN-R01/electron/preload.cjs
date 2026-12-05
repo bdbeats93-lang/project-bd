@@ -8,5 +8,11 @@ contextBridge.exposeInMainWorld('bdVst', {
   render: (id, request) => ipcRenderer.invoke('bd:vst:render', id, request)
 })
 contextBridge.exposeInMainWorld('bdProjectFiles', {
-  save: (name, project) => ipcRenderer.invoke('bd:project:save', name, project)
+  save: (name, project) => ipcRenderer.invoke('bd:project:save', name, project),
+  takeOpen: () => ipcRenderer.invoke('bd:project:take-open'),
+  onOpen: listener => {
+    const handle=()=>listener()
+    ipcRenderer.on('bd:project:open-ready',handle)
+    return ()=>ipcRenderer.removeListener('bd:project:open-ready',handle)
+  }
 })

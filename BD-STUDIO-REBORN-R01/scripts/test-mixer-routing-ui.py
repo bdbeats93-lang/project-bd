@@ -80,7 +80,7 @@ with sync_playwright() as pw:
     assert not payload['mix'][bus_id].get('routes')
     p.reload()
     p.locator('.bd-startup-intro').wait_for(state='hidden')
-    p.locator('input[accept=".json"]').set_input_files({
+    p.locator('input[accept*=".bdstudio"]').set_input_files({
         'name':'routing.bdstudio.json','mimeType':'application/json','buffer':json.dumps(payload).encode()
     })
     button('Maximize Mixer',mixer).click()

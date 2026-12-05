@@ -33,7 +33,7 @@ const {chromium}=require(process.env.BD_PLAYWRIGHT_MODULE||'playwright')
  const data=JSON.parse(await fs.readFile(await download.path(),'utf8'))
  assert.equal(data.notes.find(n=>n.pitch===78).glide,'portamento')
  await p.reload()
- await p.locator('input[accept=".json"]').setInputFiles({name:'glide.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+ await p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'glide.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
  await p.waitForFunction(()=>!!document.querySelector('[data-note-glide="portamento"]'))
  const report=await p.evaluate(async()=>{
   const {AudioEngine}=await import('/src/audio/AudioEngine.ts')

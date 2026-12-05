@@ -40,7 +40,7 @@ with sync_playwright() as pw:
             menu('FILE','Save')
         return json.loads(downloaded.value.path().read_bytes())
     def load(saved):
-        p.locator('input[accept=".json"]').set_input_files({'name':'test.bdstudio.json','mimeType':'application/json','buffer':json.dumps(saved).encode()})
+        p.locator('input[accept*=".bdstudio"]').set_input_files({'name':'test.bdstudio.json','mimeType':'application/json','buffer':json.dumps(saved).encode()})
     menu('VIEW','Playlist')
     target=p.locator('.arr-cell[data-track="1"][data-bar="0"]')
     target.evaluate("""(el,raw)=>{

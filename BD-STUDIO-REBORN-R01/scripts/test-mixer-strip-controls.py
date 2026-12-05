@@ -71,7 +71,7 @@ with sync_playwright() as pw:
     assert any(l['target']==clap and l['parameter']=='pan' for l in data['lanes']),data['lanes']
     slot.select_option('')
     expect(slot).to_have_value('')
-    page.locator('input[accept=".json"]').set_input_files({
+    page.locator('input[accept*=".bdstudio"]').set_input_files({
         'name':'mixer.bdstudio.json','mimeType':'application/json','buffer':json.dumps(data).encode()
     })
     expect(slot).to_have_value('compressor')

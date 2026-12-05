@@ -38,7 +38,7 @@ const {chromium}=require(process.env.BD_PLAYWRIGHT_MODULE||'playwright')
  const [save]=await Promise.all([p.waitForEvent('download'),menu('FILE','Save')])
  const data=JSON.parse(await fs.readFile(await save.path(),'utf8'))
  assert.deepEqual(data.notes.map(n=>n.pitch).sort((a,b)=>a-b),[0,127])
- await p.locator('input[accept=".json"]').setInputFiles({name:'range.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+ await p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'range.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
  await p.waitForFunction(()=>document.querySelectorAll('.piano-note-region').length===2)
  const midi=await p.evaluate(async()=>{
   const {encodeMidi}=await import('/src/audio/Midi.ts')

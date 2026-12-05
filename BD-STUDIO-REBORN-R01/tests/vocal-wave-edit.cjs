@@ -18,7 +18,7 @@ const fixture={format:'bd-studio-project',name:'Wave edit fixture',patternName:'
  await p.goto(process.env.BD_BROWSER_BASE||'http://localhost:5173/')
  await p.locator('dialog.bd-startup-intro').waitFor({state:'hidden'})
  const btn=(name)=>p.getByRole('button',{name,exact:true})
- const open=async data=>p.locator('input[accept=".json"]').setInputFiles({name:'waves.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+ const open=async data=>p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'waves.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
  const save=async()=>{
   const [download]=await Promise.all([p.waitForEvent('download'),btn('Save').click()])
   return JSON.parse(await fs.readFile(await download.path(),'utf8'))

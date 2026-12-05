@@ -32,7 +32,7 @@ with sync_playwright() as pw:
         ],
         'bank':[], 'clips':[], 'assets':[],
     }
-    page.locator('input[accept=".json"]').set_input_files({
+    page.locator('input[accept*=".bdstudio"]').set_input_files({
         'name':'workspace-fixture.bdstudio.json','mimeType':'application/json','buffer':json.dumps(seed).encode('utf-8')
     })
     page.get_by_role('button',name='Piano Roll',exact=True).click()

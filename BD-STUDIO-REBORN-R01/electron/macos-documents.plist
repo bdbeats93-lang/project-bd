@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>BD STUDIO Project</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>CFBundleTypeIconFile</key><string>inferno-project.icns</string>
+      <key>LSItemContentTypes</key><array><string>studio.bdbeats.bdstudio.project</string></array>
+      <key>LSHandlerRank</key><string>Owner</string>
+    </dict>
+  </array>
+  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>studio.bdbeats.bdstudio.project</string>
+      <key>UTTypeDescription</key><string>BD STUDIO Project</string>
+      <key>UTTypeConformsTo</key><array><string>public.json</string><string>public.content</string></array>
+      <key>UTTypeIconFile</key><string>inferno-project.icns</string>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key><array><string>bdstudio</string></array>
+        <key>public.mime-type</key><string>application/vnd.bdstudio.project+json</string>
+      </dict>
+    </dict>
+  </array>
+  <key>NSMicrophoneUsageDescription</key><string>Record a vocal take in the Playlist when you press Record vocals.</string>
+</dict>
+</plist>

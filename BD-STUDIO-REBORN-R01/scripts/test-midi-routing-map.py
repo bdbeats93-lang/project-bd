@@ -51,7 +51,7 @@ with sync_playwright() as pw:
     assert next(c for c in data['channels'] if c['id']=='clap')['midiReceiveFrom']=='kick'
     page.reload()
     page.locator('.bd-startup-intro').wait_for(state='hidden')
-    page.locator('input[accept=".json"]').set_input_files({'name':'midi-map.bdstudio.json','mimeType':'application/json','buffer':content})
+    page.locator('input[accept*=".bdstudio"]').set_input_files({'name':'midi-map.bdstudio.json','mimeType':'application/json','buffer':content})
     pane=open_map()
     expect(pane.get_by_role('status')).to_have_text('3 connections')
     pane.get_by_role('button',name='Close MIDI Routing').click()

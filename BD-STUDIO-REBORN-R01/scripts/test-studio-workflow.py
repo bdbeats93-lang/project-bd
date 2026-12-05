@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     menu('FILE','Save')
     page.wait_for_function('window.savedOK===true')
     outcome=page.evaluate('({p:window.savedProject,n:window.pickerName,a:window.pickerActivated})')
-    assert outcome['n']=='Untitled Project.bdstudio.json' and outcome['a'],outcome
+    assert outcome['n']=='Untitled Project.bdstudio' and outcome['a'],outcome
     clip=outcome['p']['audioClips'][0]
     assert abs(clip['start']-start)<1e-8
     assert outcome['p']['channels'][0]['name']=='Ember Felt'

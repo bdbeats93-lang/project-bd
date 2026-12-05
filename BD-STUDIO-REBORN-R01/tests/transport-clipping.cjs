@@ -17,7 +17,7 @@ const {chromium}=require(process.env.BD_PLAYWRIGHT_MODULE||'playwright')
   const samples=direction=>{const x=Buffer.alloc(n*4);for(let i=0;i<n;i++)x.writeFloatLE(.86*direction*Math.sin(i*Math.PI/12),i*4);return x.toString('base64')}
   const project={format:'bd-studio-project',name:'Clipping Demo',master:100,bpm:120,patternName:'Test',patternId:'test',channels:[{id:'kick',name:'Kik',steps:Array(16).fill(false),volume:80}],notes:[],
    audioClips:[{id:'audio',name:'Stereo pulse',region:'playlist',start:0,track:0,offset:0,duration:n/rate,gain:1.75,buffer:{rate,channels:[samples(1),samples(-1)]}}]}
-  await p.locator('input[accept=".json"]').setInputFiles({name:'clip-monitor.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
+  await p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'clip-monitor.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
   await p.getByText('Clipping Demo',{exact:true}).first().waitFor()
   await p.getByRole('button',{name:'SONG',exact:true}).click()
   await p.getByRole('button',{name:'Play / Pause',exact:true}).click()

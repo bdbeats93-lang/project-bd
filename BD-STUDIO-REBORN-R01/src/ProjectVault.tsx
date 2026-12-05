@@ -1,3 +1,4 @@
+import {projectFilename} from './ProjectSave'
 import {Archive,Download,History,Plus,Trash2,X} from 'lucide-react'
 import {useEffect,useRef,useState} from 'react'
 import {deleteProjectSnapshot,listProjectSnapshots,PROJECT_VAULT_LIMIT,readProjectSnapshot,readProjectSnapshotData,saveProjectSnapshot,type ProjectVaultMeta} from './audio/ProjectVaultStorage'
@@ -20,10 +21,10 @@ function explain(error:unknown,fallback:string){
  return fallback;
 }
 function downloadSnapshot(blob:Blob,title:string){
- const safe=title.replace(/[\u0000-\u001f<>:"/\\|?*]+/g,'_').replace(/\s+/g,' ').replace(/^[. ]+|[. ]+$/g,'')||'BD Studio project';
+
  const url=URL.createObjectURL(blob),link=document.createElement('a');
  try{
-  link.href=url;link.download=`${safe}.bdstudio.json`;document.body.append(link);link.click();
+  link.href=url;link.download=projectFilename(title);document.body.append(link);link.click();
  }finally{link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),2000)}
 }
 

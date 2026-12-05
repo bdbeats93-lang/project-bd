@@ -18,7 +18,7 @@ with sync_playwright() as pw:
             button('Save',page.locator('#studio-menu')).click()
         return json.loads(downloaded.value.path().read_bytes())
     def load(project):
-        page.locator('input[accept=".json"]').set_input_files({
+        page.locator('input[accept*=".bdstudio"]').set_input_files({
             'name':'template.bdstudio.json','mimeType':'application/json','buffer':json.dumps(project).encode()
         })
     mixer=page.locator('.reborn-mixer .mixer-dock > .pro-mixer')

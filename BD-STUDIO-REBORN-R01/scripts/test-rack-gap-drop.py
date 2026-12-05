@@ -94,7 +94,7 @@ with sync_playwright() as pw:
     assert next(c for c in data['channels'] if c['name']=='Finder bass')['sample']
     assert data.get('mix')==baseline.get('mix')
     page.reload();page.locator('.bd-startup-intro').wait_for(state='hidden')
-    page.locator('input[accept=".json"]').set_input_files({
+    page.locator('input[accept*=".bdstudio"]').set_input_files({
         'name':'drops.bdstudio.json','mimeType':'application/json','buffer':json.dumps(data).encode()
     })
     expect(page.locator('[data-rack-channel-id] .channel-name b')).to_have_text([c['name'] for c in data['channels']])

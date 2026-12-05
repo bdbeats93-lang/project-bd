@@ -23,7 +23,7 @@ const {chromium}=require(process.env.BD_PLAYWRIGHT_MODULE||'playwright')
  const data=JSON.parse(await fs.readFile(await download.path(),'utf8'))
  assert.equal(data.masterPitch,7);assert.equal(data.bpm,130)
  await p.reload()
- await p.locator('input[accept=".json"]').setInputFiles({name:'pitch.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+ await p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'pitch.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
  await p.waitForFunction(()=>document.querySelector('[aria-label="Master pitch"]')?.value==='7')
  const levels=await p.evaluate(async()=>{
   const {AudioEngine}=await import('/src/audio/AudioEngine.ts')

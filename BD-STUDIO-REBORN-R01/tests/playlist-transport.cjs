@@ -50,7 +50,7 @@ const near=(actual,expected,tolerance=.13)=>assert.ok(Math.abs(actual-expected)<
   for(let i=33*8000;i<36*8000;i++)pcm.writeFloatLE(1.3*Math.sin(i*Math.PI/12),i*4)
   const project={format:'bd-studio-project',name:'Long Playlist Test',master:100,bpm:120,patternName:'Test',patternId:'test',channels:[{id:'kick',name:'Kik',steps:Array(16).fill(false),volume:80}],notes:[],
     audioClips:[{id:'long-take',name:'Long take',region:'playlist',start:0,track:0,offset:0,duration:36,gain:1,buffer:{rate:8000,channels:[pcm.toString('base64')]}}]}
-  await p.locator('input[accept=".json"]').setInputFiles({name:'transport.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
+  await p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'transport.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
   await p.getByText('Long Playlist Test',{exact:true}).first().waitFor()
   await button('Seek to bar 18').press('Enter')
   near(await beat(),68,.012);await checkGeometry()

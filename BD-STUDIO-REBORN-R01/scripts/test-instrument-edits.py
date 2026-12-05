@@ -57,7 +57,7 @@ with sync_playwright() as pw:
  assert any(l['target']==rack['Ember Felt']['id'] and l['parameter']=='voice:attack' for l in data['lanes'])
  p.reload()
  p.locator('.bd-startup-intro').wait_for(state='hidden')
- p.locator('input[accept=".json"]').set_input_files({'name':'Saved.bdstudio.json','mimeType':'application/json','buffer':json.dumps(data).encode()})
+ p.locator('input[accept*=".bdstudio"]').set_input_files({'name':'Saved.bdstudio.json','mimeType':'application/json','buffer':json.dumps(data).encode()})
  p.get_by_text('Project opened.',exact=True).wait_for()
  button('Instruments').click()
  scope.select_option(label='Ember Felt')

@@ -70,7 +70,7 @@ with sync_playwright() as pw:
  assert {(n['channelId'],n['pitch']) for n in state['notes']}=={(rack['Ember Felt']['id'],60),(rack['Pressure 808']['id'],48)}
  file('New project')
  assert p.locator('.playlist-track-rename span').all_text_contents()==[f'Track {n}' for n in range(1,9)]
- p.locator('input[accept=".json"]').set_input_files({'name':'Trap.bdstudio.json','mimeType':'application/json','buffer':saved})
+ p.locator('input[accept*=".bdstudio"]').set_input_files({'name':'Trap.bdstudio.json','mimeType':'application/json','buffer':saved})
  expect(track(2)).to_have_text('Topline')
  for patch in ('Ember Felt','Pressure 808'):
   expect(p.locator('.channel-name b').get_by_text(patch,exact=True)).to_be_visible()

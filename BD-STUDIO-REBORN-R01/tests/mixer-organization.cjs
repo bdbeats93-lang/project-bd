@@ -16,7 +16,7 @@ const take={id:'take',name:'Received vocal',buffer:raw,start:4,track:1,region:'p
  const btn=(name)=>p.getByRole('button',{name,exact:true})
  const strip=id=>p.locator(`[data-mixer-strip="${id}"] .strip-name`)
  const order=()=>p.locator('.mixer-route-layout .strip').evaluateAll(elements=>elements.map(e=>e.dataset.mixerStrip))
- const open=async data=>p.locator('input[accept=".json"]').setInputFiles({name:'mixer.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+ const open=async data=>p.locator('input[accept*=".bdstudio"]').setInputFiles({name:'mixer.bdstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
  const save=async()=>{
   const [download]=await Promise.all([p.waitForEvent('download'),btn('Save').click()])
   return JSON.parse(await fs.readFile(await download.path(),'utf8'))

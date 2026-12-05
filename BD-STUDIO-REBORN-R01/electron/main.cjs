@@ -3,6 +3,8 @@ const path = require('node:path')
 const officialInstrumentUrls = new Set(require('../src/external-instruments.json').map(plugin=>plugin.url))
 const { attachVstHost } = require('./vst-render.cjs')
 const { attachProjectSave } = require('./project-save.cjs')
+const { createProjectOpenQueue } = require('./project-open.cjs')
+const projectOpen=createProjectOpenQueue()
 
 const {SCHEME, APP_URL, registerLocalApp} = require('./app-protocol.cjs')
 const dev = process.argv.includes('--dev')
@@ -27,12 +29,14 @@ const createWindow = () => {
   win.webContents.on('will-navigate', event => event.preventDefault())
   attachVstHost({ win, ipcMain, dialog, dev })
   attachProjectSave({ win, ipcMain, dialog, dev })
+  projectOpen.attach(win,ipcMain,dev)
   if (dev) win.loadURL('http://127.0.0.1:5173')
   else win.loadURL(APP_URL)
 }
 const lock = app.requestSingleInstanceLock()
 if (!lock) app.quit()
 else {
+  app.on('open-file',(event,file)=>{event.preventDefault();projectOpen.enqueue(file)})
   app.on('second-instance', () => {
     const win = BrowserWindow.getAllWindows()[0]
     if (win) { if (win.isMinimized()) win.restore(); win.focus() }
