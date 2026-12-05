@@ -81,7 +81,7 @@ function selectVstPython() {
     const managed = path.join(os.homedir(), 'Library', 'Application Support', 'BD STUDIO', 'VST3 Runtime', 'bin', 'python3.12')
     try { require('node:fs').accessSync(managed, require('node:fs').constants.X_OK); return managed } catch {}
   }
-  return 'python3'
+  return process.platform === 'win32' ? 'python.exe' : 'python3'
 }
 function runHost(args, executable = selectVstPython()) {
   return new Promise((resolve, reject) => {
