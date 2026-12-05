@@ -81,14 +81,33 @@ test('installed scan lists native packages only and selection still requires OS 
   } finally { await fs.rm(dir,{recursive:true,force:true}) }
 })
 
-test('verifies output byte count and removes temporary audio on failure', async () => {
+async function withVstFixture(fn) {
+  const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'bd-vst-test-')))
+  try {
+    const bundle = path.join(dir,'Fixture.vst3')
+    const module = path.join(bundle,'Contents','x86_64-win','Fixture.vst3')
+    await fs.mkdir(path.dirname(module),{recursive:true})
+    await fs.writeFile(module, 'test only, not a native module')
+    return await fn(bundle,module)
+  } finally { await fs.rm(dir,{recursive:true,force:true}) }
+}
+
+test('resolves an approved Windows bundle to its x64 module', () => withVstFixture(async (bundle,module) => {
+  const {vstModuleForHost}=require('../electron/vst-module.cjs')
+  assert.equal(await vstModuleForHost(bundle,'win32','x64'),module)
+  assert.equal(await vstModuleForHost(bundle,'darwin','x64'),bundle)
+  assert.equal(await vstModuleForHost(bundle,'win32','arm64'),bundle)
+  assert.equal(await vstModuleForHost(module,'win32','x64'),module)
+}))
+
+test('verifies output byte count and removes temporary audio on failure', () => withVstFixture(async (bundle) => {
   let inputPath
-  await assert.rejects(renderAudio('/fixture.vst3', { audio: new Uint8Array(8), channels: 2, sampleRate: 44100 }, async (args) => {
+  await assert.rejects(renderAudio(bundle, { audio: new Uint8Array(8), channels: 2, sampleRate: 44100 }, async (args) => {
     [, inputPath] = args
     await fs.writeFile(args[2], new Uint8Array(4))
   }), /invalid audio/)
   await assert.rejects(fs.access(inputPath), { code: 'ENOENT' })
-})
+}))
 
 test('real VST3 effects alter the signal and return the input length', { skip: !process.env.BD_TEST_VST3 }, async () => {
   const RATE = 44100
@@ -113,23 +132,23 @@ const instrumentPhrase = {bpm:140,tail:1.5,notes:[
   {pitch:55,step:0,length:4,velocity:75},
   {pitch:53,step:4.5,length:6,velocity:92},
 ]}
-test('instrument request bounds and returned stereo PCM length', async () => {
+test('instrument request bounds and returned stereo PCM length', () => withVstFixture(async (bundle,module) => {
   for (const bad of [{notes:[]},{bpm:39},{tail:Infinity},{notes:[{pitch:128,step:0,length:4,velocity:80}]},
        {notes:[{pitch:54,step:63,length:2,velocity:80}]},{notes:[{pitch:54,step:0,length:0,velocity:80}]}]) {
     assert.throws(() => validateInstrumentInput({...instrumentPhrase,...bad}))
   }
   let fixturePath
-  const result = await renderInstrument('/fixture.vst3',instrumentPhrase,async ([mode,plugin,input,output,frames,rate]) => {
+  const result = await renderInstrument(bundle,instrumentPhrase,async ([mode,plugin,input,output,frames,rate]) => {
     fixturePath=input
     assert.equal(mode,'--instrument')
-    assert.equal(plugin,'/fixture.vst3')
+    assert.equal(plugin,process.platform==='win32'&&process.arch==='x64'?module:bundle)
     assert.equal(rate,'48000')
     assert.deepEqual(JSON.parse(await fs.readFile(input,'utf8')),instrumentPhrase)
     await fs.writeFile(output,Buffer.alloc(+frames*8))
   })
   assert.equal(result.audio.byteLength,Math.ceil((10.5*15/140+1.5)*48000)*8)
   await assert.rejects(fs.access(fixturePath), {code:'ENOENT'})
-})
+}))
 test('real VST3 instrument renders a stereo note phrase', {skip:!process.env.BD_TEST_INSTRUMENT}, async () => {
   const {audio,sampleRate}=await renderInstrument(process.env.BD_TEST_INSTRUMENT,instrumentPhrase)
   const pcm=new Float32Array(audio.buffer,audio.byteOffset,audio.byteLength/4)
