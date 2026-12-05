@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/windows-desktop-qa.yml"
       - "BD-STUDIO-REBORN-R01/scripts/package-windows-qa.py"
+      - "BD-STUDIO-REBORN-R01/electron/vst-module.cjs"
+      - "BD-STUDIO-REBORN-R01/electron/vst-live.cjs"
+      - "BD-STUDIO-REBORN-R01/electron/vst-render.cjs"
   workflow_dispatch:
 permissions:
   contents: read
@@ -63,6 +66,11 @@ jobs:
           $install = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
           if ($install.ExitCode -ne 0 -or -not (Test-Path $exe) -or -not (Test-Path $uninstall)) {
             throw "Install failed: $($install.ExitCode)"
+          }
+          $bundled = Join-Path $path 'resources\app\electron\vst-module.cjs'
+          if (-not (Test-Path $bundled)) { throw 'Installed VST3 module resolver is missing' }
+          if ((Get-FileHash $bundled).Hash -ne (Get-FileHash 'electron/vst-module.cjs').Hash) {
+            throw 'Installed VST3 module resolver does not match the tested source'
           }
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'BD STUDIO QA.lnk'
           if (-not (Test-Path $shortcut)) { throw 'Start menu shortcut missing' }
