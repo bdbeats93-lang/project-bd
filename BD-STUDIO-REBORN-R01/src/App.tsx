@@ -26,6 +26,7 @@ import {rackInstrumentLabel,RackChannelLabel,RackChannelPopup,rackColors,rackVel
 import {channelTrapVoice,findTrapPatch,trapVoiceOverrides} from './audio/TrapBank'
 import {decodeExternalSound,externalLibrarySounds,externalSound} from './audio/ExternalBank'
 import {ExternalInstruments} from './ExternalInstruments'
+import {auditionVstLive,collectVstProjectBinding,forgetVstProjectBinding,setVstProjectBinding} from './VstLivePreview'
 import {ExternalVst} from './ExternalVst'
 import {followProjectTempo,restoreLibraryLoopTempo,syncLibraryLoop,validLoopBpm} from './audio/LoopTempo'
 import {equalSampleChops} from './audio/SampleChops'
@@ -217,7 +218,7 @@ function App() {
   const canSendPiano=!!pianoChannel&&pianoNotes.some(n=>!n.muted&&n.velocity>0)
   const pianoSendBars=Math.ceil(Math.max(1,...pianoNotes.map(n=>n.step+n.length))/16)
   const updatePianoNotes=(next:Note[])=>setNotes(old=>[...old.filter(n=>n.channelId!==pianoId),...next.map(n=>({...n,channelId:pianoId}))])
-  const previewPiano=(pitch:number)=>{void (pianoChannel?engine.previewChannelNote(pianoChannel,pitch):engine.previewNote(pitch))}
+  const previewPiano=(pitch:number)=>{if(pianoChannel)void engine.previewChannelNote(pianoChannel,pitch);else if(!auditionVstLive(engine,pitch))void engine.previewNote(pitch)}
 
   const stepCount=channels[0]?.steps.length||16
   const resizeSteps=(n:number)=>{stop();setChannels(old=>old.map(c=>({...c,steps:Array.from({length:n},(_,i)=>c.steps[i]||false)})));setNotes(old=>old.filter(x=>x.step<n).map(x=>({...x,length:Math.min(x.length,n-x.step)})))}
@@ -515,7 +516,7 @@ function App() {
   const renderPiano=()=><PianoChannelSelector target={pianoId??'keys'} onTarget={setPianoTarget} channels={channels} channel={pianoChannel} canSend={canSendPiano} onSend={()=>{if(recordingPhase.current==='idle')setInstrumentPatternOpen(true);else showToast('Finish recording before sending a pattern.')}} onCopyGlobal={!pianoChannel&&voiceSettings.presetId&&pianoNotes.length?()=>addTrapPatchChannel(voiceSettings.presetId!,voiceSettings,true):undefined} onEditInstrument={id=>{setInstrumentTarget(id);setPluginWindows(old=>old.filter(name=>name!=='BD Instruments'));setActivePanel('Instruments')}} onSample={patch=>{if(pianoChannel)updateChannel(pianoChannel.id,patch)}}>
    <PianoRoll key={pianoId??'keys'} channelId={pianoId} channelLabel={pianoChannel?.name} steps={stepCount} notes={pianoNotes} onChange={updatePianoNotes} preview={previewPiano} step={currentStep} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo}/>
   </PianoChannelSelector>
-  const snapshot = async (name=projectName) => ({format:'bd-studio-project',version:11,playbackMode:song?'song':'pattern',lanes,playlistTrackNames,mixerOrder,neutralMixerNames,audioClips:audioClips.map(c=>({...c,buffer:packAudio(c.buffer),originalVocalBuffer:packAudio(c.originalVocalBuffer)})),name,bpm,master,masterPitch,voiceSettings,mix,patternId,patternName,clips,notes,channels:channels.map(c=>({...c,sample:packAudio(c.sample)})),bank:bank.map(p=>({...p,channels:p.channels.map(c=>({...c,sample:packAudio(c.sample)}))})),assets:await Promise.all(assets.map(a=>packFile(a.file))),instrumentSample:packAudio(engine.getInstrumentSample())})
+  const snapshot = async (name=projectName) => ({format:'bd-studio-project',version:11,externalVst:await collectVstProjectBinding(),playbackMode:song?'song':'pattern',lanes,playlistTrackNames,mixerOrder,neutralMixerNames,audioClips:audioClips.map(c=>({...c,buffer:packAudio(c.buffer),originalVocalBuffer:packAudio(c.originalVocalBuffer)})),name,bpm,master,masterPitch,voiceSettings,mix,patternId,patternName,clips,notes,channels:channels.map(c=>({...c,sample:packAudio(c.sample)})),bank:bank.map(p=>({...p,channels:p.channels.map(c=>({...c,sample:packAudio(c.sample)}))})),assets:await Promise.all(assets.map(a=>packFile(a.file))),instrumentSample:packAudio(engine.getInstrumentSample())})
   const projectSavePending=useRef(false)
   const saveProject = async (rename=false) => {
     if(projectSavePending.current)return
@@ -1220,6 +1221,7 @@ function App() {
     setSong(false);setLoopEnabled(false);setLoopRange({startBar:0,endBar:1});markRange(false)
     setAllChannels(false);setSelectedChannel('kick');selectedRef.current='kick';setPianoTarget('keys');setInstrumentTarget('keys')
     setLibraryInsert(null);setRackOpen(true);setActivePanel('Workspace');setFileMenu(null)
+    forgetVstProjectBinding(engine)
     showToast('Empty project ready.')
   }
   const openRequest=useRef(0)
@@ -1264,6 +1266,7 @@ function App() {
         selectedRef.current=loadedChannels[0].id;setSelectedChannel(loadedChannels[0].id)
       }
       setAllChannels(false);setSong(d.playbackMode==='song'||d.playbackMode!=='pattern'&&(loadedClips.length>0||loadedAudio.some(c=>c.region==='playlist')));setLoopEnabled(false);setLoopRange({startBar:0,endBar:1});markRange(false)
+      setVstProjectBinding(engine,d.externalVst)
       showToast('Project opened.');return true
     }catch{showToast('Invalid project file.');return false}
   }
@@ -1514,7 +1517,7 @@ function App() {
  {instrumentPatternOpen&&pianoChannel&&<InstrumentPatternSend instrument={pianoChannel.name} tracks={trackLabels}
  suggestedTrack={Math.max(0,trackLabels.findIndex((_,i)=>!clips.some(c=>c.track===i)&&!playlistAudio.some(c=>c.track===i)))}
  bars={pianoSendBars} onClose={()=>setInstrumentPatternOpen(false)} onSend={sendInstrumentPattern}/>}
- {externalInstrumentsOpen&&<ExternalInstruments initialCandidate={externalLibraryCandidate} canAddSample={channels.length<32} onSample={(pluginName,buffer)=>{
+ {externalInstrumentsOpen&&<ExternalInstruments engine={engine} initialCandidate={externalLibraryCandidate} canAddSample={channels.length<32} onSample={(pluginName,buffer)=>{
   if(externalInstrumentGeneration.current!==projectGeneration.current||recordingPhase.current!=='idle')throw Error('Project changed or is recording. The instrument sample was not added.')
   if(channels.length>=32)throw Error('Channel Rack is full (32 channels).')
   const id=crypto.randomUUID(),base=pluginName+' · Sample'

@@ -2,10 +2,21 @@ import {useState} from 'react'
 import type {AudioClip} from './audio/AudioEngine'
 
 export type PluginSelection={id:string;name:string}
+export type VstProjectBinding={version:1;pluginFile:string;presetName:string;presetBase64:string}
+export type VstEditorState={open:boolean;visible:boolean;retained:boolean;presetName:string}
+type LiveMidi=[128|144,number,number,number]
 export type InstalledPlugin={id:string;name:string;scope:string}
 type PluginFailure={error:string}
 type RenderRequest={audio:Uint8Array<ArrayBuffer>;channels:number;sampleRate:number}
 type DesktopVst={
+ openEditor?:(id:string)=>Promise<{ok:true}|PluginFailure>
+ editorState?:(id:string)=>Promise<VstEditorState|null>
+ loadPreset?:(id:string)=>Promise<{ok:true;name:string}|PluginFailure|null>
+ startLive?:(id:string)=>Promise<{ok:true}|PluginFailure>
+ liveBlock?:(id:string,events:LiveMidi[],reset:boolean)=>Promise<{audio:Uint8Array}|PluginFailure>
+ stopLive?:(id:string)=>Promise<void>
+ projectState?:(id:string)=>Promise<VstProjectBinding|PluginFailure>
+ restoreProject?:(binding:VstProjectBinding)=>Promise<PluginSelection|PluginFailure|null>
  scanInstalled?:()=>Promise<InstalledPlugin[]>
  choose:(kind?:'effect'|'instrument',candidateId?:string)=>Promise<PluginSelection|PluginFailure|null>
  renderInstrument?:(id:string,request:{notes:{pitch:number;step:number;length:number;velocity:number}[];bpm:number;tail:number})=>Promise<{audio:Uint8Array;sampleRate:number}|PluginFailure>

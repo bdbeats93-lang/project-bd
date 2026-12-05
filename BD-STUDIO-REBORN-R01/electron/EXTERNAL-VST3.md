@@ -46,3 +46,12 @@ Em **TOOLS → External instruments… → Scan installed VST3**, o desktop list
 - **Render to Playlist** transforma o Piano Roll em áudio, preservando as notas.
 - **Sample to Rack** grava uma nota C4 do timbre inicial e adiciona-a como canal Sampler tocável. Um sample não é um insert VST ao vivo; ao transpor, muda também a velocidade do áudio.
 - No Mac de validação, OB-Xf produziu áudio. Decent Sampler abriu como instrumento, mas a instância padrão não trouxe um piano carregado e não devolveu áudio. Para usar uma biblioteca própria, carrega-a numa DAW com editor VST3, exporta um WAV e importa-o no BD Studio. A edição web não acede às pastas locais de plug-ins.
+
+## Live instruments, editor windows, and project recall
+
+The desktop workflow is **Tools → External instruments**. Scan and approve an installed instrument, then use **Open plug-in window** or **Load VST3 preset**. Close the editor before you enable live playback. Live playback currently goes to the global BD Keys Piano Roll and its Mixer insert. It works for key audition, Pattern and Song on that bus. It does not replace Rack instruments or the offline export engine.
+
+A saved project records the approved plug-in name and up to 2 MiB of VST3 preset data. To use it after reopening, choose **Restore project VST3** and approve the native plug-in for that session. Opening a project never loads native code by itself. The project does not include third-party plug-ins or sound libraries; install these separately. A preset can refer to samples on the originating computer and can need its sample paths reconnected. Live mode supports one instrument at a time in this preview.
+
+Large samplers may need time to initialize before live playback is ready. The DecentSampler 1.45 test edition warms its native instance before releasing the Play control and keeps its loaded library ready between Stop and Play. Packaging a public release requires separate platform validation and distribution signing; a local development disk image is not the public installer.
+

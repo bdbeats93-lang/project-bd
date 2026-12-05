@@ -41,6 +41,8 @@ export type DrumChannel = PitchedSampleSettings & {
 
 export type AudioClip={id:string;name:string;buffer:AudioBuffer;start:number;track:number;offset:number;duration:number;gain:number;region?:'playlist';vocalSource?:number;mixerDestination?:string;playbackRate?:number;muted?:boolean;preservePitch?:boolean;sourceBpm?:number;syncTempoBpm?:number;pan?:number;sampleEffects?:ClipSampleEffects;originalVocalBuffer?:AudioBuffer;vocalWave?:VocalWaveMetadata}
 type RackStage={id:string;pattern:string|null;gain:GainNode;pan:StereoPannerNode;output:GainNode;volume:number;balance:number;pannerActive:boolean}
+import {scheduleVstLive,stopVstTransport} from '../VstLivePreview'
+
 export class AudioEngine {
  private audioClips:AudioClip[]=[]
  private audioSources=new Set<AudioBufferSourceNode>()
@@ -456,6 +458,13 @@ export class AudioEngine {
    return sets.flatMap(p=>{const ids=new Set(p.notes.filter(n=>!n.muted).flatMap(n=>n.channelId?[n.channelId,...midiReceivers(p.channels,n.channelId).map(c=>c.id)]:[]));return p.channels.filter(c=>ids.has(c.id))})
   }
   async preparePianoRollPlayback(){await this.preparePitchedSamples(this.pitchedChannels())}
+  async openVstLivePort(){
+    const ctx=await this.initialize()
+    return {ctx,bus:this.bus('keys')}
+  }
+  vstTransportOutput(output:AudioNode){return this.transportOutput(output)}
+  isVstTransportScheduling(){return this.schedulingTransport}
+  isVstSongMode(){return this.song}
   private transportPoints:{at:number;step:number;interval:number}[]=[]
   private schedulingTransport=false
   private transportGates=new Map<AudioNode,GainNode>()
@@ -591,6 +600,7 @@ export class AudioEngine {
   }
   startMetronome() { this.startSequencer() }
   stop() {
+    stopVstTransport(this)
     this.enabled = false
     this.transportPoints=[];for(const gate of this.transportGates.values())gate.disconnect();this.transportGates.clear()
     if(this.pitchConnected)this.pitchNode?.port.postMessage('clear')
@@ -650,6 +660,7 @@ export class AudioEngine {
   async previewChannel(channel: DrumChannel) { await this.initialize(); this.trigger(channel, this.context!.currentTime + 0.01) }
   private playNote(pitch: number, duration: number, velocity: number, time: number, musicalStep?:number,pan=0,pitchEnvelope?:NotePitchEnvelope) {
     if (!this.context || !this.master) return
+    if(scheduleVstLive(this,pitch,duration,velocity,time))return
     voice(this.context,this.transportOutput(this.bus("keys")),musicalStep===undefined?this.instrument:this.instrumentAt(musicalStep),pitch,duration,velocity,time,this.instrumentSample,pan,pitchEnvelope)
   }
   async preparePitchedSamples(channels:DrumChannel[]){

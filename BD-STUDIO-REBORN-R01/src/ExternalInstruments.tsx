@@ -1,11 +1,14 @@
 import {useEffect,useRef,useState} from 'react'
 import {Disc3,ExternalLink,X} from 'lucide-react'
-import type {InstalledPlugin,PluginSelection} from './ExternalVst'
+import type {InstalledPlugin,PluginSelection,VstEditorState} from './ExternalVst'
+import type {AudioEngine} from './audio/AudioEngine'
+import {beginVstLive,forgetVstProjectBinding,savedVstBinding,stopVstLive} from './VstLivePreview'
 import type {Note} from './PianoRoll'
 import directory from './external-instruments.json'
 import './external-instruments.css'
 
 type Props={
+ engine:AudioEngine
  onClose:()=>void
  onMidi:()=>void
  onImport:()=>void
@@ -18,15 +21,27 @@ type Props={
  tracks:readonly string[]
 }
 
-export function ExternalInstruments({onClose,onMidi,onImport,onRendered,onSample,initialCandidate,canAddSample,notes,bpm,tracks}:Props) {
+export function ExternalInstruments({engine,onClose,onMidi,onImport,onRendered,onSample,initialCandidate,canAddSample,notes,bpm,tracks}:Props) {
  const dialog=useRef<HTMLDialogElement>(null)
  const [plugin,setPlugin]=useState<PluginSelection|null>(null)
+ const [editor,setEditor]=useState<VstEditorState|null>(null)
  const [track,setTrack]=useState(7),[bar,setBar]=useState(0),[tail,setTail]=useState(1.5)
  const [installed,setInstalled]=useState<InstalledPlugin[]|null>(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  const [query,setQuery]=useState('')
  const matches=directory.filter(item=>query.trim().toLowerCase().split(/\s+/).every(term=>[item.name,item.sound,item.edition].join(' ').toLowerCase().includes(term)))
  const available=window.bdVst
+ const saved=savedVstBinding()
+ useEffect(()=>{
+  let active=true
+  setEditor(null)
+  if(!available?.editorState||!plugin)return
+  const get=available.editorState
+  const update=()=>{void get(plugin.id).then(value=>{if(active)setEditor(value)}).catch(()=>{})}
+  update()
+  const timer=window.setInterval(update,400)
+  return ()=>{active=false;window.clearInterval(timer)}
+ },[available,plugin])
  const playable=notes.filter(n=>!n.muted&&n.velocity>0)
  const close=()=>{if(!busy){dialog.current?.close();onClose()}}
  useEffect(()=>{
@@ -49,6 +64,39 @@ export function ExternalInstruments({onClose,onMidi,onImport,onRendered,onSample
    const selected=await available.choose('instrument',candidateId)
    if(selected){if('error' in selected)setError(selected.error);else setPlugin(selected)}
   }catch{setError('The desktop plug-in picker could not open.')}
+  finally{setBusy(false)}
+ }
+ const showEditor=async()=>{
+  if(!available?.openEditor||!plugin)return
+  setError('')
+  try{const response=await available.openEditor(plugin.id);if('error' in response)setError(response.error)}
+  catch{setError('The native VST3 editor did not open.')}
+ }
+ const loadPreset=async()=>{
+  if(!available?.loadPreset||!plugin||busy)return
+  setBusy(true);setError('')
+  try{
+   const response=await available.loadPreset(plugin.id)
+   if(response){if('error' in response)setError(response.error);else stopVstLive(engine)}
+  }catch{setError('Could not load the VST3 preset.')}
+  finally{setBusy(false)}
+ }
+ const enableLive=async(restore=false)=>{
+  if(!available?.startLive||busy)return
+  setBusy(true);setError('')
+  try{
+   let selected=plugin
+   if(restore){
+    if(!saved||!available.restoreProject)return
+    const response=await available.restoreProject(saved)
+    if(!response)return
+    if('error' in response)throw Error(response.error)
+    setPlugin(response);selected=response
+   }
+   if(!selected)return
+   await beginVstLive(engine,selected)
+   onClose()
+  }catch(problem){setError(problem instanceof Error?problem.message:'The native instrument could not start.')}
   finally{setBusy(false)}
  }
  const bounce=async(asSample=false)=>{
@@ -76,8 +124,8 @@ export function ExternalInstruments({onClose,onMidi,onImport,onRendered,onSample
   </header>
   <div className="project-vault-body">
    {available?.renderInstrument&&<section className="external-workflow" aria-label="Desktop instrument render">
-    <strong>Desktop · print Piano Roll to audio</strong>
-    <p>Render the Piano Roll or sample the plug-in’s default sound. Native plug-ins do not run live in this edition.</p>
+    <strong>Desktop · VST3 instruments</strong>
+    <p>Open the original editor, then close it before playing through BD Keys in Pattern and Song. Render to Playlist remains a separate option.</p>
     {available.scanInstalled&&<div className="installed-vst">
      <button type="button" disabled={busy} onClick={()=>void scan()}>{installed?'Rescan installed VST3':'Scan installed VST3'}</button>
      {installed!==null&&(installed.length?<ul aria-label="Installed VST3 plug-ins">{installed.map(item=><li key={item.id}>
@@ -88,7 +136,17 @@ export function ExternalInstruments({onClose,onMidi,onImport,onRendered,onSample
      {initialCandidate&&!plugin&&<button type="button" onClick={()=>void pick(initialCandidate.id)} disabled={busy}>Choose {initialCandidate.name}</button>}
      <button type="button" onClick={()=>void pick()} disabled={busy}>{plugin?'Change VST3 instrument':'Choose VST3 instrument'}</button>
      {plugin&&<small>{plugin.name}</small>}
+     {plugin&&available.openEditor&&<button type="button" disabled={busy||editor?.open} onClick={()=>void showEditor()}>Open plug-in window</button>}
+     {plugin&&available.loadPreset&&<button type="button" disabled={busy||editor?.open} onClick={()=>void loadPreset()}>Load VST3 preset…</button>}
+     {plugin&&available.startLive&&<button type="button" disabled={busy||editor?.open} onClick={()=>void enableLive()}>{busy?'Preparing native instrument…':'Enable live BD Keys (Pattern / Song)'}</button>}
+     {available.stopLive&&<button type="button" disabled={busy} onClick={()=>stopVstLive(engine)}>Disable live preview</button>}
+     {editor&&<small role="status">{editor.visible?plugin?.name+' editor visible':editor.open?'Opening native editor…':editor.presetName?'Preset ready: '+editor.presetName:editor.retained?'Editor settings ready':''}</small>}
     </div>
+    {saved&&available.restoreProject&&<div className="external-actions">
+     <small>Project VST3: {saved.pluginFile} {saved.presetName}</small>
+     <button type="button" disabled={busy} onClick={()=>void enableLive(true)}>{busy?'Preparing native instrument…':'Restore project VST3'}</button>
+     <button type="button" disabled={busy} onClick={()=>{forgetVstProjectBinding(engine);onClose()}}>Remove project VST3</button>
+    </div>}
     <div className="external-actions">
      <label>Track <select aria-label="VST3 destination track" disabled={busy} value={track} onChange={e=>setTrack(+e.target.value)}>{tracks.map((label,i)=><option key={i} value={i}>{label}</option>)}</select></label>
      <label>Bar <select aria-label="VST3 destination bar" disabled={busy} value={bar} onChange={e=>setBar(+e.target.value)}>{Array.from({length:16},(_,i)=><option key={i} value={i}>{i+1}</option>)}</select></label>

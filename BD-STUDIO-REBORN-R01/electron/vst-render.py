@@ -1,5 +1,6 @@
 """Isolated subprocess for rendering a user-approved native VST3 instrument or audio effect."""
 import json
+from pathlib import Path
 import sys
 
 try:
@@ -30,13 +31,15 @@ def main():
 
 
 def render_instrument():
-    plugin_path, source, destination, frames, sample_rate = sys.argv[2:]
+    plugin_path, source, destination, frames, sample_rate, *preset = sys.argv[2:]
     frames, sample_rate = int(frames), int(sample_rate)
     with open(source, encoding="utf-8") as file:
         clip = json.load(file)
     plugin = load_plugin(plugin_path)
     if not plugin.is_instrument:
         sys.exit(3)
+    if preset:
+        plugin.preset_data = Path(preset[0]).read_bytes()
     # A MIDI pitch/channel has one note gate; close earlier overlapping notes before retrigger.
     onsets = {}
     for note in clip["notes"]:
@@ -64,5 +67,36 @@ def render_instrument():
         result[:, :frames].tofile(file)
 
 
+def edit_instrument():
+    path, source, destination = sys.argv[2:]
+    plugin = load_plugin(path)
+    if not plugin.is_instrument:
+        sys.exit(3)
+    if Path(source).is_file():
+        plugin.preset_data = Path(source).read_bytes()
+    if sys.platform=="darwin":
+        from importlib.util import spec_from_file_location, module_from_spec
+        spec=spec_from_file_location("vst_mac_focus",Path(__file__).with_name("vst_mac_focus.py"))
+        focus=module_from_spec(spec); spec.loader.exec_module(focus)
+        label=Path(path).stem+" | BD STUDIO"
+        stop=focus.focus_native_editor(lambda _: print("BD_NATIVE_EDITOR_VISIBLE",flush=True), title_override=label)
+        try:
+            plugin.show_editor()
+        finally:
+            stop()
+    else:
+        plugin.show_editor()
+    data = plugin.preset_data
+    if not 48 <= len(data) <= 16 * 1024 * 1024 or not data.startswith(b"VST3"):
+        raise ValueError("Invalid editor state")
+    with open(destination,"xb") as file:
+        file.write(data)
+
+
 if __name__ == "__main__":
-    render_instrument() if sys.argv[1:2] == ["--instrument"] else main()
+    if sys.argv[1:2] == ["--editor"]:
+        edit_instrument()
+    elif sys.argv[1:2] == ["--instrument"]:
+        render_instrument()
+    else:
+        main()

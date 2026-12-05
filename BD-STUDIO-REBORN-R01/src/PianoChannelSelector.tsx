@@ -2,6 +2,7 @@ import {findTrapPatch} from './audio/TrapBank'
 import type {ReactNode} from 'react'
 import type {DrumChannel} from './audio/AudioEngine'
 import './piano-channel-selector.css'
+import {syncVstStatus} from './VstLivePreview'
 
 export function PianoChannelSelector({target,onTarget,channels,channel,onSample,onEditInstrument,canSend,onSend,onCopyGlobal,children}:{target:string;onTarget:(id:string)=>void;channels:DrumChannel[];channel?:DrumChannel;onSample:(part:Partial<DrumChannel>)=>void;onEditInstrument:(id:string)=>void;canSend:boolean;onSend:()=>void;onCopyGlobal?:()=>void;children:ReactNode}){
  const limit=channel?.sample?.duration
@@ -11,6 +12,7 @@ export function PianoChannelSelector({target,onTarget,channels,channel,onSample,
    <label>PLAY SOUND <select aria-label="Piano Roll sound" value={target} onChange={e=>onTarget(e.target.value)}>
     <option value="keys">BD Instruments</option>{channels.map(c=><option key={c.id} value={c.id}>{c.name}{c.sampleName?` · ${c.sampleName}`:''}</option>)}
    </select></label>
+   <small data-vst-live-status role="status" ref={syncVstStatus}/>
    {patch&&channel&&<><small>TRAP ATLAS SYNTH · {patch.name}</small><button type="button" className="piano-edit-instrument" onClick={()=>onEditInstrument(channel.id)}>Edit instrument</button></>}
    {channel&&<button type="button" className="piano-pattern-send" disabled={!canSend} title={canSend?'Create a pattern from this instrument only':'Draw or unmute notes before sending a pattern'} onClick={onSend}>Send to Playlist</button>}
    {onCopyGlobal&&<button type="button" className="piano-pattern-send" onClick={onCopyGlobal}>Move notes to new Rack channel</button>}
