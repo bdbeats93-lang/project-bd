@@ -32,19 +32,29 @@ const createWindow = () => {
   projectOpen.attach(win,ipcMain,dev)
   if (dev) win.loadURL('http://127.0.0.1:5173')
   else win.loadURL(APP_URL)
+  return win
+}
+
+const revealMainWindow = () => {
+  if (!app.isReady()) return
+  const win = BrowserWindow.getAllWindows().find(w => !w.isDestroyed()) || createWindow()
+  if (win.isMinimized()) win.restore()
+  if (!win.isVisible()) win.show()
+  win.focus()
 }
 const lock = app.requestSingleInstanceLock()
 if (!lock) app.quit()
 else {
-  app.on('open-file',(event,file)=>{event.preventDefault();projectOpen.enqueue(file)})
-  app.on('second-instance', () => {
-    const win = BrowserWindow.getAllWindows()[0]
-    if (win) { if (win.isMinimized()) win.restore(); win.focus() }
+  app.on('open-file',(event,file)=>{
+    event.preventDefault()
+    projectOpen.enqueue(file)
+    revealMainWindow()
   })
+  app.on('second-instance', revealMainWindow)
+  app.on('activate', revealMainWindow)
   app.whenReady().then(() => {
     if (!dev) registerLocalApp(protocol, net, path.resolve(__dirname, '../dist'))
-    createWindow()
-    app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
+    revealMainWindow()
   })
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 }
