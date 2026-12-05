@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/windows-desktop-qa.yml"
       - "BD-STUDIO-REBORN-R01/scripts/package-windows-qa.py"
+      - "BD-STUDIO-REBORN-R01/tests/external-vst.cjs"
       - "BD-STUDIO-REBORN-R01/electron/vst-module.cjs"
       - "BD-STUDIO-REBORN-R01/electron/vst-live.cjs"
       - "BD-STUDIO-REBORN-R01/electron/vst-render.cjs"
