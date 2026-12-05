@@ -6,6 +6,7 @@ on:
       - ".github/workflows/windows-vst3-qa.yml"
       - "BD-STUDIO-REBORN-R01/tests/windows-vst-audio.cjs"
       - "BD-STUDIO-REBORN-R01/electron/vst-render.cjs"
+      - "BD-STUDIO-REBORN-R01/electron/vst-live.cjs"
   workflow_dispatch:
 permissions:
   contents: read

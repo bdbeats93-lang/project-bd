@@ -21,7 +21,7 @@ test('Windows native OB-Xf produces stereo live MIDI and starts again after Stop
  const python=process.env.BD_STUDIO_PYTHON
  assert.ok(plugin&&python)
  assert.ok((await stat(plugin)).isDirectory()||(await stat(plugin)).isFile())
- const live=await startNativeLive({path:plugin},python,process.env)
+ const live=await startNativeLive({path:plugin},python,process.env,line=>console.log('Native worker:',line))
  try{
   const first=await live.process([[144,60,95,320]],true)
   assert.equal(first.byteLength,8192)

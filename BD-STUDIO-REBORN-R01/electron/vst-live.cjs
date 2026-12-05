@@ -10,7 +10,7 @@ function validMidi(events) {
     Array.isArray(e)&&e.length===4&&[128,144].includes(e[0])&&e.slice(1,3).every(v=>Number.isInteger(v)&&v>=0&&v<=127)&&Number.isInteger(e[3])&&e[3]>=0&&e[3]<1024)
 }
 
-async function startNativeLive(session, executable, env) {
+async function startNativeLive(session, executable, env, onDiagnostic) {
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'bd-vst-live-'))
   let child
   try {
@@ -18,8 +18,9 @@ async function startNativeLive(session, executable, env) {
     if(session.preset) await fs.writeFile(state,session.preset,{flag:'wx',mode:0o600})
     if(session.cancelled)throw Error('Live VST3 cancelled.')
     child=spawn(executable,['-I',path.join(__dirname,'vst-live.py'),session.path,state],{
-      env,cwd:temp,shell:false,windowsHide:true,stdio:['pipe','pipe','ignore']
+      env,cwd:temp,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']
     })
+    child.stderr.on('data',data=>{if(onDiagnostic)onDiagnostic(data.toString('utf8').slice(0,2000))})
     let closed=false
     let received=Buffer.alloc(0)
     let waiter
