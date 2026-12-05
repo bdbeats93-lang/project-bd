@@ -55,3 +55,13 @@ A saved project records the approved plug-in name and up to 2 MiB of VST3 preset
 
 Large samplers may need time to initialize before live playback is ready. The DecentSampler 1.45 test edition warms its native instance before releasing the Play control and keeps its loaded library ready between Stop and Play. Packaging a public release requires separate platform validation and distribution signing; a local development disk image is not the public installer.
 
+
+## Requested: dock the original instrument editor inside BD STUDIO
+
+This is **not implemented**. On macOS, the current host starts an isolated Python/Pedalboard worker, whose `show_editor()` owns a separate native window. A WAV instrument has no editable VST3 UI. The external editor remains available while the new path is evaluated.
+
+The first proof of concept is limited to OB-Xf on Apple Silicon. Attach the plug-in's original editor to a real Cocoa `NSView` in the BD STUDIO window using the VST3 hosting interfaces. The child process cannot attach to an Electron window by passing an `NSView*` address across processes. Use an explicit trusted desktop-only host boundary, keep the renderer sandbox and the user's per-session plug-in consent, and do not weaken library validation globally or load anything on project open. An embedded mockup, a screenshot, or another independent app window does not satisfy this requirement.
+
+Acceptance: the original OB-Xf controls are visible and interactive inside BD STUDIO; the panel follows app show/hide, moves, focus, resize and HiDPI; close/reopen releases native UI resources; changing a control affects the same live instrument instance and saved preset; Stop does not leave stuck MIDI notes; and the signed local app still reopens without creating files inside its bundle. Test DecentSampler separately after OB-Xf.
+
+References: [Pedalboard editor behavior](https://spotify.github.io/pedalboard/reference/pedalboard.html), [Steinberg IPlugView](https://steinbergmedia.github.io/vst3_doc/base/classSteinberg_1_1IPlugView.html) and [Electron native window handles](https://www.electronjs.org/docs/latest/api/browser-window/).
