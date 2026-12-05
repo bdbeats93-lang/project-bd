@@ -45,7 +45,7 @@ function extract(archive,dest) {
   if(!process.env.SystemRoot)throw Error('Windows system directory is unavailable')
   const powershell=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
   const run=spawnSync(powershell,['-NoLogo','-NoProfile','-NonInteractive','-Command',
-    "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath $env:BD_ZIP -DestinationPath $env:BD_DEST -Force"],
+    "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory($env:BD_ZIP,$env:BD_DEST)"],
   {env:{...process.env,BD_ZIP:archive,BD_DEST:dest},encoding:'utf8',timeout:120_000,windowsHide:true})
   if(run.status!==0)throw Error('Extraction failed: '+(run.stderr||run.error||'unknown error'))
 }
